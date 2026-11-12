@@ -449,7 +449,22 @@ export function readLocalFinancialData(): Partial<UserFinancialPayload> {
   const accounts = safeParse<AccountInfo[]>("krona_accounts_v1", []);
   const selectedMonth = localStorage.getItem("krona_selected_month");
   const bankSession = safeParse<BankSessionInfo | null>("krona_bank_session_v1", null);
-  const nowIso = new Date().toISOString();
+  const savedUpdatedAt =
+    typeof window !== "undefined" ? localStorage.getItem("krona_last_updated_at") : null;
+  let latestTxUpdatedAt = 0;
+  for (const tx of transactions) {
+    if (tx?.updatedAt) {
+      const parsed = Date.parse(tx.updatedAt);
+      if (!isNaN(parsed) && parsed > latestTxUpdatedAt) {
+        latestTxUpdatedAt = parsed;
+      }
+    }
+  }
+  const nowIso =
+    savedUpdatedAt ||
+    (latestTxUpdatedAt > 0
+      ? new Date(latestTxUpdatedAt).toISOString()
+      : "1970-01-01T00:00:00.000Z");
 
   return {
     transactions,
@@ -495,6 +510,7 @@ export const LOCAL_FINANCIAL_STORAGE_KEYS = [
   "krona_selected_bank",
   "krona_onboarding_sync_dismissed",
   "krona_bank_session_v1",
+  "krona_last_updated_at",
 ] as const;
 
 /**
@@ -602,6 +618,10 @@ export function writeLocalFinancialData(payload: UserFinancialPayload): void {
       );
     } else {
       localStorage.removeItem("krona_bank_session_v1");
+    }
+
+    if (payload.updatedAt) {
+      localStorage.setItem("krona_last_updated_at", payload.updatedAt);
     }
   } catch (e) {
     console.warn("[Krona Sync] Impossible d'écrire dans le stockage local:", e);

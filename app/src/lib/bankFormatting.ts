@@ -86,9 +86,16 @@ export function isLinkedBankTransaction(
  * Détermine si un compte enregistré provient de la liaison bancaire synchronisée.
  */
 export function isLinkedBankAccount(
-  account: AccountInfo,
+  account: {
+    id?: string;
+    name?: string;
+    source?: string;
+    bankAccountUid?: string;
+  },
   customBankNames?: Set<string> | string[]
 ): boolean {
+  if (account.source === "bank") return true;
+  if (account.bankAccountUid && account.bankAccountUid.trim().length > 0) return true;
   if (account.id && account.id.startsWith("eb_")) return true;
   const name = (account.name || "").trim().toLowerCase();
   if (!name) return false;
@@ -109,6 +116,65 @@ export function isLinkedBankAccount(
     }
   }
   return false;
+}
+
+export function isSavingsAccountInfo(account?: {
+  type?: string;
+  name?: string;
+  product?: string;
+  details?: string;
+  cashAccountType?: string;
+} | null): boolean {
+  if (!account) return false;
+  if (account.cashAccountType?.toUpperCase() === "SVGS") return true;
+  const combined = `${account.type || ""} ${account.name || ""} ${account.product || ""} ${account.details || ""}`.toLowerCase();
+  return /livret|[eé]pargne|ldds|\blep\b|\bpel\b|\bcel\b|\bcsl\b|saving/i.test(combined);
+}
+
+export function isGenericBankAccountName(name?: string): boolean {
+  const rawName = (name || "").trim();
+  if (!rawName) return true;
+  return /^(compte(\s+(bancaire|boursobank|boursorama(\s+banque)?|lcl|mock\s+aspsp|caisse\s+d['’]?[eé]pargne|cr[eé]dit\s+agricole))?|account|cacc|svgs|card|otrh|other|savings?|checking|current|boursobank|boursorama(\s+banque)?)$/i.test(
+    rawName
+  );
+}
+
+/**
+ * Détermine un nom d'affichage clair pour un compte Enable Banking
+ * (ex: "Livret A", "LDDS", "Compte courant") à partir de name, product, details et cashAccountType.
+ */
+export function resolveBankAccountDisplayName(account?: {
+  name?: string;
+  product?: string;
+  details?: string;
+  cashAccountType?: string;
+} | null): string {
+  if (!account) return "Compte bancaire";
+  const rawName = (account.name || "").trim();
+  const product = (account.product || "").trim();
+  const details = (account.details || "").trim();
+  const cashType = (account.cashAccountType || "").toUpperCase();
+  const combined = `${rawName} ${product} ${details}`.toLowerCase();
+
+  if (/livret\s*a\b/.test(combined)) return "Livret A";
+  if (/\bldds\b|d[eé]veloppement durable/.test(combined)) return "LDDS";
+  if (/livret\s*jeune/.test(combined)) return "Livret Jeune";
+  if (/livret\s*d['’]?[eé]pargne\s*populaire|\blep\b/.test(combined)) return "LEP";
+  if (/\bpel\b|plan\s*[eé]pargne\s*logement/.test(combined)) return "PEL";
+  if (/\bcel\b|compte\s*[eé]pargne\s*logement/.test(combined)) return "CEL";
+  if (/\bcsl\b|compte\s*sur\s*livret/.test(combined)) return "Compte sur Livret";
+
+  if (!isGenericBankAccountName(rawName)) {
+    return rawName;
+  }
+
+  if (cashType === "SVGS" || /livret|[eé]pargne|saving/i.test(combined)) {
+    return product && !/svgs|saving/i.test(product) ? product : "Livret d'épargne";
+  }
+  if (cashType === "CARD") {
+    return product || "Carte bancaire";
+  }
+  return product && !/cacc|checking|current/i.test(product) ? product : "Compte courant";
 }
 
 

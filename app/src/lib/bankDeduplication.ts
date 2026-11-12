@@ -75,6 +75,34 @@ export function consumeBankRefreshQuota(
 }
 
 /**
+ * Génère le slug canonique d'un libellé de transaction pour déduplication et identifiant.
+ */
+export function buildTransactionSlug(label: string): string {
+  return (
+    normalizeText(label)
+      .replace(/[^a-z0-9]/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 30) || "tx"
+  );
+}
+
+/**
+ * Construit l'identifiant déterministe d'une transaction Enable Banking normalisée.
+ */
+export function buildNormalizedBankTransactionId(
+  date: string,
+  signedAmount: number,
+  label: string,
+  occurrence: number,
+  accountSlug = ""
+): string {
+  const slug = buildTransactionSlug(label);
+  const baseKey = `${date}_${signedAmount}_${slug}`;
+  return accountSlug ? `eb_${accountSlug}_${baseKey}_${occurrence}` : `eb_${baseKey}_${occurrence}`;
+}
+
+/**
  * Préfixes d'agrégateurs / terminaux de paiement (SumUp, Square, Zettle, PayPal, Stripe…)
  * qui précèdent le vrai nom du commerçant : "SNP*MLG EVENTS" -> "MLG EVENTS", "SQ *CAFE" -> "CAFE".
  */
@@ -230,6 +258,7 @@ export function deduplicateCrossAccountBankTransactions(
         type === "CACC" ||
         name.includes("courant") ||
         name.includes("dépôt") ||
+        name.includes("depot") ||
         name.includes("checking")
       ) {
         checkingUids.add(acc.uid);
@@ -237,9 +266,62 @@ export function deduplicateCrossAccountBankTransactions(
     }
   }
 
+  // Passe 0 : déduplication stricte si deux sous-comptes renvoient exactement le même ID bancaire + montant signé
+  const seenEbRef = new Map<string, RawTransaction>();
+  const refFilteredList: RawTransaction[] = [];
+  for (const tx of rawList) {
+    const ebRef = (tx.bankTransactionId || tx.entryReference || "").trim();
+    if (ebRef) {
+      const refKey = `${ebRef}_${Math.round(tx.amount * 100)}`;
+      const existing = seenEbRef.get(refKey);
+      if (existing) {
+        const existingIsCard = existing.bankAccountUid ? cardUids.has(existing.bankAccountUid) : false;
+        const currIsCard = tx.bankAccountUid ? cardUids.has(tx.bankAccountUid) : false;
+        const existingIsChecking = existing.bankAccountUid ? checkingUids.has(existing.bankAccountUid) : false;
+        const currIsChecking = tx.bankAccountUid ? checkingUids.has(tx.bankAccountUid) : false;
+        const replace =
+          (existingIsCard && !currIsCard) ||
+          (!existingIsChecking && currIsChecking) ||
+          ((tx.rawLabel || "").length > (existing.rawLabel || "").length && currIsCard === existingIsCard);
+        if (replace) {
+          seenEbRef.set(refKey, tx);
+          const idx = refFilteredList.indexOf(existing);
+          if (idx !== -1) refFilteredList[idx] = tx;
+        }
+        continue;
+      }
+      seenEbRef.set(refKey, tx);
+    }
+    refFilteredList.push(tx);
+  }
+
+  // Passe 1 : élimination des reflets CARD / sous-comptes décalés de ±2 jours par rapport à une écriture identique
+  const distinctAccounts = new Set(refFilteredList.map((t) => t.bankAccountUid).filter(Boolean));
+  let filteredForCardDrift = refFilteredList;
+  if (distinctAccounts.size > 1 && cardUids.size > 0) {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const primaryEntries = refFilteredList.filter((t) => !t.bankAccountUid || !cardUids.has(t.bankAccountUid));
+    filteredForCardDrift = refFilteredList.filter((tx) => {
+      if (!tx.bankAccountUid || !cardUids.has(tx.bankAccountUid)) return true;
+      const cardSlug = normalizeText(cleanOpenBankingMerchantLabel(tx.label, true) || cleanMerchantName(tx.label)).replace(/[^a-z0-9]/g, "");
+      const cardCents = Math.round(tx.amount * 100);
+      const cardTime = Date.parse(tx.date);
+      if (isNaN(cardTime)) return true;
+      const hasCheckingMirror = primaryEntries.some((p) => {
+        if (p.bankAccountUid === tx.bankAccountUid) return false;
+        if (Math.round(p.amount * 100) !== cardCents) return false;
+        const pTime = Date.parse(p.date);
+        if (isNaN(pTime) || Math.abs(pTime - cardTime) > 2 * DAY_MS) return false;
+        const pSlug = normalizeText(cleanOpenBankingMerchantLabel(p.label, true) || cleanMerchantName(p.label)).replace(/[^a-z0-9]/g, "");
+        return Boolean(cardSlug && pSlug && cardSlug === pSlug);
+      });
+      return !hasCheckingMirror;
+    });
+  }
+
   const sigGroups = new Map<string, Array<{ tx: RawTransaction; isCard: boolean }>>();
 
-  for (const tx of rawList) {
+  for (const tx of filteredForCardDrift) {
     const cleaned = cleanOpenBankingMerchantLabel(tx.label, true) || cleanMerchantName(tx.label);
     const slug = normalizeText(cleaned).replace(/[^a-z0-9]/g, "");
     const sig = `${tx.date}_${tx.amount.toFixed(2)}_${slug}`;
@@ -256,37 +338,72 @@ export function deduplicateCrossAccountBankTransactions(
   for (const entries of sigGroups.values()) {
     if (entries.length === 1) {
       const tx = entries[0].tx;
-      const baseKey = `${tx.date}_${tx.amount}_${normalizeText(tx.label).replace(/[^a-z0-9]/g, "-").slice(0, 30)}`;
+      const slug = buildTransactionSlug(tx.label);
+      const baseKey = `${tx.date}_${tx.amount}_${slug}`;
       const occ = (occurrenceTracker.get(baseKey) || 0) + 1;
       occurrenceTracker.set(baseKey, occ);
-      result.push({ ...tx, id: `eb_${baseKey}_${occ}` });
+      result.push({ ...tx, id: buildNormalizedBankTransactionId(tx.date, tx.amount, tx.label, occ) });
       continue;
     }
+
+    // Regrouper par compte bancaire source
+    const byAccount = new Map<string, Array<{ tx: RawTransaction; isCard: boolean }>>();
+    for (const entry of entries) {
+      const accUid = entry.tx.bankAccountUid || "default";
+      const list = byAccount.get(accUid) || [];
+      list.push(entry);
+      byAccount.set(accUid, list);
+    }
+
+    // Nombre d'exemplaires réels constatés au maximum sur un seul sous-compte
+    const maxCopiesInSingleAccount = Math.max(
+      ...Array.from(byAccount.values()).map((l) => l.length)
+    );
+
+    let keptEntries: Array<{ tx: RawTransaction; isCard: boolean }> = [];
 
     const hasChecking = entries.some((e) => !e.isCard);
     const hasCard = entries.some((e) => e.isCard);
 
-    let keptEntries: Array<{ tx: RawTransaction; isCard: boolean }> = [];
-
     if (hasChecking && hasCard) {
-      keptEntries = entries.filter((e) => !e.isCard);
-    } else {
-      const seenAccounts = new Set<string>();
-      for (const e of entries) {
-        const acc = e.tx.bankAccountUid || "default";
-        if (!seenAccounts.has(acc)) {
-          seenAccounts.add(acc);
-          keptEntries.push(e);
-        }
+      // Priorité absolue au compte courant / non-carte
+      const nonCardEntries = entries.filter((e) => !e.isCard);
+      const nonCardByAccount = new Map<string, Array<{ tx: RawTransaction; isCard: boolean }>>();
+      for (const e of nonCardEntries) {
+        const accUid = e.tx.bankAccountUid || "default";
+        const list = nonCardByAccount.get(accUid) || [];
+        list.push(e);
+        nonCardByAccount.set(accUid, list);
       }
+      const bestAcc = Array.from(nonCardByAccount.entries()).sort(
+        (a, b) => b[1].length - a[1].length
+      )[0];
+      keptEntries = (bestAcc ? bestAcc[1] : nonCardEntries).slice(0, maxCopiesInSingleAccount);
+    } else {
+      // Multi-comptes sans distinction de carte (ou types non renseignés par la banque) :
+      // On sélectionne le sous-compte principal le plus complet sans jamais multiplier par le nombre de comptes
+      const sortedAccounts = Array.from(byAccount.entries()).sort((a, b) => {
+        if (b[1].length !== a[1].length) return b[1].length - a[1].length;
+        const aIsChecking = a[1].some((e) => checkingUids.has(e.tx.bankAccountUid || ""));
+        const bIsChecking = b[1].some((e) => checkingUids.has(e.tx.bankAccountUid || ""));
+        if (aIsChecking && !bIsChecking) return -1;
+        if (!aIsChecking && bIsChecking) return 1;
+        const aHasRef = a[1].some((e) => Boolean(e.tx.entryReference));
+        const bHasRef = b[1].some((e) => Boolean(e.tx.entryReference));
+        if (aHasRef && !bHasRef) return -1;
+        if (!aHasRef && bHasRef) return 1;
+        return 0;
+      });
+      keptEntries = (sortedAccounts[0] ? sortedAccounts[0][1] : entries).slice(0, maxCopiesInSingleAccount);
     }
 
     for (const e of keptEntries) {
       const tx = e.tx;
-      const baseKey = `${tx.date}_${tx.amount}_${normalizeText(tx.label).replace(/[^a-z0-9]/g, "-").slice(0, 30)}`;
+      const slug = buildTransactionSlug(tx.label);
+      const baseKey = `${tx.date}_${tx.amount}_${slug}`;
       const occ = (occurrenceTracker.get(baseKey) || 0) + 1;
       occurrenceTracker.set(baseKey, occ);
-      result.push({ ...tx, id: `eb_${baseKey}_${occ}` });
+      result.push({ ...tx, id: buildNormalizedBankTransactionId(tx.date, tx.amount, tx.label, occ) });
     }
   }
 
@@ -699,7 +816,8 @@ export function cleanDatabaseDuplicates(
     if (!tx || !tx.id) continue;
     const ebId = tx.bankTransactionId || tx.entryReference;
     if (ebId && (tx.source === "bank" || tx.id.startsWith("eb_"))) {
-      const compositeEbKey = `${tx.bankAccountUid || "default"}_${ebId}`;
+      // Un même identifiant bancaire + montant signé identique représente le même mouvement même entre sous-comptes
+      const compositeEbKey = `${ebId}_${Math.round(tx.amount * 100)}`;
       const existing = byEbId.get(compositeEbKey);
       if (!existing) {
         byEbId.set(compositeEbKey, { tx, index: i });
@@ -838,7 +956,16 @@ export function cleanDatabaseDuplicates(
     }
 
     const lots = Array.from(lotsMap.values());
-    const maxCopiesInSingleLot = Math.max(...lots.map((l) => l.items.length));
+    const getMaxCopiesInLot = (lot: { items: Array<{ tx: Transaction; index: number }> }): number => {
+      // Si les opérations dans ce lot possèdent des bankAccountUid distincts, elles proviennent du miroir multi-comptes
+      const byAcc = new Map<string, number>();
+      for (const item of lot.items) {
+        const accKey = item.tx.bankAccountUid || "default";
+        byAcc.set(accKey, (byAcc.get(accKey) || 0) + 1);
+      }
+      return Math.max(...Array.from(byAcc.values()));
+    };
+    const maxCopiesInSingleLot = Math.max(...lots.map(getMaxCopiesInLot));
 
     // Déterminer le rang d'occurrence de chaque transaction (1, 2...)
     const getOccurrenceRank = (item: { tx: Transaction; index: number }, rankInLot: number): number => {

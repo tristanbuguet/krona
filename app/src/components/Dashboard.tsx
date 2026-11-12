@@ -23,7 +23,7 @@ import { ArrowDownLeft, ArrowUpRight, MoreHorizontal, RefreshCcw, RotateCcw, Che
 import { LinkedBankMenuPopover } from "./LinkedBankMenuPopover";
 import { ImportMethodPopover } from "./ImportMethodPopover";
 import { AiRulesManager } from "./AiRulesManager";
-import { formatBankDisplayName, isLinkedBankTransaction, isLinkedBankAccount } from "@/lib/bankFormatting";
+import { formatBankDisplayName, isLinkedBankTransaction, isLinkedBankAccount, isSavingsAccountInfo } from "@/lib/bankFormatting";
 import { cleanOpenBankingMerchantLabel } from "@/lib/bankDeduplication";
 import { TrendsView } from "./views/TrendsView";
 import { TransactionsView } from "./views/TransactionsView";
@@ -34,6 +34,7 @@ import {
   FixedIncomeSettings,
   BankSessionInfo,
   BankRefreshQuota,
+  formatAmount,
   isSubscriptionCategory,
   isSalaryTransaction,
   isAidTransaction,
@@ -73,6 +74,104 @@ function parseAndFormatDate(dateStr: string) {
     date: `${yyyy}-${mm}-${dd}`,
     month: `${yyyy}-${mm}`
   };
+}
+
+async function fetchAiCategoriesForOrphans(
+  orphanTxs: Transaction[],
+  learningRules: LearningRuleMap
+): Promise<Map<string, string>> {
+  const BATCH_SIZE = 30;
+  const idToCat = new Map<string, string>();
+  if (orphanTxs.length === 0) return idToCat;
+
+  for (let b = 0; b < orphanTxs.length; b += BATCH_SIZE) {
+    const batch = orphanTxs.slice(b, b + BATCH_SIZE);
+    const aiRes = await fetch("/api/categorize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(45000),
+      body: JSON.stringify({
+        items: batch.map((tx) => ({
+          id: tx.id,
+          label: tx.name,
+          rawLabel: tx.rawLabel || tx.rawName || tx.name,
+          amount: tx.amount,
+          mcc: tx.mcc,
+        })),
+        learningRules,
+      }),
+    });
+
+    if (aiRes.ok) {
+      const aiData = (await aiRes.json()) as {
+        mapping?: Array<{ id: string; category: string }>;
+        results?: Array<{ id: string; category: string }>;
+      };
+      const resultsList = Array.isArray(aiData.mapping)
+        ? aiData.mapping
+        : Array.isArray(aiData.results)
+          ? aiData.results
+          : [];
+      resultsList.forEach((r) => {
+        if (r.id && r.category && r.category !== "Autre") {
+          idToCat.set(r.id, r.category);
+        }
+      });
+    } else {
+      console.warn("[Krona AI] Statut non-OK pour le lot :", aiRes.status);
+    }
+  }
+
+  return idToCat;
+}
+
+function applyAiCategoriesToTransactions(
+  transactionsList: Transaction[],
+  idToCat: Map<string, string>,
+  baseRules: LearningRuleMap,
+  nowIso: string = new Date().toISOString()
+): { updatedTransactions: Transaction[]; updatedRules: LearningRuleMap; changed: boolean } {
+  const updatedRules: LearningRuleMap = { ...baseRules };
+  let changed = false;
+
+  const updatedTransactions = transactionsList.map((tx) => {
+    const newCat = idToCat.get(tx.id);
+    if (newCat && newCat !== tx.type) {
+      changed = true;
+      const isRegul = isRegularisationCategory(newCat);
+      const isInternal = isInternalTransferCategory(newCat) || isRegul;
+      const isSub = !isInternal && isSubscriptionCategory(newCat);
+
+      const canonicalMerchant =
+        cleanOpenBankingMerchantLabel(tx.name, true) || cleanMerchantName(tx.name) || tx.name;
+      const existingRule = updatedRules[canonicalMerchant] || updatedRules[tx.name];
+      if (existingRule?.source !== "user_manual") {
+        updatedRules[canonicalMerchant] = {
+          categorie: newCat,
+          isSubscription: isSub,
+          isInternalTransfer: isInternal,
+          excludeFromSpending: isInternal,
+          excludeFromIncome: isInternal || isRegul,
+          source: "ai_suggested",
+          updatedAt: nowIso,
+        };
+      }
+
+      return {
+        ...tx,
+        type: newCat,
+        isSubscription: isSub,
+        isRecurring: isSub,
+        isInternalTransfer: isInternal,
+        excludeFromSpending: isInternal,
+        excludeFromIncome: isInternal || isRegul,
+        updatedAt: nowIso,
+      };
+    }
+    return tx;
+  });
+
+  return { updatedTransactions, updatedRules, changed };
 }
 
 const OFFICIAL_CATEGORIES = [
@@ -286,7 +385,6 @@ const CalendarModal = ({
       if (tx.date.startsWith(`${selectedYear}-`)) {
         const m = tx.month;
         if (stats[m]) {
-          stats[m].count++;
           const isInternal = isInternalTransferTransaction(tx);
           const isRegul = isRegularisationTransaction(tx);
           if (
@@ -593,6 +691,7 @@ export function Dashboard({
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
   const importMenuRef = useRef<HTMLDivElement>(null);
   const [bankSession, setBankSession] = useState<BankSessionInfo | null>(null);
+  const [accounts, setAccounts] = useState<AccountInfo[]>([]);
   const [isBankMenuOpen, setIsBankMenuOpen] = useState(false);
   const [isConnectingBank, setIsConnectingBank] = useState(false);
   const [isSyncingBank, setIsSyncingBank] = useState(false);
@@ -1149,6 +1248,23 @@ export function Dashboard({
       } catch (e) { }
     }
 
+    const loadSavedAccounts = () => {
+      try {
+        const rawAcc = localStorage.getItem('krona_accounts_v1');
+        if (rawAcc) {
+          const parsedAcc = JSON.parse(rawAcc);
+          if (Array.isArray(parsedAcc)) {
+            setAccounts(parsedAcc as AccountInfo[]);
+            return;
+          }
+        }
+        setAccounts([]);
+      } catch {
+        setAccounts([]);
+      }
+    };
+    loadSavedAccounts();
+
     setIsDataLoaded(true);
 
     const handleCloudRestored = (e: Event) => {
@@ -1282,6 +1398,18 @@ export function Dashboard({
           const currentRules = JSON.parse(localStorage.getItem('krona_merchant_knowledge') || '{}');
           const mergedRules = { ...currentRules, ...restoredRules };
           localStorage.setItem('krona_merchant_knowledge', JSON.stringify(mergedRules));
+          setLearningRulesState(mergedRules);
+        } catch (e) {}
+      }
+
+      if (Array.isArray(payload.accounts)) {
+        setAccounts(payload.accounts);
+        try {
+          if (payload.accounts.length > 0) {
+            localStorage.setItem('krona_accounts_v1', JSON.stringify(payload.accounts));
+          } else {
+            localStorage.removeItem('krona_accounts_v1');
+          }
         } catch (e) {}
       }
 
@@ -1294,40 +1422,33 @@ export function Dashboard({
       }
     };
 
+    const handleAccountsUpdated = () => {
+      try {
+        const rawAcc = localStorage.getItem('krona_accounts_v1');
+        if (rawAcc) {
+          const parsedAcc = JSON.parse(rawAcc);
+          if (Array.isArray(parsedAcc)) {
+            setAccounts(parsedAcc as AccountInfo[]);
+            return;
+          }
+        }
+        setAccounts([]);
+      } catch {
+        setAccounts([]);
+      }
+    };
+
     const handleUserSignedOut = () => {
-      setTransactions([]);
-      handleMonthChange(null, false);
-      setCategoryBudgets({});
-      setIgnoredSubscriptions([]);
-      setBankSession(null);
-      setCustomSpendingLimit(null);
-      setMonthlyLimitConfig(DEFAULT_MONTHLY_LIMIT_CONFIG);
-      setIncomeSettings({
-        salary: 0,
-        aids: 0,
-        autoApply: false,
-        savingsGoal: 0,
-        rent: undefined,
-        loans: undefined,
-        utilities: undefined,
-      });
-      setSelectedAccountFilter("all");
-      setShowSettingsModal(false);
-      setShowResetModal(false);
-      setShowInbox(false);
-      setShowCalendarModal(false);
-      setShowTransactionsDrawer(false);
-      setToastMessage({
-        text: "Déconnexion effectuée. Vos données restent sauvegardées dans votre cloud.",
-        visible: true,
-      });
-      setTimeout(() => setToastMessage(null), 4000);
+      // En mode personnel dédié, les données et la liaison bancaire sont préservées
+      console.log("[Dashboard] Déconnexion ignorée en mode personnel dédié.");
     };
 
     window.addEventListener("krona-cloud-data-restored", handleCloudRestored);
+    window.addEventListener("krona-accounts-updated", handleAccountsUpdated);
     window.addEventListener("krona-user-signed-out", handleUserSignedOut);
     return () => {
       window.removeEventListener("krona-cloud-data-restored", handleCloudRestored);
+      window.removeEventListener("krona-accounts-updated", handleAccountsUpdated);
       window.removeEventListener("krona-user-signed-out", handleUserSignedOut);
     };
   }, [handleMonthChange, setShowInbox]);
@@ -1402,6 +1523,7 @@ export function Dashboard({
     setCategoryBudgets({});
     setIgnoredSubscriptions([]);
     setBankSession(null);
+    setAccounts([]);
     setCustomSpendingLimit(null);
     setMonthlyLimitConfig(DEFAULT_MONTHLY_LIMIT_CONFIG);
     setIncomeSettings({
@@ -1659,70 +1781,45 @@ export function Dashboard({
         setImportStep("categorizing");
 
         try {
-          const res = await fetch("/api/categorize", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(6000),
-            body: JSON.stringify({
-              items: orphanTransactions.slice(0, 25).map(tx => ({
-                id: tx.id,
-                label: tx.name,
-              })),
-              learningRules: learningRulesState,
-            }),
-          });
-
-          if (res.ok) {
-            const data = await res.json();
-
-            const resultsList: Array<{ id: string; category: string }> = Array.isArray(data.mapping)
-              ? data.mapping
-              : (Array.isArray(data.results) ? data.results : []);
-
-            if (Array.isArray(resultsList) && resultsList.length > 0) {
-              const idToCategory = new Map<string, string>();
-              resultsList.forEach(r => {
-                if (r.id && r.category && r.category !== "Autre") {
-                  idToCategory.set(r.id, r.category);
-                }
-              });
-
-              if (idToCategory.size > 0) {
-                const updatedKnowledge = { ...JSON.parse(localStorage.getItem('krona_merchant_knowledge') || '{}') };
-
-                // Mise à jour immuable propre pour remplacer chaque catégorie « Autre »
-                setTransactions(prev => {
-                  let hasChanges = false;
-                  const updated = prev.map(tx => {
-                    const newCat = idToCategory.get(tx.id);
-                    if (newCat && newCat !== tx.type) {
-                      hasChanges = true;
-                      const isSub = isSubscriptionCategory(newCat);
-                      updatedKnowledge[tx.name] = {
-                        categorie: newCat,
-                        isSubscription: isSub,
-                      };
-                      return {
-                        ...tx,
-                        type: newCat,
-                        isSubscription: isSub,
-                        isRecurring: isSub,
-                      };
-                    }
-                    return tx;
-                  });
-
-                  if (hasChanges) {
-                    localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedKnowledge));
-                    localStorage.setItem('financeTransactions_v1', JSON.stringify(updated));
-                    return [...updated];
-                  }
-                  return prev;
-                });
-              }
+          const freshRules = (() => {
+            try {
+              return {
+                ...learningRulesState,
+                ...JSON.parse(localStorage.getItem("krona_merchant_knowledge") || "{}"),
+              } as LearningRuleMap;
+            } catch {
+              return learningRulesState;
             }
-          } else {
-            console.warn("[Krona AI] Réponse statut non-OK :", res.status);
+          })();
+
+          const idToCategory = await fetchAiCategoriesForOrphans(orphanTransactions, freshRules);
+
+          if (idToCategory.size > 0) {
+            const nowIso = new Date().toISOString();
+            const { updatedRules } = applyAiCategoriesToTransactions(
+              orphanTransactions,
+              idToCategory,
+              freshRules,
+              nowIso
+            );
+            setLearningRulesState(updatedRules);
+            try {
+              localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedRules));
+              localStorage.setItem('krona_last_updated_at', nowIso);
+            } catch {}
+
+            // Mise à jour immuable propre pour remplacer chaque catégorie « Autre »
+            setTransactions(prev => {
+              const { updatedTransactions, changed } =
+                applyAiCategoriesToTransactions(prev, idToCategory, updatedRules, nowIso);
+              if (changed) {
+                try {
+                  localStorage.setItem('financeTransactions_v1', JSON.stringify(updatedTransactions));
+                } catch {}
+                return updatedTransactions;
+              }
+              return prev;
+            });
           }
         } catch (apiErr) {
           console.warn("[Krona AI] Erreur réseau non bloquante :", apiErr);
@@ -1786,7 +1883,7 @@ export function Dashboard({
           ...(user?.id ? { "x-krona-user-id": user.id } : {}),
         },
         body: JSON.stringify({
-          userId: user?.id || "guest_sandbox_user",
+          userId: user?.id || "personal_tristan",
           sessionId: overrideSessionId || bankSession?.sessionId,
           accountId: overrideAccountId,
           accountIds: bankSession?.accounts?.map(a => a.uid) || [],
@@ -1845,13 +1942,18 @@ export function Dashboard({
           return;
         }
         if (data.sessionExpired || res.status === 401) {
-          // Les transactions déjà importées restent affichées : seule la liaison est retirée
-          setBankSession(null);
-          try {
-            localStorage.removeItem('krona_bank_session_v1');
-          } catch {}
+          if (bankSession) {
+            const updated: BankSessionInfo = {
+              ...bankSession,
+              validUntil: new Date(0).toISOString(),
+            };
+            setBankSession(updated);
+            try {
+              localStorage.setItem('krona_bank_session_v1', JSON.stringify(updated));
+            } catch {}
+          }
           setToastMessage({
-            text: data.error || "Session bancaire expirée. Veuillez reconnecter votre banque.",
+            text: data.error || "Accès bancaire à renouveler. Cliquez sur Reconnecter pour rafraîchir vos accès.",
             visible: true,
           });
           setTimeout(() => setToastMessage(null), 6000);
@@ -1887,16 +1989,22 @@ export function Dashboard({
         }
       }
 
+      const nowSyncIso = new Date().toISOString();
       if (Array.isArray(data.accounts) && data.accounts.length > 0) {
+        setAccounts(data.accounts);
         try {
           localStorage.setItem('krona_accounts_v1', JSON.stringify(data.accounts));
+          localStorage.setItem('krona_last_updated_at', nowSyncIso);
+          window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
         } catch {}
       }
 
+      let latestRules: LearningRuleMap = { ...learningRulesState, ...currentRules };
       if (data.learningRules && typeof data.learningRules === "object") {
+        latestRules = { ...latestRules, ...(data.learningRules as LearningRuleMap) };
+        setLearningRulesState(latestRules);
         try {
-          const mergedRules = { ...currentRules, ...data.learningRules };
-          localStorage.setItem('krona_merchant_knowledge', JSON.stringify(mergedRules));
+          localStorage.setItem('krona_merchant_knowledge', JSON.stringify(latestRules));
         } catch {}
       }
 
@@ -1968,6 +2076,7 @@ export function Dashboard({
 
         try {
           localStorage.setItem('financeTransactions_v1', JSON.stringify(combinedTransactions));
+          localStorage.setItem('krona_last_updated_at', nowSyncIso);
         } catch {}
 
         setTransactions(combinedTransactions);
@@ -1978,7 +2087,7 @@ export function Dashboard({
         }
       }
 
-      // Étape C : Appel IA avec le service existant de l'import CSV (/api/categorize)
+      // Étape C : Appel IA avec le service existant (/api/categorize)
       // Ne lui envoie pas les doublons écartés par la déduplication, uniquement les opérations en « Autre »
       const candidateOrphans = incomingTxs.length > 0
         ? incomingTxs.filter(tx => tx.type === "Autre")
@@ -1987,90 +2096,27 @@ export function Dashboard({
       if (candidateOrphans.length > 0) {
         setImportStep("categorizing");
         try {
-          const BATCH_SIZE = 30;
-          const idToCat = new Map<string, string>();
-
-          // Traitement séquentiel de TOUTES les opérations en Autre par lots de 30 jusqu'à la dernière
-          for (let b = 0; b < candidateOrphans.length; b += BATCH_SIZE) {
-            const batch = candidateOrphans.slice(b, b + BATCH_SIZE);
-            const aiRes = await fetch("/api/categorize", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              signal: AbortSignal.timeout(45000),
-              body: JSON.stringify({
-                items: batch.map(tx => ({
-                  id: tx.id,
-                  label: tx.name,
-                  rawLabel: tx.rawLabel || tx.rawName || tx.name,
-                  amount: tx.amount,
-                })),
-                learningRules: learningRulesState,
-              }),
-            });
-
-            if (aiRes.ok) {
-              const aiData = (await aiRes.json()) as {
-                mapping?: Array<{ id: string; category: string }>;
-                results?: Array<{ id: string; category: string }>;
-              };
-              const resultsList = Array.isArray(aiData.mapping)
-                ? aiData.mapping
-                : Array.isArray(aiData.results)
-                  ? aiData.results
-                  : [];
-
-              resultsList.forEach(r => {
-                if (r.id && r.category && r.category !== "Autre") {
-                  idToCat.set(r.id, r.category);
-                }
-              });
-            } else {
-              console.warn("[Krona AI Bank Sync] Statut non-OK pour le lot :", aiRes.status);
-            }
-          }
+          const idToCat = await fetchAiCategoriesForOrphans(candidateOrphans, latestRules);
 
           if (idToCat.size > 0) {
-              const updatedKnowledge = {
-                ...JSON.parse(localStorage.getItem('krona_merchant_knowledge') || '{}'),
-              };
-              const nowIso = new Date().toISOString();
-
-              combinedTransactions = combinedTransactions.map(tx => {
-                const newCat = idToCat.get(tx.id);
-                if (newCat && newCat !== tx.type) {
-                  const isRegul = isRegularisationCategory(newCat);
-                  const isInternal = isInternalTransferCategory(newCat) || isRegul;
-                  const isSub = !isInternal && isSubscriptionCategory(newCat);
-
-                  updatedKnowledge[tx.name] = {
-                    categorie: newCat,
-                    isSubscription: isSub,
-                    isInternalTransfer: isInternal,
-                    excludeFromSpending: isInternal,
-                    excludeFromIncome: isInternal || isRegul,
-                    updatedAt: nowIso,
-                  };
-
-                  return {
-                    ...tx,
-                    type: newCat,
-                    isSubscription: isSub,
-                    isRecurring: isSub,
-                    isInternalTransfer: isInternal,
-                    excludeFromSpending: isInternal,
-                    excludeFromIncome: isInternal || isRegul,
-                    updatedAt: nowIso,
-                  };
-                }
-                return tx;
-              });
-
+            const aiNowIso = new Date().toISOString();
+            const { updatedTransactions, updatedRules, changed } = applyAiCategoriesToTransactions(
+              combinedTransactions,
+              idToCat,
+              latestRules,
+              aiNowIso
+            );
+            if (changed) {
+              combinedTransactions = updatedTransactions;
               setTransactions(combinedTransactions);
+              setLearningRulesState(updatedRules);
               try {
-                localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedKnowledge));
+                localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedRules));
                 localStorage.setItem('financeTransactions_v1', JSON.stringify(combinedTransactions));
+                localStorage.setItem('krona_last_updated_at', aiNowIso);
               } catch {}
             }
+          }
         } catch (aiErr: unknown) {
           // Si l'appel IA échoue, importe quand même les opérations (en « Autre »), journalise l'erreur et termine le loader sans le bloquer
           console.error("[Krona AI Bank Sync] Erreur lors de la catégorisation IA :", aiErr);
@@ -2178,11 +2224,14 @@ export function Dashboard({
         const remainingAccounts = currentAccounts.filter(
           (a) => !isLinkedBankAccount(a, bankNames)
         );
+        setAccounts(remainingAccounts);
         if (remainingAccounts.length > 0) {
           localStorage.setItem("krona_accounts_v1", JSON.stringify(remainingAccounts));
         } else {
           localStorage.removeItem("krona_accounts_v1");
         }
+        localStorage.setItem("krona_last_updated_at", new Date().toISOString());
+        window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
 
         if (remainingTx.length === 0) {
           localStorage.removeItem("krona_selected_month");
@@ -2201,7 +2250,7 @@ export function Dashboard({
           ...(user?.id ? { "x-krona-user-id": user.id } : {}),
         },
         body: JSON.stringify({
-          userId: user?.id || "guest_sandbox_user",
+          userId: user?.id || "personal_tristan",
           bankSession,
           sessionId: bankSession?.sessionId,
         }),
@@ -2246,8 +2295,8 @@ export function Dashboard({
     }
   };
 
-  const handleConnectBank = async () => {
-    if (bankSession && bankSession.sessionId) {
+  const handleConnectBank = async (forceNewAuth: boolean = false) => {
+    if (!forceNewAuth && bankSession && bankSession.sessionId) {
       await handleBankSync(bankSession.sessionId, bankSession.accounts?.[0]?.uid);
       return;
     }
@@ -2263,7 +2312,7 @@ export function Dashboard({
         body: JSON.stringify({
           aspspTitle: "Boursorama Banque",
           country: "FR",
-          userId: user?.id || "",
+          userId: user?.id || "personal_tristan",
         }),
       });
 
@@ -2294,6 +2343,13 @@ export function Dashboard({
       const bankErrorParam = url.searchParams.get("bank_error") || "";
       const isGuestParam = url.searchParams.get("is_guest") === "true";
 
+      if (bankLinked === "true") {
+        // Signaler à AuthProvider (effet parent) d'effectuer un "pull" plutôt qu'un "merge" avant de nettoyer l'URL
+        try {
+          sessionStorage.setItem("krona_just_bank_linked", String(Date.now()));
+        } catch {}
+      }
+
       url.searchParams.delete("bank_linked");
       url.searchParams.delete("bank_connected");
       url.searchParams.delete("session_id");
@@ -2303,31 +2359,30 @@ export function Dashboard({
       window.history.replaceState({}, "", url.toString());
 
       if (bankLinked === "true") {
-        if (sessionIdParam) {
-          const newSession: BankSessionInfo = {
-            sessionId: sessionIdParam,
-            aspspName: "BoursoBank",
-            aspspCountry: "FR",
-            accounts: accountIdParam ? [{ uid: accountIdParam }] : [],
-            connectedAt: new Date().toISOString(),
-            lastSyncedAt: new Date().toISOString(),
-          };
-          setBankSession(newSession);
-          try {
-            localStorage.setItem('krona_bank_session_v1', JSON.stringify(newSession));
-          } catch {}
-        }
-
-        // Le callback Enable Banking a déjà importé les opérations et les a sauvegardées dans Neon.
-        // On synchronise le state local avec Neon, puis on exécute l'IA sur les opérations orphelines
+        // Le callback Enable Banking a déjà importé les opérations, comptes et soldes dans le store serveur.
+        // On synchronise le state local avec le store serveur, puis on exécute l'IA sur les opérations orphelines
         // SANS ré-appeler l'API Enable Banking (évite la double synchro et préserve le quota DSP2).
         (async () => {
           try {
             setImportStep("importing");
 
-            // 1. Récupération des données fraîches depuis Neon via /api/sync
-            const activeUid = user?.id || "guest_sandbox_user";
+            // 1. Récupération des données fraîches depuis le store via /api/sync
+            const activeUid = user?.id || "personal_tristan";
             let syncedTxs: Transaction[] = [];
+            let syncedBankSession: BankSessionInfo | null = null;
+            let syncedRules: LearningRuleMap = (() => {
+              try {
+                return {
+                  ...learningRulesState,
+                  ...JSON.parse(localStorage.getItem("krona_merchant_knowledge") || "{}"),
+                } as LearningRuleMap;
+              } catch {
+                return learningRulesState;
+              }
+            })();
+
+            const nowCallbackIso = new Date().toISOString();
+
             try {
               const syncRes = await fetch(`/api/sync?userId=${encodeURIComponent(activeUid)}`, {
                 headers: user?.id ? { "x-krona-user-id": user.id } : {},
@@ -2339,7 +2394,7 @@ export function Dashboard({
                 };
                 const p = syncJson.data || syncJson.payload;
                 if (p) {
-                  if (Array.isArray(p.transactions) && p.transactions.length > 0) {
+                  if (Array.isArray(p.transactions)) {
                     syncedTxs = p.transactions;
                     setTransactions(p.transactions);
                     localStorage.setItem("financeTransactions_v1", JSON.stringify(p.transactions));
@@ -2347,17 +2402,50 @@ export function Dashboard({
                       handleMonthChange(p.transactions[0].month);
                     }
                   }
-                  if (p.bankSession) {
-                    setBankSession(p.bankSession);
-                    localStorage.setItem("krona_bank_session_v1", JSON.stringify(p.bankSession));
+                  if (Array.isArray(p.accounts)) {
+                    setAccounts(p.accounts);
+                    try {
+                      if (p.accounts.length > 0) {
+                        localStorage.setItem("krona_accounts_v1", JSON.stringify(p.accounts));
+                      } else {
+                        localStorage.removeItem("krona_accounts_v1");
+                      }
+                      window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
+                    } catch {}
                   }
-                  if (p.learningRules) {
-                    localStorage.setItem("krona_merchant_knowledge", JSON.stringify(p.learningRules));
+                  const candidateSession = p.bankSession || p.settings?.bankSession;
+                  if (candidateSession && candidateSession.sessionId) {
+                    syncedBankSession = candidateSession;
+                    setBankSession(candidateSession);
+                    localStorage.setItem("krona_bank_session_v1", JSON.stringify(candidateSession));
                   }
+                  const remoteRules = p.learningRules || p.merchantKnowledge;
+                  if (remoteRules && typeof remoteRules === "object") {
+                    syncedRules = { ...syncedRules, ...remoteRules };
+                    setLearningRulesState(syncedRules);
+                    localStorage.setItem("krona_merchant_knowledge", JSON.stringify(syncedRules));
+                  }
+                  localStorage.setItem("krona_last_updated_at", nowCallbackIso);
                 }
               }
             } catch (fetchErr) {
-              console.warn("[Krona Bank Callback] Erreur lors de la lecture Neon :", fetchErr);
+              console.warn("[Krona Bank Callback] Erreur lors de la lecture du store :", fetchErr);
+            }
+
+            // Fallback uniquement si le store distant n'avait pas encore la session
+            if (!syncedBankSession && sessionIdParam) {
+              const fallbackSession: BankSessionInfo = {
+                sessionId: sessionIdParam,
+                aspspName: "BoursoBank",
+                aspspCountry: "FR",
+                accounts: accountIdParam ? [{ uid: accountIdParam }] : [],
+                connectedAt: nowCallbackIso,
+                lastSyncedAt: nowCallbackIso,
+              };
+              setBankSession(fallbackSession);
+              try {
+                localStorage.setItem("krona_bank_session_v1", JSON.stringify(fallbackSession));
+              } catch {}
             }
 
             if (syncedTxs.length === 0) {
@@ -2372,90 +2460,27 @@ export function Dashboard({
             if (orphanTxs.length > 0) {
               setImportStep("categorizing");
               try {
-                const BATCH_SIZE = 30;
-                const idToCat = new Map<string, string>();
-
-                // Traitement séquentiel de TOUTES les opérations en Autre par lots de 30 jusqu'à la dernière
-                for (let b = 0; b < orphanTxs.length; b += BATCH_SIZE) {
-                  const batch = orphanTxs.slice(b, b + BATCH_SIZE);
-                  const aiRes = await fetch("/api/categorize", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    signal: AbortSignal.timeout(45000),
-                    body: JSON.stringify({
-                      items: batch.map((tx) => ({
-                        id: tx.id,
-                        label: tx.name,
-                        rawLabel: tx.rawLabel || tx.rawName || tx.name,
-                        amount: tx.amount,
-                      })),
-                      learningRules: learningRulesState,
-                    }),
-                  });
-
-                  if (aiRes.ok) {
-                    const aiData = (await aiRes.json()) as {
-                      mapping?: Array<{ id: string; category: string }>;
-                      results?: Array<{ id: string; category: string }>;
-                    };
-                    const resultsList = Array.isArray(aiData.mapping)
-                      ? aiData.mapping
-                      : Array.isArray(aiData.results)
-                        ? aiData.results
-                        : [];
-
-                    resultsList.forEach((r) => {
-                      if (r.id && r.category && r.category !== "Autre") {
-                        idToCat.set(r.id, r.category);
-                      }
-                    });
-                  } else {
-                    console.warn("[Krona Bank Callback] Statut non-OK pour le lot :", aiRes.status);
-                  }
-                }
+                const idToCat = await fetchAiCategoriesForOrphans(orphanTxs, syncedRules);
 
                 if (idToCat.size > 0) {
-                    const nowIso = new Date().toISOString();
-                    const updatedKnowledge = {
-                      ...JSON.parse(localStorage.getItem("krona_merchant_knowledge") || "{}"),
-                    };
-
-                    syncedTxs = syncedTxs.map((tx) => {
-                      const newCat = idToCat.get(tx.id);
-                      if (newCat && newCat !== tx.type) {
-                        const isRegul = isRegularisationCategory(newCat);
-                        const isInternal = isInternalTransferCategory(newCat) || isRegul;
-                        const isSub = !isInternal && isSubscriptionCategory(newCat);
-
-                        updatedKnowledge[tx.name] = {
-                          categorie: newCat,
-                          isSubscription: isSub,
-                          isInternalTransfer: isInternal,
-                          excludeFromSpending: isInternal,
-                          excludeFromIncome: isInternal || isRegul,
-                          updatedAt: nowIso,
-                        };
-
-                        return {
-                          ...tx,
-                          type: newCat,
-                          isSubscription: isSub,
-                          isRecurring: isSub,
-                          isInternalTransfer: isInternal,
-                          excludeFromSpending: isInternal,
-                          excludeFromIncome: isInternal || isRegul,
-                          updatedAt: nowIso,
-                        };
-                      }
-                      return tx;
-                    });
-
+                  const aiNowIso = new Date().toISOString();
+                  const { updatedTransactions, updatedRules, changed } = applyAiCategoriesToTransactions(
+                    syncedTxs,
+                    idToCat,
+                    syncedRules,
+                    aiNowIso
+                  );
+                  if (changed) {
+                    syncedTxs = updatedTransactions;
                     setTransactions(syncedTxs);
-                    localStorage.setItem("krona_merchant_knowledge", JSON.stringify(updatedKnowledge));
+                    setLearningRulesState(updatedRules);
+                    localStorage.setItem("krona_merchant_knowledge", JSON.stringify(updatedRules));
                     localStorage.setItem("financeTransactions_v1", JSON.stringify(syncedTxs));
+                    localStorage.setItem("krona_last_updated_at", aiNowIso);
 
                     await triggerCloudSync("overwrite");
                   }
+                }
               } catch (aiErr: unknown) {
                 console.error("[Krona Bank Callback] Erreur lors de la catégorisation IA :", aiErr);
               }
@@ -2471,7 +2496,7 @@ export function Dashboard({
             });
             setTimeout(() => setToastMessage(null), 4000);
 
-            if (isGuestParam || !isAuthenticatedRef.current) {
+            if (isGuestParam && !isAuthenticatedRef.current) {
               setTimeout(() => {
                 if (typeof window !== "undefined") {
                   window.dispatchEvent(
@@ -3695,15 +3720,17 @@ export function Dashboard({
                   <span className="font-medium tracking-tight">
                     {formatBankDisplayName(bankSession.aspspName, bankSession.accounts?.[0]?.name)}
                     {(() => {
-                      if (!bankSession.lastSyncedAt) return "";
+                      const count = accounts.filter((a) => !a.isHidden).length || bankSession.accounts?.length || 0;
+                      const countPart = count > 1 ? ` · ${count} comptes` : "";
+                      if (!bankSession.lastSyncedAt) return countPart;
                       try {
                         const d = new Date(bankSession.lastSyncedAt);
-                        if (isNaN(d.getTime())) return "";
+                        if (isNaN(d.getTime())) return countPart;
                         const h = String(d.getHours()).padStart(2, "0");
                         const m = String(d.getMinutes()).padStart(2, "0");
-                        return ` · ${h}:${m}`;
+                        return `${countPart} · ${h}:${m}`;
                       } catch {
-                        return "";
+                        return countPart;
                       }
                     })()}
                   </span>
@@ -3716,6 +3743,7 @@ export function Dashboard({
                   bankSession={bankSession}
                   isSyncing={isSyncingBank}
                   onRefresh={() => handleBankSync()}
+                  onReconnect={() => handleConnectBank(true)}
                   onDisconnect={() => setShowDisconnectModal(true)}
                 />
               </div>
@@ -3799,6 +3827,10 @@ export function Dashboard({
         ) : activeTab === "accounts" ? (
           <AccountsView
             transactions={activeTransactions}
+            bankSession={bankSession}
+            isSyncingBank={isSyncingBank}
+            onSyncBank={() => handleBankSync()}
+            onReconnectBank={() => handleConnectBank(true)}
             onTriggerUpload={(bank) => {
               const b = bank.toLowerCase();
               const bankKey = b.includes("agricole") ? "ca" : b.includes("epargne") ? "ce" : b.includes("lcl") ? "lcl" : "bourso";
@@ -3888,6 +3920,133 @@ export function Dashboard({
           </div>
         ) : (
           <>
+            {/* Comptes bancaires en direct (Courant, Livret A & Liquidités totales) */}
+            {(() => {
+              const liveKronaAccounts = accounts.filter(
+                (a) =>
+                  !a.isHidden &&
+                  Boolean(a.isLiveBalance || a.source === "bank" || a.bankAccountUid || a.id.startsWith("eb_acc_"))
+              );
+              const displayAccounts =
+                liveKronaAccounts.length > 0
+                  ? liveKronaAccounts.map((a) => ({
+                      key: a.id,
+                      uid: a.bankAccountUid || a.id.replace(/^eb_acc_/, ""),
+                      name: a.name,
+                      type: a.type,
+                      balance: typeof a.initialBalance === "number" ? a.initialBalance : 0,
+                      hasLive: Boolean(a.isLiveBalance || typeof a.initialBalance === "number"),
+                      isSavings: isSavingsAccountInfo(a),
+                      accountNumber: a.accountNumber,
+                    }))
+                  : (bankSession?.accounts || []).map((a) => ({
+                      key: `eb_acc_${a.uid}`,
+                      uid: a.uid,
+                      name: a.name || (a.cashAccountType === "SVGS" ? "Livret d'épargne" : "Compte courant"),
+                      type: a.cashAccountType === "SVGS" ? "Livret d'épargne" : "Compte courant",
+                      balance: typeof a.balance === "number" ? a.balance : 0,
+                      hasLive: typeof a.balance === "number",
+                      isSavings: isSavingsAccountInfo(a),
+                      accountNumber: a.iban ? `•••• ${a.iban.slice(-4)}` : undefined,
+                    }));
+
+              if (!bankSession && displayAccounts.length === 0) return null;
+
+              const totalLiquidites = displayAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
+              const hasSavingsLinked = displayAccounts.some((a) => a.isSavings);
+
+              return (
+                <div className="mb-4 shrink-0 bg-card border border-border rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 pr-3 border-r border-border/70">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground font-sans">
+                          Liquidités banque
+                        </span>
+                        <span className="text-sm sm:text-base font-bold text-foreground tabular-nums font-sans">
+                          {formatAmount(totalLiquidites, false)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {displayAccounts.map((acc) => {
+                      const matchedTx = activeTransactions.find(
+                        (t) =>
+                          (acc.uid && t.bankAccountUid === acc.uid) ||
+                          (t.account && t.account.trim().toLowerCase() === acc.name.trim().toLowerCase())
+                      );
+                      return (
+                        <button
+                          key={acc.key}
+                          type="button"
+                          onClick={() => {
+                            if (matchedTx?.account) {
+                              setSelectedAccountFilter(matchedTx.account);
+                              setActiveTab("transactions");
+                            } else {
+                              setActiveTab("accounts");
+                            }
+                          }}
+                          className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-border/60 transition-colors cursor-pointer text-left"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-medium text-foreground truncate max-w-[140px]">
+                                {acc.name}
+                              </span>
+                              {acc.isSavings && (
+                                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
+                                  Épargne
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xs font-semibold text-foreground/90 tabular-nums">
+                              {acc.hasLive ? formatAmount(acc.balance, false) : "Solde en attente"}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                    {bankSession && !hasSavingsLinked && (
+                      <button
+                        type="button"
+                        onClick={() => handleConnectBank(true)}
+                        className="h-8 px-3 rounded-full border border-dashed border-border hover:border-foreground/30 text-xs font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Plus size={13} />
+                        <span>Connecter Livret A</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {bankSession && (
+                      <button
+                        type="button"
+                        disabled={isSyncingBank}
+                        onClick={() => handleBankSync()}
+                        title="Actualiser les soldes et opérations"
+                        className="h-8 px-3 rounded-full bg-black/[0.04] dark:bg-white/[0.05] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] border border-border text-xs font-medium text-foreground flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw size={12} className={isSyncingBank ? "animate-spin" : ""} />
+                        <span>Synchroniser</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("accounts")}
+                      className="h-8 px-3 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Comptes</span>
+                      <ArrowRight size={12} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Top Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4 shrink-0">
               {[

@@ -6,6 +6,7 @@ import {
   diagnoseBankDuplicates,
   sanitizeAndDeduplicateTransactions,
   deduplicateBeforeInsertion,
+  deduplicateCrossAccountBankTransactions,
 } from '../src/lib/bankDeduplication';
 import { Transaction } from '../src/lib/types';
 import { POST as handleSyncPost } from '../src/app/api/sync/route';
@@ -441,4 +442,85 @@ test('Cohérence du store : le store local ne réintroduit pas de doublons aprè
   const deduplicatedPayload = sanitizeAndDeduplicateTransactions(staleLocalPayload.transactions);
   assert.equal(deduplicatedPayload.length, 1);
   assert.equal(deduplicatedPayload[0].id, 'tx_clean_1');
+});
+
+test('deduplicateCrossAccountBankTransactions : 3 sous-comptes BoursoBank sans métadonnées de carte ne créent aucun triplon', () => {
+  const rawList = [
+    {
+      id: 'tx_acc1',
+      date: '2026-11-06',
+      month: '2026-11',
+      label: 'Zara Paris',
+      amount: -49.99,
+      source: 'bank' as const,
+      bankAccountUid: 'uid_compte_1',
+    },
+    {
+      id: 'tx_acc2',
+      date: '2026-11-06',
+      month: '2026-11',
+      label: 'Zara Paris',
+      amount: -49.99,
+      source: 'bank' as const,
+      bankAccountUid: 'uid_compte_2',
+    },
+    {
+      id: 'tx_acc3',
+      date: '2026-11-06',
+      month: '2026-11',
+      label: 'Zara Paris',
+      amount: -49.99,
+      source: 'bank' as const,
+      bankAccountUid: 'uid_compte_3',
+    },
+  ];
+
+  // Pas de métadonnées CARD explicites (cas réel BoursoBank)
+  const result = deduplicateCrossAccountBankTransactions(rawList);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].amount, -49.99);
+  assert.equal(result[0].date, '2026-11-06');
+});
+
+test('cleanDatabaseDuplicates : triplons issus de 3 sous-comptes dans le même lot sont nettoyés en 1 exemplaire', () => {
+  const batchId = 'bank_sync_2026-11-06T15:00:00Z';
+  const triplicates = [
+    mkTx({
+      id: 'eb_tx_1',
+      name: 'Monoprix',
+      amount: -25.0,
+      date: '2026-11-06',
+      month: '2026-11',
+      source: 'bank',
+      bankAccountUid: 'uid_cacc',
+      importBatchId: batchId,
+      updatedAt: '2026-11-06T15:00:00Z',
+    }),
+    mkTx({
+      id: 'eb_tx_2',
+      name: 'Monoprix',
+      amount: -25.0,
+      date: '2026-11-06',
+      month: '2026-11',
+      source: 'bank',
+      bankAccountUid: 'uid_card',
+      importBatchId: batchId,
+      updatedAt: '2026-11-06T15:00:00Z',
+    }),
+    mkTx({
+      id: 'eb_tx_3',
+      name: 'Monoprix',
+      amount: -25.0,
+      date: '2026-11-06',
+      month: '2026-11',
+      source: 'bank',
+      bankAccountUid: 'uid_savings',
+      importBatchId: batchId,
+      updatedAt: '2026-11-06T15:00:00Z',
+    }),
+  ];
+
+  const cleaned = cleanDatabaseDuplicates(triplicates, { apply: true });
+  assert.equal(cleaned.cleanedTransactions.length, 1);
+  assert.equal(cleaned.removedDuplicatesCount, 2);
 });

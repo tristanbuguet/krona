@@ -22,6 +22,12 @@ export type Transaction = {
   bankTransactionId?: string;
   /** Référence d'écriture bancaire Enable Banking (entry_reference). */
   entryReference?: string;
+  /** Code catégorie commerçant ISO 18245 (MCC) fourni par Open Banking. */
+  mcc?: string;
+  /** Nom brut du créancier ou débiteur renvoyé par l'API bancaire. */
+  counterpartyName?: string;
+  /** Solde comptable après opération s'il est renvoyé par l'API bancaire. */
+  balanceAfterTransaction?: number;
   /** Identifiant du lot d'import ou de synchronisation. */
   importBatchId?: string;
 };
@@ -73,6 +79,10 @@ export type BankSessionInfo = {
     balance?: number;
     /** Type DSP2 (CACC courant, SVGS épargne, CARD…). */
     cashAccountType?: string;
+    /** Libellé produit bancaire (ex: "Livret A", "Compte Essentiel"). */
+    product?: string;
+    /** Détails additionnels du compte renvoyés par Enable Banking. */
+    details?: string;
   }>;
   connectedAt: string;
   /** Fin de validité du consentement DSP2 (ISO). Au-delà, une reconnexion est requise. */
@@ -87,13 +97,18 @@ export type BankSessionInfo = {
 export type AccountInfo = {
   id: string;
   name: string;
-  bank: "BoursoBank" | "Crédit Agricole" | "Caisse d'Épargne" | "LCL" | "Autre";
+  bank: "BoursoBank" | "Crédit Agricole" | "Caisse d'Épargne" | "LCL" | "Autre" | string;
   type: "Compte courant" | "Livret d'épargne" | "Carte bancaire";
   accountNumber?: string;
   initialBalance?: number;
   color?: string;
   updatedAt?: string;
   isHidden?: boolean;
+  source?: "csv" | "bank" | "manual";
+  bankAccountUid?: string;
+  balanceType?: string;
+  balanceUpdatedAt?: string;
+  isLiveBalance?: boolean;
 };
 
 export const OFFICIAL_CATEGORIES = [

@@ -7,22 +7,23 @@ export const dynamic = "force-dynamic";
 import {
   authorizeOrGetSession,
   fetchTransactions,
-  fetchAccountBalance,
+  fetchAccountBalanceDetails,
+  EnableBankingResolvedBalance,
   normalizeEnableBankingTransactions,
   deduplicateCrossAccountBankTransactions,
   formatBankDisplayName,
   computeBankRefreshQuota,
   ENABLE_BANKING_DEFAULT_ASPSP,
-  mapCashAccountType
 } from "@/lib/enableBanking";
-import { executeBankIngestionPipeline } from "@/lib/bankPipeline";
+import { executeBankIngestionPipeline, reconcileBankAccounts } from "@/lib/bankPipeline";
+import { resolveBankAccountDisplayName } from "@/lib/bankFormatting";
 import { getSql, ensureUserSyncTable } from "@/lib/db";
 import {
   UserFinancialPayload,
   mergeCloudAndLocalData,
   normalizeUserFinancialPayload,
 } from "@/lib/cloudSync";
-import { AccountInfo, BankSessionInfo, Transaction } from "@/lib/types";
+import { BankSessionInfo, Transaction } from "@/lib/types";
 import { RawTransaction } from "@/lib/lclParser";
 
 const DATA_DIR = path.join(process.cwd(), ".krona-cloud");
@@ -105,32 +106,45 @@ export async function GET(req: NextRequest) {
       ""
     ).trim();
 
-    const isGuest = !rawUserId;
-    const userId = rawUserId || "guest_sandbox_user";
+    const isGuest = rawUserId.toLowerCase().startsWith("guest");
+    const userId = rawUserId || "personal_tristan";
 
     const rawAspspName = sessionData.aspsp?.name || stateMeta.aspspTitle || ENABLE_BANKING_DEFAULT_ASPSP;
-    const firstAccName = sessionData.accounts[0]?.name || "";
+    const firstAccName = sessionData.accounts[0]?.name || sessionData.accounts[0]?.product || "";
     const aspspName = formatBankDisplayName(rawAspspName, firstAccName);
     const aspspCountry = sessionData.aspsp?.country || "FR";
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    const accountBalances = new Map<string, number>();
-    for (const acc of sessionData.accounts) {
-      const bal = await fetchAccountBalance(acc.uid);
-      if (bal !== null) {
-        accountBalances.set(acc.uid, bal);
-      }
-    }
+    const balanceDetails = new Map<string, EnableBankingResolvedBalance>();
+    await Promise.allSettled(
+      sessionData.accounts.map(async (acc) => {
+        const details = await fetchAccountBalanceDetails(acc.uid);
+        if (details) {
+          balanceDetails.set(acc.uid, details);
+        }
+      })
+    );
 
-    const mappedAccounts = sessionData.accounts.map((acc) => ({
-      uid: acc.uid,
-      iban: acc.account_id?.iban || acc.account_id?.other?.identification,
-      name: acc.name || `Compte ${aspspName}`,
-      currency: acc.currency || "EUR",
-      balance: accountBalances.get(acc.uid),
-      cashAccountType: acc.cash_account_type,
-    }));
+    const mappedAccounts: BankSessionInfo["accounts"] = sessionData.accounts.map((acc) => {
+      const displayName = resolveBankAccountDisplayName({
+        name: acc.name,
+        product: acc.product,
+        details: acc.details,
+        cashAccountType: acc.cash_account_type,
+      });
+      const bal = balanceDetails.get(acc.uid);
+      return {
+        uid: acc.uid,
+        iban: acc.account_id?.iban || acc.account_id?.other?.identification,
+        name: displayName,
+        product: acc.product,
+        details: acc.details,
+        currency: bal?.currency || acc.currency || "EUR",
+        balance: bal?.amount,
+        cashAccountType: acc.cash_account_type,
+      };
+    });
 
     // Récupérer l'état actuel de l'utilisateur pour fusionner sans perte et préserver le quota existant
     const sql = getSql();
@@ -171,38 +185,36 @@ export async function GET(req: NextRequest) {
       refreshQuota: currentQuota,
     };
 
-    const kronaAccounts: AccountInfo[] = mappedAccounts.map((acc) => {
-      const ibanSuffix = acc.iban ? `•••• ${acc.iban.slice(-4)}` : "•••• BOURSOBANK";
-      const bankBrand: AccountInfo["bank"] = aspspName.toLowerCase().includes("agricole")
-        ? "Crédit Agricole"
-        : aspspName.toLowerCase().includes("epargne")
-          ? "Caisse d'Épargne"
-          : aspspName.toLowerCase().includes("lcl")
-            ? "LCL"
-            : "BoursoBank";
+    const prevSessionAccountUids = Array.isArray(prevSession?.accounts)
+      ? prevSession.accounts.map((a) => a.uid).filter(Boolean)
+      : [];
 
-      return {
-        id: `eb_acc_${acc.uid}`,
-        name: acc.name || `Compte ${aspspName}`,
-        bank: bankBrand,
-        type: mapCashAccountType(acc.cashAccountType, acc.name),
-        accountNumber: ibanSuffix,
-        initialBalance: acc.balance ?? 0,
-        updatedAt: nowIso,
-      };
+    const kronaAccounts = reconcileBankAccounts({
+      sessionAccounts: mappedAccounts,
+      balanceDetails,
+      existingAccounts: existingCloud?.accounts || [],
+      previousSessionAccountUids: prevSessionAccountUids,
+      aspspLabel: aspspName,
+      nowIso,
+      replaceStaleSessionAccounts: true,
     });
 
-    // 1. Déclencher immédiatement l'aspiration des transactions pour tous les comptes
+    // 1. Déclencher immédiatement l'aspiration des transactions pour tous les comptes en parallèle
     const rawTransactionsList: RawTransaction[] = [];
-    for (const acc of sessionData.accounts) {
-      try {
-        const ebTxs = await fetchTransactions(sessionData.session_id, acc.uid);
-        const normalizedBatch = normalizeEnableBankingTransactions(ebTxs, aspspName, acc.uid);
-        rawTransactionsList.push(...normalizedBatch);
-      } catch (fetchErr) {
-        console.warn(`[Enable Banking Callback] fetchTransactions (${acc.uid}):`, fetchErr);
+    const txFetchResults = await Promise.allSettled(
+      mappedAccounts.map(async (mappedAcc) => {
+        const ebTxs = await fetchTransactions(sessionData.session_id, mappedAcc.uid);
+        return normalizeEnableBankingTransactions(ebTxs, mappedAcc.name, mappedAcc.uid);
+      })
+    );
+    txFetchResults.forEach((res, idx) => {
+      if (res.status === "fulfilled") {
+        rawTransactionsList.push(...res.value);
+      } else {
+        const uid = mappedAccounts[idx]?.uid || "unknown";
+        console.warn(`[Enable Banking Callback] fetchTransactions (${uid}):`, res.reason);
       }
-    }
+    });
 
     const cleanRawList = deduplicateCrossAccountBankTransactions(
       rawTransactionsList,
@@ -243,6 +255,7 @@ export async function GET(req: NextRequest) {
       : normalizeUserFinancialPayload(incomingUpdate);
 
     mergedPayload.transactions = pipelineResult.allMergedTransactions;
+    mergedPayload.accounts = kronaAccounts;
     mergedPayload.bankSession = bankSession;
     mergedPayload.settings.bankSession = bankSession;
     mergedPayload.learningRules = pipelineResult.learningRules;

@@ -17,6 +17,9 @@ export interface RawTransaction {
   bankAccountUid?: string;
   bankTransactionId?: string;
   entryReference?: string;
+  mcc?: string;
+  counterpartyName?: string;
+  balanceAfterTransaction?: number;
   importBatchId?: string;
 }
 

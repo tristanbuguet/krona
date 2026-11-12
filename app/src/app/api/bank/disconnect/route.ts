@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       (typeof body.userId === "string" ? body.userId : "") ||
       req.headers.get("x-krona-user-id") ||
       req.headers.get("x-user-id") ||
-      "guest_sandbox_user"
+      "personal_tristan"
     ).trim();
 
     const incomingBankSession = (
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
     // Mise à jour également dans le store local pour cohérence dev/sandbox
     const store = readLocalCloudStore();
     const targetsToPurge = new Set<string>([userId]);
-    if (userId === "guest_sandbox_user") {
+    if (userId === "guest_sandbox_user" || userId === "default_sandbox_user") {
       targetsToPurge.add("default_sandbox_user");
     }
 

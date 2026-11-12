@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       (typeof body.userId === "string" ? body.userId : "") ||
       req.headers.get("x-krona-user-id") ||
       req.headers.get("x-user-id") ||
-      ""
+      "personal_tristan"
     ).trim();
 
     const origin = req.nextUrl.origin || "http://localhost:3000";

@@ -1,17 +1,22 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { categorizeLocally, normalizeText, cleanMerchantName } from "./categorization";
 import {
   Transaction,
+  AccountInfo,
+  BankSessionInfo,
   isSubscriptionCategory,
   isInternalTransferCategory,
   isRegularisationCategory,
 } from "./types";
 import { LearningRuleMap } from "./cloudSync";
 import { RawTransaction } from "./lclParser";
+import { isGenericBankAccountName, resolveBankAccountDisplayName } from "./bankFormatting";
 import {
   generateSandboxMockTransactions,
   cleanOpenBankingMerchantLabel,
   formatBankDisplayName,
+  mapCashAccountType,
+  EnableBankingResolvedBalance,
 } from "./enableBanking";
 import {
   sanitizeAndDeduplicateTransactions,
@@ -77,6 +82,7 @@ export interface AiOrphanItem {
   label: string;
   rawLabel?: string;
   amount?: number;
+  mcc?: string;
 }
 
 export function buildAiCategorizationPrompt(
@@ -91,6 +97,7 @@ export function buildAiCategorizationPrompt(
       rawLabel: raw,
       cleanedName: cleaned !== raw ? cleaned : undefined,
       amount: it.amount,
+      ...(it.mcc ? { mcc: it.mcc } : {}),
     };
   });
 
@@ -141,7 +148,7 @@ Réponds STRICTEMENT sous la forme d'un tableau JSON brut valide, sans balises M
 async function callGeminiApi(
   ai: GoogleGenAI,
   prompt: string,
-  timeoutMs: number = 8000
+  timeoutMs: number = 15000
 ): Promise<string> {
   const candidateModels = [
     "gemini-3.5-flash-lite",
@@ -149,6 +156,21 @@ async function callGeminiApi(
     "gemini-flash-latest",
     "gemini-flash-lite-latest",
   ];
+
+  // Paramètres adaptés par modèle : responseMimeType garantit un JSON strict ;
+  // thinkingLevel est réservé aux modèles Gemini 3.x (LOW sur 3.8-flash, MINIMAL sur 3.5-flash-lite).
+  const getModelGenerationConfig = (modelName: string) => {
+    const base: Record<string, unknown> = {
+      temperature: 0.1,
+      responseMimeType: "application/json",
+    };
+    if (modelName.startsWith("gemini-3.5-")) {
+      base.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
+    } else if (modelName.startsWith("gemini-3.8-")) {
+      base.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+    }
+    return base;
+  };
 
   for (const model of candidateModels) {
     try {
@@ -159,7 +181,7 @@ async function callGeminiApi(
         ai.models.generateContent({
           model,
           contents: prompt,
-          config: { responseMimeType: "application/json" },
+          config: getModelGenerationConfig(model),
         }),
         timeoutPromise,
       ]);
@@ -476,6 +498,11 @@ export async function executeBankIngestionPipeline({
       ...(raw.bankAccountUid ? { bankAccountUid: raw.bankAccountUid } : {}),
       ...(raw.bankTransactionId ? { bankTransactionId: raw.bankTransactionId } : {}),
       ...(raw.entryReference ? { entryReference: raw.entryReference } : {}),
+      ...(raw.mcc ? { mcc: raw.mcc } : {}),
+      ...(raw.counterpartyName ? { counterpartyName: raw.counterpartyName } : {}),
+      ...(raw.balanceAfterTransaction !== undefined
+        ? { balanceAfterTransaction: raw.balanceAfterTransaction }
+        : {}),
       importBatchId: `bank_${nowIso}`,
       updatedAt: nowIso,
     };
@@ -500,6 +527,12 @@ export async function executeBankIngestionPipeline({
       ex.source ||
       (ex.id.startsWith("eb_") ? "bank" : /^(bourso|ca|ce|lcl|csv)_/i.test(ex.id) ? "csv" : undefined);
 
+    // Conserve un importBatchId stable si la transaction en était dépourvue afin qu'une mise à jour de catégorie
+    // (updatedAt) ne scinde pas un même lot en deux lots artificiels lors du contrôle des doublons.
+    const stableBatchId =
+      ex.importBatchId ||
+      (ex.updatedAt ? `legacy_${ex.updatedAt.slice(0, 16)}` : undefined);
+
     // Si la transaction existante était restée en "Autre" ou si son nom/compte a été nettoyé, on ré-exécute les étapes A et B
     if (ex.type === "Autre" || ex.account !== cleanedAccount || ex.name !== cleanedName || ex.source !== resolvedSource) {
       const localCat = categorizeLocally({
@@ -517,6 +550,11 @@ export async function executeBankIngestionPipeline({
           account: cleanedAccount,
           source: resolvedSource,
           rawLabel: ex.rawLabel || ex.rawName || ex.name,
+          ...(stableBatchId ? { importBatchId: stableBatchId } : {}),
+          ...(matchingCandidate?.mcc && !ex.mcc ? { mcc: matchingCandidate.mcc } : {}),
+          ...(matchingCandidate?.counterpartyName && !ex.counterpartyName
+            ? { counterpartyName: matchingCandidate.counterpartyName }
+            : {}),
         },
         resolvedCategory,
         nowIso
@@ -527,6 +565,11 @@ export async function executeBankIngestionPipeline({
     return {
       ...ex,
       source: resolvedSource,
+      ...(stableBatchId ? { importBatchId: stableBatchId } : {}),
+      ...(matchingCandidate?.mcc && !ex.mcc ? { mcc: matchingCandidate.mcc } : {}),
+      ...(matchingCandidate?.counterpartyName && !ex.counterpartyName
+        ? { counterpartyName: matchingCandidate.counterpartyName }
+        : {}),
     };
   });
 
@@ -601,6 +644,7 @@ export async function executeBankIngestionPipeline({
       label: t.name,
       rawLabel: t.rawLabel || t.rawName || t.name,
       amount: t.amount,
+      ...(t.mcc ? { mcc: t.mcc } : {}),
     }));
 
   // Si des opérations existantes issues de la banque étaient restées en "Autre", les réévaluer
@@ -611,6 +655,7 @@ export async function executeBankIngestionPipeline({
         label: ex.name,
         rawLabel: ex.rawLabel || ex.rawName || ex.name,
         amount: ex.amount,
+        ...(ex.mcc ? { mcc: ex.mcc } : {}),
       });
     }
   }
@@ -724,7 +769,7 @@ export async function executeBankIngestionPipeline({
 
   const deduplicatedIds = new Set(allMergedTransactions.map((t) => t.id));
   const cleanNew = deduplicatedNew.filter((t) => deduplicatedIds.has(t.id));
-  const updatedOrNewTransactions = cleanNew.length > 0 ? cleanNew : allMergedTransactions;
+  const updatedOrNewTransactions = cleanNew;
   const netRemovedDuplicates = removedDuplicatesCount;
 
   return {
@@ -745,18 +790,30 @@ export async function executeBankIngestionPipeline({
  */
 export function flagInterAccountTransfers(list: Transaction[], nowIso: string): number {
   const DAY = 24 * 3600 * 1000;
-  const credits = list.filter((t) => t.bankAccountUid && t.amount > 0);
+  const credits = list.filter(
+    (t) =>
+      t.bankAccountUid &&
+      t.amount > 0 &&
+      !/int[eé]r[eê]t|r[eé]mun[eé]ration|remuneration/i.test(`${t.name} ${t.rawLabel || ""} ${t.rawName || ""}`)
+  );
   const used = new Set<string>();
   let flagged = 0;
   for (const debit of list) {
     if (!debit.bankAccountUid || debit.amount >= 0) continue;
-    const match = credits.find(
-      (c) =>
-        !used.has(c.id) &&
-        c.bankAccountUid !== debit.bankAccountUid &&
-        Math.abs(c.amount + debit.amount) < 0.005 &&
-        Math.abs(Date.parse(c.date) - Date.parse(debit.date)) <= 3 * DAY
-    );
+    const debitDate = Date.parse(debit.date);
+    const matchingCredits = credits
+      .filter(
+        (c) =>
+          !used.has(c.id) &&
+          c.bankAccountUid !== debit.bankAccountUid &&
+          Math.abs(c.amount + debit.amount) < 0.005 &&
+          Math.abs(Date.parse(c.date) - debitDate) <= 3 * DAY
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(Date.parse(a.date) - debitDate) - Math.abs(Date.parse(b.date) - debitDate)
+      );
+    const match = matchingCredits[0];
     if (!match) continue;
     used.add(match.id);
     for (const t of [debit, match]) {
@@ -822,14 +879,17 @@ export async function recategorizeOrphanBankTransactions({
         updatedTransactions[i] = updated;
         recategorizedCount++;
 
-        rulesCopy[updated.name] = {
-          categorie: local.category,
-          isSubscription: Boolean(updated.isSubscription),
-          isInternalTransfer: Boolean(updated.isInternalTransfer),
-          excludeFromSpending: Boolean(updated.excludeFromSpending),
-          excludeFromIncome: Boolean(updated.excludeFromIncome),
-          updatedAt: nowIso,
-        };
+        if (rulesCopy[updated.name]?.source !== "user_manual") {
+          rulesCopy[updated.name] = {
+            categorie: local.category,
+            isSubscription: Boolean(updated.isSubscription),
+            isInternalTransfer: Boolean(updated.isInternalTransfer),
+            excludeFromSpending: Boolean(updated.excludeFromSpending),
+            excludeFromIncome: Boolean(updated.excludeFromIncome),
+            source: rulesCopy[updated.name]?.source || "ai_suggested",
+            updatedAt: nowIso,
+          };
+        }
       } else {
         orphanIndices.push(i);
         orphanItems.push({
@@ -837,6 +897,7 @@ export async function recategorizeOrphanBankTransactions({
           label: cleaned,
           rawLabel: tx.rawLabel || tx.rawName || tx.name,
           amount: tx.amount,
+          mcc: tx.mcc,
         });
       }
     }
@@ -924,4 +985,137 @@ export async function recategorizeOrphanBankTransactions({
     recategorizedCount,
     learningRules: rulesCopy,
   };
+}
+
+export function resolveAccountBankBrand(aspspLabel: string): AccountInfo["bank"] {
+  const lower = (aspspLabel || "").toLowerCase();
+  if (lower.includes("bourso")) return "BoursoBank";
+  if (lower.includes("agricole")) return "Crédit Agricole";
+  if (lower.includes("epargne") || lower.includes("épargne") || lower.includes("caisse")) {
+    return "Caisse d'Épargne";
+  }
+  if (lower.includes("lcl")) return "LCL";
+  return formatBankDisplayName(aspspLabel) || "BoursoBank";
+}
+
+export interface ReconcileBankAccountsParams {
+  sessionAccounts: BankSessionInfo["accounts"];
+  balanceDetails: Map<string, EnableBankingResolvedBalance>;
+  existingAccounts?: AccountInfo[];
+  previousSessionAccountUids?: string[];
+  aspspLabel: string;
+  nowIso: string;
+  replaceStaleSessionAccounts?: boolean;
+}
+
+/**
+ * Réconcilie les comptes Enable Banking avec la liste AccountInfo persistée :
+ * - Met à jour les soldes temps réel, types DSP2 (Livret A, LDDS, Compte courant) et métadonnées
+ * - Préserve les comptes CSV / manuels et les éventuels renommages personnalisés
+ * - Garantit l'ajout de chaque sous-compte de la session (même si /balances est partiel)
+ */
+export function reconcileBankAccounts({
+  sessionAccounts,
+  balanceDetails,
+  existingAccounts = [],
+  previousSessionAccountUids = [],
+  aspspLabel,
+  nowIso,
+  replaceStaleSessionAccounts = false,
+}: ReconcileBankAccountsParams): AccountInfo[] {
+  const bankBrand = resolveAccountBankBrand(aspspLabel);
+  const defaultIbanFallback = `•••• ${(bankBrand || "BANQUE").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "BANQUE"}`;
+  const sessionByUid = new Map<string, BankSessionInfo["accounts"][number]>();
+  for (const meta of sessionAccounts) {
+    if (meta?.uid) {
+      sessionByUid.set(meta.uid, meta);
+    }
+  }
+  const prevSessionUidSet = new Set(previousSessionAccountUids.filter(Boolean));
+  const seenUids = new Set<string>();
+  const reconciled: AccountInfo[] = [];
+
+  for (const existing of existingAccounts) {
+    const uid = existing.bankAccountUid || (existing.id.startsWith("eb_acc_") ? existing.id.replace(/^eb_acc_/, "") : "");
+    if (!uid) {
+      reconciled.push(existing);
+      continue;
+    }
+
+    const meta = sessionByUid.get(uid);
+    if (!meta) {
+      // Sur une nouvelle autorisation complète de la même banque, retirer les anciens UIDs remplacés de la session précédente
+      if (replaceStaleSessionAccounts && prevSessionUidSet.has(uid)) {
+        continue;
+      }
+      const liveBal = balanceDetails.get(uid);
+      reconciled.push(
+        liveBal
+          ? {
+              ...existing,
+              initialBalance: liveBal.amount,
+              isLiveBalance: true,
+              balanceType: liveBal.balanceType,
+              balanceUpdatedAt: nowIso,
+              updatedAt: nowIso,
+            }
+          : existing
+      );
+      continue;
+    }
+
+    seenUids.add(uid);
+    const resolvedName = resolveBankAccountDisplayName(meta);
+    const resolvedType = mapCashAccountType(meta.cashAccountType, resolvedName);
+    const liveBal = balanceDetails.get(uid);
+    const hasLiveNumber = Boolean(liveBal) || typeof meta.balance === "number";
+    const nextBalance = liveBal
+      ? liveBal.amount
+      : typeof meta.balance === "number"
+        ? meta.balance
+        : existing.initialBalance;
+
+    reconciled.push({
+      ...existing,
+      id: existing.id || `eb_acc_${uid}`,
+      name: isGenericBankAccountName(existing.name) ? resolvedName : existing.name,
+      bank: existing.bank || bankBrand,
+      type: resolvedType,
+      accountNumber: meta.iban ? `•••• ${meta.iban.slice(-4)}` : existing.accountNumber || defaultIbanFallback,
+      initialBalance: nextBalance,
+      updatedAt: nowIso,
+      source: "bank",
+      bankAccountUid: uid,
+      balanceType: liveBal?.balanceType || existing.balanceType,
+      balanceUpdatedAt: liveBal ? nowIso : existing.balanceUpdatedAt,
+      isLiveBalance: hasLiveNumber ? true : existing.isLiveBalance,
+    });
+  }
+
+  for (const meta of sessionAccounts) {
+    if (!meta?.uid || seenUids.has(meta.uid)) continue;
+    seenUids.add(meta.uid);
+
+    const resolvedName = resolveBankAccountDisplayName(meta);
+    const resolvedType = mapCashAccountType(meta.cashAccountType, resolvedName);
+    const liveBal = balanceDetails.get(meta.uid);
+    const hasLiveNumber = Boolean(liveBal) || typeof meta.balance === "number";
+
+    reconciled.push({
+      id: `eb_acc_${meta.uid}`,
+      name: resolvedName,
+      bank: bankBrand,
+      type: resolvedType,
+      accountNumber: meta.iban ? `•••• ${meta.iban.slice(-4)}` : defaultIbanFallback,
+      initialBalance: liveBal ? liveBal.amount : typeof meta.balance === "number" ? meta.balance : 0,
+      updatedAt: nowIso,
+      source: "bank",
+      bankAccountUid: meta.uid,
+      balanceType: liveBal?.balanceType,
+      balanceUpdatedAt: liveBal ? nowIso : undefined,
+      isLiveBalance: hasLiveNumber,
+    });
+  }
+
+  return reconciled;
 }

@@ -16,23 +16,33 @@ import {
   Activity,
   Trash2,
   Edit2,
-  ArrowRight
+  ArrowRight,
+  RefreshCw,
 } from "lucide-react";
 import { BoursoBankLogo, CreditAgricoleLogo, CaisseEpargneLogo, LCLLogo } from "../BankSelectorPopover";
 import { CloseButton } from "../ui/CloseButton";
-import { Transaction, AccountInfo, formatAmount, formatMonthLabel, isInternalTransferTransaction, isRegularisationTransaction, isRegularisationCategory } from "@/lib/types";
+import { Transaction, AccountInfo, BankSessionInfo, formatAmount, isInternalTransferTransaction, isRegularisationTransaction, isRegularisationCategory } from "@/lib/types";
+import { isSavingsAccountInfo } from "@/lib/bankFormatting";
 import { PageHeader } from "../ui/PageHeader";
 
 interface AccountsViewProps {
   transactions: Transaction[];
   onTriggerUpload?: (bank: string) => void;
   onNavigateTransactions?: (bank?: string) => void;
+  bankSession?: BankSessionInfo | null;
+  isSyncingBank?: boolean;
+  onSyncBank?: () => void;
+  onReconnectBank?: () => void;
 }
 
 export function AccountsView({
   transactions,
   onTriggerUpload,
   onNavigateTransactions,
+  bankSession,
+  isSyncingBank = false,
+  onSyncBank,
+  onReconnectBank,
 }: AccountsViewProps) {
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -77,10 +87,12 @@ export function AccountsView({
       setAccounts([]);
     };
     window.addEventListener("krona-cloud-data-restored", handleCloudRestored);
+    window.addEventListener("krona-accounts-updated", loadAccounts);
     window.addEventListener("krona-user-signed-out", handleSignedOutOrReset);
     window.addEventListener("krona-data-reset", handleSignedOutOrReset);
     return () => {
       window.removeEventListener("krona-cloud-data-restored", handleCloudRestored);
+      window.removeEventListener("krona-accounts-updated", loadAccounts);
       window.removeEventListener("krona-user-signed-out", handleSignedOutOrReset);
       window.removeEventListener("krona-data-reset", handleSignedOutOrReset);
     };
@@ -94,7 +106,9 @@ export function AccountsView({
       } else {
         localStorage.setItem("krona_accounts_v1", JSON.stringify(newList));
       }
+      localStorage.setItem("krona_last_updated_at", new Date().toISOString());
       if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
         window.dispatchEvent(
           new CustomEvent("krona-local-data-mutated", {
             detail: { mode: "overwrite", immediate: true },
@@ -107,54 +121,85 @@ export function AccountsView({
   // Compute metrics for each account from actual transactions
   const accountsData = useMemo(() => {
     return accounts.map(acc => {
-      // Find matching transactions by bank and account type
-      const isSavingsAcc = acc.type === "Livret d'épargne" ||
-        acc.id.includes("savings") ||
-        acc.name.toLowerCase().includes("livret") ||
-        acc.name.toLowerCase().includes("épargne");
+      const isSavingsAcc = isSavingsAccountInfo(acc) || acc.id.includes("savings");
+      const accUid =
+        acc.bankAccountUid ||
+        (acc.id.startsWith("eb_acc_") ? acc.id.replace(/^eb_acc_/, "") : "");
+      const hasUid = Boolean(accUid);
+      const normalizedAccName = (acc.name || "").trim().toLowerCase();
+      const hasMatchingUidTxs = hasUid && transactions.some(t => t.bankAccountUid === accUid);
+      const hasMatchingExactAccountName =
+        Boolean(normalizedAccName) &&
+        transactions.some(t => (t.account || "").trim().toLowerCase() === normalizedAccName);
 
       const accTx = transactions.filter(t => {
+        if (hasUid && t.bankAccountUid) {
+          return t.bankAccountUid === accUid;
+        }
+        if (hasMatchingUidTxs) {
+          return false;
+        }
+        if (hasMatchingExactAccountName && t.account) {
+          return (t.account || "").trim().toLowerCase() === normalizedAccName;
+        }
+
         const isBourso = !t.account || t.account.toLowerCase().includes("bourso");
         const isCA = Boolean(t.account && t.account.toLowerCase().includes("agricole"));
         const isCE = Boolean(t.account && (t.account.toLowerCase().includes("epargne") || t.account.toLowerCase().includes("caisse")));
+        const bankLower = (acc.bank || "").toLowerCase();
 
-        if (acc.bank.toLowerCase().includes("agricole")) {
+        if (bankLower.includes("agricole")) {
           if (!isCA) return false;
-        } else if (acc.bank.toLowerCase().includes("epargne") || acc.bank.toLowerCase().includes("caisse")) {
+        } else if (bankLower.includes("epargne") || bankLower.includes("caisse")) {
           if (!isCE) return false;
         } else {
           if (!isBourso && (isCA || isCE)) return false;
         }
 
+        const txIsSavings = Boolean(t.account && isSavingsAccountInfo({ name: t.account }));
+        if (hasUid) {
+          if (isSavingsAcc) {
+            return txIsSavings;
+          }
+          return !txIsSavings;
+        }
+
         const isRegul = isRegularisationTransaction(t) || isRegularisationCategory(t.type);
-        const isSavingsTx = isInternalTransferTransaction(t) && !isRegul;
+        const isSavingsTx = txIsSavings || (isInternalTransferTransaction(t) && !isRegul);
         if (isSavingsAcc) {
           return isSavingsTx;
         }
-        return true;
+        return !txIsSavings;
       });
 
-      // Compute transactions sum
-      const netTxSum = accTx.reduce((sum, t) => {
-        if (isSavingsAcc) {
-          // Sur le livret d'épargne : un virement vers l'épargne (débité du courant) crédite l'épargne (+)
-          return sum + (-t.amount);
-        }
-        return sum + t.amount;
-      }, 0);
-      const computedBalance = (acc.initialBalance || 0) + netTxSum;
+      // Pour un compte bancaire synchronisé en direct (Enable Banking), initialBalance contient
+      // déjà le solde réel instantané retourné par l'API : il ne faut jamais y ajouter netTxSum.
+      const isLiveBankAcc = Boolean(
+        acc.isLiveBalance ||
+        acc.source === "bank" ||
+        acc.bankAccountUid ||
+        acc.id.startsWith("eb_acc_")
+      );
+      const netTxSum = accTx.reduce((sum, t) => sum + t.amount, 0);
+      const computedBalance = isLiveBankAcc
+        ? (typeof acc.initialBalance === "number" ? acc.initialBalance : 0)
+        : (acc.initialBalance || 0) + netTxSum;
 
       // Find newest transaction date
       const sortedTx = [...accTx].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       const lastTxDate = sortedTx[0]?.date || null;
       const recentTx = sortedTx.slice(0, 3);
+      const navAccountFilter = sortedTx[0]?.account || (hasMatchingExactAccountName ? acc.name : acc.bank);
 
       return {
         ...acc,
+        isLiveBankAcc,
+        isSavingsAcc,
         computedBalance,
         txCount: accTx.length,
         lastTxDate,
         recentTx,
+        navAccountFilter,
       };
     });
   }, [accounts, transactions]);
@@ -180,7 +225,8 @@ export function AccountsView({
   const handleOpenEdit = (acc: AccountInfo) => {
     setEditingAccount(acc);
     setFormName(acc.name);
-    setFormBank(acc.bank);
+    const knownBanks = new Set(["BoursoBank", "Crédit Agricole", "Caisse d'Épargne", "LCL", "Autre"]);
+    setFormBank((knownBanks.has(acc.bank) ? acc.bank : "Autre") as typeof formBank);
     setFormType(acc.type);
     setFormNumber(acc.accountNumber || "");
     setFormBalance((acc.initialBalance || 0).toString());
@@ -270,14 +316,37 @@ export function AccountsView({
 
       {/* Top Header */}
       <PageHeader title="Comptes">
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="h-9 px-3.5 rounded-full bg-foreground text-background text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer font-sans"
-        >
-          <Plus size={15} />
-          <span>Ajouter un compte</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {bankSession && onSyncBank && (
+            <button
+              type="button"
+              disabled={isSyncingBank}
+              onClick={onSyncBank}
+              className="h-9 px-3.5 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-border text-xs sm:text-sm font-medium text-foreground flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 cursor-pointer font-sans"
+            >
+              <RefreshCw size={14} className={isSyncingBank ? "animate-spin" : ""} />
+              <span>Actualiser</span>
+            </button>
+          )}
+          {onReconnectBank && (
+            <button
+              type="button"
+              onClick={onReconnectBank}
+              className="h-9 px-3.5 rounded-full bg-foreground text-background text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-xs cursor-pointer font-sans"
+            >
+              <Landmark size={14} />
+              <span>{bankSession ? "Ajouter un Livret / Compte" : "Connecter ma banque"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="h-9 px-3.5 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-border text-xs sm:text-sm font-medium text-foreground flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer font-sans"
+          >
+            <Plus size={15} />
+            <span>Ajouter manuellement</span>
+          </button>
+        </div>
       </PageHeader>
 
       {/* Scrollable Content Container */}
@@ -291,13 +360,23 @@ export function AccountsView({
               Aucun compte configuré
             </h3>
             <p className="text-sm text-muted-foreground max-w-md mb-6 font-sans leading-relaxed">
-              Importez votre premier relevé bancaire CSV ou rattachez un compte manuellement pour suivre vos soldes et mouvements.
+              Connectez directement votre banque pour récupérer vos comptes courants, Livret A et soldes en temps réel, ou ajoutez un compte manuellement.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
+              {onReconnectBank && (
+                <button
+                  type="button"
+                  onClick={onReconnectBank}
+                  className="h-10 px-5 rounded-full bg-foreground text-background text-xs sm:text-sm font-medium hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer font-sans"
+                >
+                  <Landmark size={15} />
+                  <span>Connecter ma banque</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleTriggerUploadForBank("bourso")}
-                className="h-10 px-5 rounded-full bg-foreground text-background text-xs sm:text-sm font-medium hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer font-sans"
+                className="h-10 px-5 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-border text-xs sm:text-sm font-medium text-foreground flex items-center gap-2 transition-all active:scale-95 cursor-pointer font-sans"
               >
                 <UploadCloud size={15} />
                 <span>Importer un relevé CSV</span>
@@ -324,7 +403,9 @@ export function AccountsView({
                   {formatAmount(totalWealth, false)}
                 </div>
                 <p className="text-xs text-muted-foreground font-sans mt-1">
-                  Cumul des soldes déclarés et des mouvements de relevés
+                  {accountsData.some(a => a.isLiveBankAcc)
+                    ? "Liquidités consolidées · Comptes et Livrets synchronisés en direct"
+                    : "Cumul des soldes déclarés et des mouvements de relevés"}
                 </p>
               </div>
 
@@ -397,7 +478,17 @@ export function AccountsView({
 
                       {/* Account Balance */}
                       <div className="mb-4">
-                        <div className="text-xs text-muted-foreground font-sans mb-1">Solde estimé</div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-xs text-muted-foreground font-sans">
+                            {acc.isLiveBankAcc ? "Solde temps réel" : "Solde estimé"}
+                          </span>
+                          {acc.isLiveBankAcc && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              En direct
+                            </span>
+                          )}
+                        </div>
                         <div className={`text-2xl sm:text-3xl font-bold tracking-tight tabular-nums font-sans ${acc.computedBalance >= 0 ? "text-foreground" : "text-rose-500"
                           }`}>
                           {formatAmount(acc.computedBalance, false)}
@@ -408,14 +499,14 @@ export function AccountsView({
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-sans py-2.5 border-y border-border/50 mb-4">
                         <button
                           type="button"
-                          onClick={() => onNavigateTransactions && onNavigateTransactions(acc.bank)}
+                          onClick={() => onNavigateTransactions && onNavigateTransactions(acc.navAccountFilter)}
                           className="hover:underline flex items-center gap-1 cursor-pointer text-left hover:text-foreground transition-colors group/link"
                         >
                           <span>Volume : <strong className="text-foreground tabular-nums">{acc.txCount}</strong> opérations</span>
                           <ArrowRight size={11} className="opacity-60 group-hover/link:opacity-100 transition-opacity" />
                         </button>
                         <span>
-                          {acc.lastTxDate ? `Dernier relevé : ${acc.lastTxDate}` : "Aucun relevé"}
+                          {acc.lastTxDate ? `Dernier mouvement : ${acc.lastTxDate}` : "Aucun mouvement"}
                         </span>
                       </div>
 
@@ -437,16 +528,40 @@ export function AccountsView({
                       )}
                     </div>
 
-                    {/* Action Button: Import CSV for this account */}
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerUploadForBank(acc.bank)}
-                        className="w-full h-10 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-black/[0.06] dark:border-border text-xs font-medium text-foreground flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer font-sans"
-                      >
-                        <UploadCloud size={15} />
-                        <span>Importer un relevé {acc.bank}</span>
-                      </button>
+                    {/* Action Button: Direct Bank Sync or Import CSV */}
+                    <div className="pt-2 flex items-center gap-2">
+                      {acc.isLiveBankAcc && onSyncBank ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isSyncingBank}
+                            onClick={onSyncBank}
+                            className="flex-1 h-10 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-black/[0.06] dark:border-border text-xs font-medium text-foreground flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 cursor-pointer font-sans"
+                          >
+                            <RefreshCw size={14} className={isSyncingBank ? "animate-spin" : ""} />
+                            <span>Actualiser</span>
+                          </button>
+                          {onNavigateTransactions && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateTransactions(acc.navAccountFilter)}
+                              className="h-10 px-4 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-black/[0.06] dark:border-border text-xs font-medium text-foreground flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer font-sans"
+                            >
+                              <span>Voir</span>
+                              <ArrowRight size={13} />
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerUploadForBank(acc.bank)}
+                          className="w-full h-10 rounded-full bg-black/5 dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.1] border border-black/[0.06] dark:border-border text-xs font-medium text-foreground flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer font-sans"
+                        >
+                          <UploadCloud size={15} />
+                          <span>Importer un relevé {acc.bank}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

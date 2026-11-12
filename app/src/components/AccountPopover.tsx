@@ -338,22 +338,19 @@ export function AccountPopover({ isOpen, onClose }: AccountPopoverProps) {
                 </button>
               </div>
 
-              {/* Rangée inférieure : Bouton destructif « Se déconnecter » + Mention « Cloud sauvegardé » */}
+              {/* Rangée inférieure : Information mode personnel */}
               <div className="flex items-center justify-between gap-2 px-1 pt-1 shrink-0">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-sans">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 block shrink-0" />
+                  <span className="truncate">Mode personnel dédié</span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    signOut();
-                    onClose();
-                  }}
-                  className="h-8 px-3.5 bg-rose-500 hover:bg-rose-600 text-white rounded-full text-xs font-medium flex items-center gap-1.5 transition-all select-none active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-rose-400/40 focus-visible:outline-none cursor-pointer shadow-sm font-sans shrink-0"
+                  onClick={onClose}
+                  className="h-7 px-3 bg-muted hover:bg-muted/80 text-foreground rounded-full text-xs font-medium transition-all select-none active:scale-[0.98] cursor-pointer font-sans shrink-0"
                 >
-                  <LogOut size={13} className="shrink-0" />
-                  <span>Se déconnecter</span>
+                  Fermer
                 </button>
-                <span className="text-xs text-muted-foreground font-sans truncate">
-                  Cloud sauvegardé
-                </span>
               </div>
             </div>
           )}

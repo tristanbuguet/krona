@@ -7,7 +7,8 @@ export const maxDuration = 60;
 
 import {
   fetchTransactions,
-  fetchAccountBalance,
+  fetchAccountBalanceDetails,
+  EnableBankingResolvedBalance,
   authorizeOrGetSession,
   normalizeEnableBankingTransactions,
   deduplicateCrossAccountBankTransactions,
@@ -16,11 +17,11 @@ import {
   consumeBankRefreshQuota,
   isSessionExpiredError,
   EnableBankingError,
-  mapCashAccountType,
   daysUntilConsentExpiry,
 } from "@/lib/enableBanking";
-import { executeBankIngestionPipeline } from "@/lib/bankPipeline";
-import { Transaction, BankSessionInfo, AccountInfo } from "@/lib/types";
+import { executeBankIngestionPipeline, reconcileBankAccounts } from "@/lib/bankPipeline";
+import { resolveBankAccountDisplayName } from "@/lib/bankFormatting";
+import { Transaction, BankSessionInfo } from "@/lib/types";
 import {
   UserFinancialPayload,
   LearningRuleMap,
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
       (typeof body.userId === "string" ? body.userId : "") ||
       req.headers.get("x-krona-user-id") ||
       req.headers.get("x-user-id") ||
-      "guest_sandbox_user"
+      "personal_tristan"
     ).trim();
 
     const sql = getSql();
@@ -183,10 +184,30 @@ export async function POST(req: NextRequest) {
     if (typeof body.accountId === "string") accountIdSet.add(body.accountId.trim());
     accountIdSet.delete("");
     let accountIds: string[] = Array.from(accountIdSet);
+    const baseAccountsMeta: BankSessionInfo["accounts"] = [
+      ...(storedSession?.accounts || incomingSession?.accounts || []),
+    ];
 
     if (accountIds.length === 0 && sessionId) {
       const remoteSession = await authorizeOrGetSession(sessionId, false);
       accountIds = remoteSession.accounts.map((a) => a.uid).filter(Boolean);
+      for (const remoteAcc of remoteSession.accounts) {
+        if (!remoteAcc?.uid) continue;
+        baseAccountsMeta.push({
+          uid: remoteAcc.uid,
+          iban: remoteAcc.account_id?.iban || remoteAcc.account_id?.other?.identification,
+          name: resolveBankAccountDisplayName({
+            name: remoteAcc.name,
+            product: remoteAcc.product,
+            details: remoteAcc.details,
+            cashAccountType: remoteAcc.cash_account_type,
+          }),
+          product: remoteAcc.product,
+          details: remoteAcc.details,
+          currency: remoteAcc.currency || "EUR",
+          cashAccountType: remoteAcc.cash_account_type,
+        });
+      }
     }
 
     if (accountIds.length === 0 && !sessionId) {
@@ -207,10 +228,10 @@ export async function POST(req: NextRequest) {
     const aspspLabel = formatBankDisplayName(rawAspspLabel);
 
     const rawTransactionsList: RawTransaction[] = [];
-    const fetchedBalances = new Map<string, number>();
+    const fetchedBalanceDetails = new Map<string, EnableBankingResolvedBalance>();
     const fetchErrors: unknown[] = [];
     const syncWarnings: string[] = [];
-    const sessionAccountsMeta = storedSession?.accounts || incomingSession?.accounts || [];
+    const sessionAccountsMeta: BankSessionInfo["accounts"] = baseAccountsMeta;
 
     // Appels parallèles par sous-compte (transactions + solde), une erreur isolée ne bloque pas les autres
     await Promise.all(
@@ -218,11 +239,12 @@ export async function POST(req: NextRequest) {
         const meta = sessionAccountsMeta.find((a) => a.uid === accUid);
         const [txResult, balResult] = await Promise.allSettled([
           fetchTransactions(sessionId, accUid),
-          fetchAccountBalance(accUid),
+          fetchAccountBalanceDetails(accUid),
         ]);
         if (txResult.status === "fulfilled") {
-          const accountType = mapCashAccountType(meta?.cashAccountType, meta?.name);
-          const specificAccountName = meta?.name || accountType || aspspLabel;
+          const specificAccountName = meta
+            ? resolveBankAccountDisplayName(meta)
+            : aspspLabel || "Compte courant";
           rawTransactionsList.push(...normalizeEnableBankingTransactions(txResult.value, specificAccountName, accUid));
         } else {
           console.warn(`[Enable Banking Sync] fetchTransactions (${accUid}):`, txResult.reason);
@@ -230,7 +252,7 @@ export async function POST(req: NextRequest) {
           syncWarnings.push(`${meta?.name || "Un compte"} n'a pas pu être actualisé.`);
         }
         if (balResult.status === "fulfilled" && balResult.value !== null) {
-          fetchedBalances.set(accUid, balResult.value);
+          fetchedBalanceDetails.set(accUid, balResult.value);
         }
       })
     );
@@ -305,20 +327,26 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date(nowMs).toISOString();
 
     const baseSession = storedSession || incomingSession;
-    const updatedAccountsInSession: BankSessionInfo["accounts"] = baseSession?.accounts?.length
-      ? baseSession.accounts.map((acc) => ({
-          ...acc,
-          balance: fetchedBalances.has(acc.uid) ? fetchedBalances.get(acc.uid) : acc.balance,
-        }))
-          .concat(
-            accountIds
-              .filter((uid) => !baseSession.accounts.some((a) => a.uid === uid))
-              .map((uid) => ({ uid, balance: fetchedBalances.get(uid) }))
-          )
-      : accountIds.map((uid) => ({
-          uid,
-          balance: fetchedBalances.get(uid),
-        }));
+    const metaByUid = new Map<string, BankSessionInfo["accounts"][number]>();
+    for (const acc of sessionAccountsMeta) {
+      if (acc?.uid) metaByUid.set(acc.uid, acc);
+    }
+
+    const updatedAccountsInSession: BankSessionInfo["accounts"] = accountIds.map((uid) => {
+      const existingMeta =
+        metaByUid.get(uid) || baseSession?.accounts?.find((a) => a.uid === uid);
+      const bal = fetchedBalanceDetails.get(uid);
+      const displayName = existingMeta
+        ? resolveBankAccountDisplayName(existingMeta)
+        : undefined;
+      return {
+        ...(existingMeta || {}),
+        uid,
+        name: displayName || existingMeta?.name,
+        currency: bal?.currency || existingMeta?.currency || "EUR",
+        balance: bal ? bal.amount : existingMeta?.balance,
+      };
+    });
 
     const updatedBankSession: BankSessionInfo | null = baseSession
       ? {
@@ -343,40 +371,14 @@ export async function POST(req: NextRequest) {
           }
         : null;
 
-    // Mise à jour du solde des comptes liés
-    const existingAccounts: AccountInfo[] = Array.isArray(existingPayload?.accounts)
-      ? existingPayload.accounts
-      : [];
-    const updatedKronaAccounts: AccountInfo[] = existingAccounts.map((acc) => {
-      if (acc.id.startsWith("eb_acc_")) {
-        const uid = acc.id.replace(/^eb_acc_/, "");
-        const newBal = fetchedBalances.get(uid);
-        if (newBal !== undefined) {
-          return {
-            ...acc,
-            initialBalance: newBal,
-            updatedAt: nowIso,
-          };
-        }
-      }
-      return acc;
+    // Mise à jour / réconciliation de tous les comptes liés (Courant, Livret A, etc.)
+    const updatedKronaAccounts = reconcileBankAccounts({
+      sessionAccounts: updatedAccountsInSession,
+      balanceDetails: fetchedBalanceDetails,
+      existingAccounts: existingPayload?.accounts || [],
+      aspspLabel,
+      nowIso,
     });
-
-    for (const [uid, bal] of fetchedBalances.entries()) {
-      const targetId = `eb_acc_${uid}`;
-      if (!updatedKronaAccounts.some((a) => a.id === targetId)) {
-        const metaAcc = updatedAccountsInSession.find((a) => a.uid === uid);
-        updatedKronaAccounts.push({
-          id: targetId,
-          name: metaAcc?.name || `Compte ${aspspLabel}`,
-          bank: "BoursoBank",
-          type: mapCashAccountType(metaAcc?.cashAccountType, metaAcc?.name),
-          accountNumber: metaAcc?.iban ? `•••• ${metaAcc.iban.slice(-4)}` : "•••• BOURSOBANK",
-          initialBalance: bal,
-          updatedAt: nowIso,
-        });
-      }
-    }
 
     const incomingUpdate: Partial<UserFinancialPayload> = {
       transactions: pipelineResult.allMergedTransactions,
@@ -401,6 +403,9 @@ export async function POST(req: NextRequest) {
     // Le pipeline a déjà fusionné cloud + client et purgé les doublons : la fusion « lossless »
     // ne doit pas réintroduire les doublons supprimés.
     mergedPayload.transactions = pipelineResult.allMergedTransactions;
+    if (updatedKronaAccounts.length > 0) {
+      mergedPayload.accounts = updatedKronaAccounts;
+    }
 
     if (updatedBankSession) {
       mergedPayload.bankSession = updatedBankSession;

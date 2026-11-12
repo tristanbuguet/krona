@@ -35,6 +35,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+export const PERSONAL_USER_ID = "personal_tristan";
+export const PERSONAL_USER_PROFILE: GoogleUserProfile = {
+  id: PERSONAL_USER_ID,
+  name: "Tristan",
+  givenName: "Tristan",
+  familyName: "",
+  email: "tristan@krona.local",
+};
+
 const AUTH_STORAGE_KEY = "krona_google_user_v1";
 const CLOUD_FALLBACK_PREFIX = "krona_cloud_backup_";
 const DEFAULT_CLIENT_ID =
@@ -113,7 +122,7 @@ function loadGoogleIdentityScript(): Promise<void> {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<GoogleUserProfile | null>(null);
+  const [user, setUser] = useState<GoogleUserProfile | null>(PERSONAL_USER_PROFILE);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -131,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<GoogleUserProfile | null>(null);
   const isInternalWriteRef = useRef<boolean>(false);
   const isSyncingInProgressRef = useRef<boolean>(false);
-  const pendingSyncAfterCurrentRef = useRef<"merge" | "overwrite" | null>(null);
+  const pendingSyncAfterCurrentRef = useRef<"merge" | "overwrite" | "pull" | null>(null);
 
   useEffect(() => {
     userRef.current = user;
@@ -168,7 +177,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const performSync = useCallback(
     async (
       activeUser: GoogleUserProfile,
-      mode: "merge" | "overwrite" = "merge",
+      mode: "merge" | "overwrite" | "pull" = "merge",
       notifyComponents = false
     ) => {
       if (isSyncingInProgressRef.current) {
@@ -195,7 +204,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Appel à l'API de synchronisation Cloud Next.js
         let syncedPayload: CloudSyncPayload | null = null;
         try {
-          if (mode === "merge") {
+          if (mode === "pull") {
+            const getRes = await fetch(
+              `/api/sync?userId=${encodeURIComponent(activeUser.id)}`,
+              {
+                method: "GET",
+                headers: {
+                  "x-krona-user-id": activeUser.id,
+                  "x-user-email": activeUser.email,
+                },
+              }
+            );
+            if (getRes.ok) {
+              const getData = (await getRes.json()) as {
+                success?: boolean;
+                data?: Partial<CloudSyncPayload> | null;
+                payload?: Partial<CloudSyncPayload> | null;
+              };
+              const serverCloudPayload = getData?.data ?? getData?.payload ?? null;
+              if (serverCloudPayload) {
+                syncedPayload = normalizeUserFinancialPayload(serverCloudPayload);
+              }
+            }
+          } else if (mode === "merge") {
             // 1. Récupération explicite des données cloud existantes pour cet utilisateur via GET /api/sync
             let serverCloudPayload: Partial<CloudSyncPayload> | null = null;
             try {
@@ -342,30 +373,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Restauration de la session Google au chargement initial (en ignorant tout ancien profil mocké)
+  // Restauration ou initialisation du profil personnel dédié
   useEffect(() => {
     try {
       const savedUser = localStorage.getItem(AUTH_STORAGE_KEY);
+      let activeProfile: GoogleUserProfile = PERSONAL_USER_PROFILE;
       if (savedUser) {
-        const parsed = JSON.parse(savedUser) as GoogleUserProfile;
-        if (parsed && parsed.id === "google-tristan-bgt") {
-          localStorage.removeItem(AUTH_STORAGE_KEY);
-          return;
+        try {
+          const parsed = JSON.parse(savedUser) as GoogleUserProfile;
+          if (parsed && (parsed.name || parsed.email)) {
+            const avatar = resolveUserAvatarUrl(parsed);
+            activeProfile = {
+              ...PERSONAL_USER_PROFILE,
+              ...parsed,
+              id: PERSONAL_USER_ID,
+              picture: avatar || parsed.picture || PERSONAL_USER_PROFILE.picture,
+            };
+          }
+        } catch {}
+      }
+      setUser(activeProfile);
+      userRef.current = activeProfile;
+      let syncMode: "merge" | "pull" = "merge";
+      if (typeof window !== "undefined") {
+        const searchParams = new URLSearchParams(window.location.search);
+        const justLinkedTs = Number(sessionStorage.getItem("krona_just_bank_linked") || "0");
+        const hasRecentFlag = justLinkedTs > 0 && Date.now() - justLinkedTs < 15000;
+        if (justLinkedTs > 0) {
+          sessionStorage.removeItem("krona_just_bank_linked");
         }
-        if (parsed && parsed.id && parsed.email) {
-          const avatar = resolveUserAvatarUrl(parsed);
-          const normalizedUser: GoogleUserProfile = {
-            ...parsed,
-            picture: avatar || parsed.picture,
-            photoURL: avatar || parsed.photoURL,
-            image: avatar || parsed.image,
-            avatar_url: avatar || parsed.avatar_url,
-          };
-          setUser(normalizedUser);
-          userRef.current = normalizedUser;
-          performSync(normalizedUser, "merge", true);
+        if (
+          searchParams.get("bank_linked") === "true" ||
+          searchParams.get("bank_connected") === "true" ||
+          hasRecentFlag
+        ) {
+          syncMode = "pull";
         }
       }
+      performSync(activeProfile, syncMode, true);
     } catch {}
   }, [performSync]);
 
@@ -662,24 +707,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(syncTimeoutRef.current);
       syncTimeoutRef.current = null;
     }
-    setUser(null);
-    userRef.current = null;
-    setSyncStatus("idle");
-    setAuthError(null);
-    isInternalWriteRef.current = true;
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      clearLocalFinancialData();
-      if (typeof window !== "undefined" && window.google?.accounts?.id) {
-        window.google.accounts.id.disableAutoSelect();
-      }
-    } catch {
-    } finally {
-      isInternalWriteRef.current = false;
-    }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("krona-user-signed-out"));
-    }
+    // En mode personnel dédié, ne JAMAIS détruire les transactions ni la session bancaire
+    console.log("[Krona Auth] Déconnexion ignorée en mode personnel dédié.");
   }, []);
 
   const triggerCloudSync = useCallback(

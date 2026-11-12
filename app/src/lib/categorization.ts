@@ -487,8 +487,26 @@ export function categorizeLocally({
   }
 
   // 2c. EXCLUSION BUDGÉTAIRE DES FLUX D'ÉPARGNE (Livrets & Placements)
+  // Intérêts créditeurs annuels de livrets (Livret A, LDDS, LEP, PEL) = revenus financiers réels
+  if (
+    amount > 0 &&
+    (/\binter[eê]ts?\b/i.test(combined) ||
+      /r[eé]mun[eé]ration\s+(livret|epargne)/i.test(combined)) &&
+    !combined.includes("interet bancaire") &&
+    !combined.includes("agios")
+  ) {
+    return {
+      category: "Revenus & Aides",
+      isSubscription: false,
+      isInternalTransfer: false,
+      excludeFromSpending: false,
+      excludeFromIncome: false,
+    };
+  }
+
   if (
     combined.includes("livret") ||
+    combined.includes("ldds") ||
     combined.includes("bourso+") ||
     combined.includes("epargne") ||
     combined.includes("tristan buguet") ||
@@ -628,7 +646,9 @@ export function categorizeLocally({
     combined.includes("red by sfr") ||
     combined.includes("bouygues") ||
     combined.includes("sosh") ||
-    /\b(orange|sfr)\b/.test(combined) ||
+    /\bsfr\b/.test(combined) ||
+    (/\borange\b/.test(combined) &&
+      !/\b(jus|fruit|fleur|marmelade|confiture|hotel|cafe)\b/.test(combined)) ||
     (normLabel.includes("free") && (normLabel.includes("telecom") || normLabel.includes("mobile") || normLabel.includes("box")))
   ) {
     return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
@@ -736,7 +756,11 @@ export function categorizeLocally({
     combined.includes("shell") ||
     combined.includes("peage") ||
     combined.includes("parking") ||
-    (/\b(uber|bp|total|station|vinci)\b/.test(combined) && !combined.includes("uber eats") && !combined.includes("uber one"))
+    combined.includes("total access") ||
+    combined.includes("station total") ||
+    combined.includes("relais total") ||
+    combined.includes("total contact") ||
+    (/\b(uber|bp|station|vinci)\b/.test(combined) && !combined.includes("uber eats") && !combined.includes("uber one"))
   ) {
     return { category: "Transports", isSubscription: false, isInternalTransfer: false };
   }
