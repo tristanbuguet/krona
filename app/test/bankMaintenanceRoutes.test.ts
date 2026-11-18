@@ -62,16 +62,16 @@ test("Nettoyage : Mode simulation (dryRun: true par défaut) sans modification d
   const userId = "test-user-cleanup-dryrun";
   const store = readStore();
 
-  // Création d'un utilisateur avec deux opérations en doublon strict (Zara occurrence 1)
+  // Création d'un utilisateur avec deux opérations bancaires en doublon strict (Zara occurrence 1)
   store[userId] = createTestPayload([
     {
-      id: "bourso_2026-11-01_-50.00_zara_1",
+      id: "eb_2026-11-01_-50.00_zara_old",
       date: "2026-11-01",
       month: "2026-11",
       name: "Zara",
       amount: -50.0,
       type: "Shopping & Mode",
-      source: "csv",
+      source: "bank",
       updatedAt: "2026-11-01T10:00:00.000Z",
     },
     {
@@ -127,13 +127,13 @@ test("Nettoyage : Suppression réelle uniquement avec le paramètre explicite (d
 
   store[userId] = createTestPayload([
     {
-      id: "bourso_2026-11-01_-50.00_zara_1",
+      id: "eb_2026-11-01_-50.00_zara_old",
       date: "2026-11-01",
       month: "2026-11",
       name: "Zara",
       amount: -50.0,
       type: "Shopping & Mode",
-      source: "csv",
+      source: "bank",
       updatedAt: "2026-11-01T10:00:00.000Z",
     },
     {
@@ -173,8 +173,8 @@ test("Nettoyage : Suppression réelle uniquement avec le paramètre explicite (d
   // VÉRIFICATION : La suppression a bien été enregistrée
   const updatedStore = readStore();
   assert.equal(updatedStore[userId]?.transactions?.length, 1);
-  // La transaction CSV (la plus ancienne) est conservée
-  assert.equal(updatedStore[userId]?.transactions?.[0].id, "bourso_2026-11-01_-50.00_zara_1");
+  // La transaction la plus ancienne est conservée
+  assert.equal(updatedStore[userId]?.transactions?.[0].id, "eb_2026-11-01_-50.00_zara_old");
 });
 
 test("Recatégorisation : Mode simulation (dryRun: true par défaut) sans modification des données", async () => {

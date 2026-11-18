@@ -2,11 +2,9 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { Area, AreaChart, LineChart, Line, Legend, ResponsiveContainer, XAxis, PieChart, Pie, Cell, BarChart, Bar, ReferenceLine, CartesianGrid } from "recharts";
-import { CSVUploader } from "./CSVUploader";
 import { CsvAnalysisModal, ImportStep } from "./CsvAnalysisModal";
-import { NormalizedTransaction, parseBoursoBankRows } from "@/lib/bankParser";
-import { cleanMerchantName, categorizeLocally, normalizeText } from "@/lib/categorization";
-import { BoursoBankLogo, CreditAgricoleLogo, CaisseEpargneLogo, LCLLogo } from "./BankSelectorPopover";
+import { cleanMerchantName, categorizeLocally } from "@/lib/categorization";
+import { BoursoBankLogo } from "./BankSelectorPopover";
 import { CloseButton } from "./ui/CloseButton";
 import { PageHeader } from "./ui/PageHeader";
 import { Card } from "./ui/Card";
@@ -19,11 +17,10 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import clsx from "clsx";
 import { useTheme } from "./ThemeProvider";
 import { useAuth } from "./AuthProvider";
-import { ArrowDownLeft, ArrowUpRight, MoreHorizontal, RefreshCcw, RotateCcw, ChevronDown, ChevronRight, Trash2, X, Wallet, Repeat, Check, Sparkles, AlertCircle, CheckCircle2, Info, Activity, PieChart as PieChartIcon, ArrowRightLeft, Download, UploadCloud, ShieldCheck, Flag, ShoppingCart, Utensils, ShoppingBag, Train, Monitor, Ticket, HeartPulse, Home, Star, CalendarDays, ArrowRight, Search, Plus, Landmark, Building2, Unlink, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, MoreHorizontal, RefreshCcw, RotateCcw, ChevronDown, ChevronRight, Trash2, X, Wallet, Repeat, Check, Sparkles, AlertCircle, CheckCircle2, Info, Activity, PieChart as PieChartIcon, ArrowRightLeft, Download, ShieldCheck, Flag, ShoppingCart, Utensils, ShoppingBag, Train, Monitor, Ticket, HeartPulse, Home, Star, CalendarDays, ArrowRight, Search, Plus, Landmark, Building2, Unlink, RefreshCw } from "lucide-react";
 import { LinkedBankMenuPopover } from "./LinkedBankMenuPopover";
-import { ImportMethodPopover } from "./ImportMethodPopover";
 import { AiRulesManager } from "./AiRulesManager";
-import { formatBankDisplayName, isLinkedBankTransaction, isLinkedBankAccount, isSavingsAccountInfo } from "@/lib/bankFormatting";
+import { formatBankDisplayName, isLinkedBankTransaction, isLinkedBankAccount, isCsvTransaction } from "@/lib/bankFormatting";
 import { cleanOpenBankingMerchantLabel } from "@/lib/bankDeduplication";
 import { TrendsView } from "./views/TrendsView";
 import { TransactionsView } from "./views/TransactionsView";
@@ -34,7 +31,6 @@ import {
   FixedIncomeSettings,
   BankSessionInfo,
   BankRefreshQuota,
-  formatAmount,
   isSubscriptionCategory,
   isSalaryTransaction,
   isAidTransaction,
@@ -52,29 +48,6 @@ import {
   DEFAULT_MONTHLY_LIMIT_CONFIG,
   isMeaningfulLimitConfig,
 } from "@/lib/cloudSync";
-
-function parseAndFormatDate(dateStr: string) {
-  let parsedDate = new Date(dateStr);
-  if (isNaN(parsedDate.getTime()) && dateStr.includes("/")) {
-    const parts = dateStr.split("/");
-    if (parts.length === 3) {
-      parsedDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-    }
-  }
-
-  if (isNaN(parsedDate.getTime())) {
-    return null;
-  }
-
-  const yyyy = parsedDate.getFullYear();
-  const mm = String(parsedDate.getMonth() + 1).padStart(2, '0');
-  const dd = String(parsedDate.getDate()).padStart(2, '0');
-
-  return {
-    date: `${yyyy}-${mm}-${dd}`,
-    month: `${yyyy}-${mm}`
-  };
-}
 
 async function fetchAiCategoriesForOrphans(
   orphanTxs: Transaction[],
@@ -97,6 +70,7 @@ async function fetchAiCategoriesForOrphans(
           rawLabel: tx.rawLabel || tx.rawName || tx.name,
           amount: tx.amount,
           mcc: tx.mcc,
+          counterpartyName: tx.counterpartyName,
         })),
         learningRules,
       }),
@@ -137,6 +111,9 @@ function applyAiCategoriesToTransactions(
   const updatedTransactions = transactionsList.map((tx) => {
     const newCat = idToCat.get(tx.id);
     if (newCat && newCat !== tx.type) {
+      if (tx.amount < 0 && newCat === "Revenus & Aides") {
+        return tx;
+      }
       changed = true;
       const isRegul = isRegularisationCategory(newCat);
       const isInternal = isInternalTransferCategory(newCat) || isRegul;
@@ -152,6 +129,7 @@ function applyAiCategoriesToTransactions(
           isInternalTransfer: isInternal,
           excludeFromSpending: isInternal,
           excludeFromIncome: isInternal || isRegul,
+          direction: tx.amount < 0 ? "debit" : "credit",
           source: "ai_suggested",
           updatedAt: nowIso,
         };
@@ -172,6 +150,29 @@ function applyAiCategoriesToTransactions(
   });
 
   return { updatedTransactions, updatedRules, changed };
+}
+
+function parseAndFormatDate(dateStr: string) {
+  let parsedDate = new Date(dateStr);
+  if (isNaN(parsedDate.getTime()) && dateStr.includes("/")) {
+    const parts = dateStr.split("/");
+    if (parts.length === 3) {
+      parsedDate = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+    }
+  }
+
+  if (isNaN(parsedDate.getTime())) {
+    return null;
+  }
+
+  const yyyy = parsedDate.getFullYear();
+  const mm = String(parsedDate.getMonth() + 1).padStart(2, '0');
+  const dd = String(parsedDate.getDate()).padStart(2, '0');
+
+  return {
+    date: `${yyyy}-${mm}-${dd}`,
+    month: `${yyyy}-${mm}`
+  };
 }
 
 const OFFICIAL_CATEGORIES = [
@@ -385,6 +386,7 @@ const CalendarModal = ({
       if (tx.date.startsWith(`${selectedYear}-`)) {
         const m = tx.month;
         if (stats[m]) {
+          stats[m].count++;
           const isInternal = isInternalTransferTransaction(tx);
           const isRegul = isRegularisationTransaction(tx);
           if (
@@ -560,7 +562,6 @@ interface DashboardProps {
   isOpen?: boolean;
   onNotificationChange?: (isOpen: boolean) => void;
   onNotificationClose?: () => void;
-  onOpenAccountPopover?: () => void;
 }
 
 export function Dashboard({
@@ -570,16 +571,10 @@ export function Dashboard({
   isOpen: propIsOpen,
   onNotificationChange,
   onNotificationClose,
-  onOpenAccountPopover,
 }: DashboardProps = {}) {
   const { theme } = useTheme();
-  const { isAuthenticated, user, signInWithGoogle, triggerCloudSync, syncStatus } = useAuth();
+  const { user, triggerCloudSync, syncStatus } = useAuth();
   const [isDark, setIsDark] = useState(true);
-  const isAuthenticatedRef = useRef(isAuthenticated);
-
-  useEffect(() => {
-    isAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
 
   useEffect(() => {
     const checkDark = () => {
@@ -686,36 +681,12 @@ export function Dashboard({
     window.dispatchEvent(new CustomEvent("krona-inbox-state-changed", { detail: { isOpen: showInbox } }));
   }, [showInbox]);
 
-  const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
-  const [isImportMethodOpen, setIsImportMethodOpen] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
-  const importMenuRef = useRef<HTMLDivElement>(null);
-  const [bankSession, setBankSession] = useState<BankSessionInfo | null>(null);
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
+  const [bankSession, setBankSession] = useState<BankSessionInfo | null>(null);
   const [isBankMenuOpen, setIsBankMenuOpen] = useState(false);
   const [isConnectingBank, setIsConnectingBank] = useState(false);
   const [isSyncingBank, setIsSyncingBank] = useState(false);
-
-  useEffect(() => {
-    if (!isImportMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (importMenuRef.current && !importMenuRef.current.contains(e.target as Node)) {
-        setIsImportMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsImportMenuOpen(false);
-    };
-    const timer = setTimeout(() => {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("keydown", handleKeyDown);
-    }, 10);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isImportMenuOpen]);
 
   useEffect(() => {
     if (!showInbox) return;
@@ -1094,8 +1065,15 @@ export function Dashboard({
       let parsed = JSON.parse(savedTx) as Transaction[];
       const knowledgeCache = JSON.parse(localStorage.getItem('krona_merchant_knowledge') || '{}');
 
-      // Auto-migrate old internal transfer transactions, sanitize "Mock ASPSP", and re-evaluate "Autre"
+      // Purge immédiate d'éventuelles anciennes opérations CSV
       let hasMutated = false;
+      const nonCsv = parsed.filter((tx) => !isCsvTransaction(tx));
+      if (nonCsv.length !== parsed.length) {
+        parsed = nonCsv;
+        hasMutated = true;
+      }
+
+      // Auto-migrate old internal transfer transactions, sanitize "Mock ASPSP", and re-evaluate "Autre"
       parsed = parsed.map(tx => {
         const nam = tx.name.toLowerCase();
         let currentType = tx.type;
@@ -1273,7 +1251,8 @@ export function Dashboard({
       if (!payload) return;
 
       if (Array.isArray(payload.transactions)) {
-        const sanitized = payload.transactions.map((tx: Transaction) => {
+        const nonCsv = payload.transactions.filter((tx: Transaction) => tx && !isCsvTransaction(tx));
+        const sanitized = nonCsv.map((tx: Transaction) => {
           let currentType = tx.type;
           const isRegul = isRegularisationTransaction(tx) || isRegularisationCategory(tx.type) || tx.type === "Régularisation";
           if (currentType === "Régularisation" || isRegularisationCategory(currentType)) {
@@ -1410,7 +1389,7 @@ export function Dashboard({
           } else {
             localStorage.removeItem('krona_accounts_v1');
           }
-        } catch (e) {}
+        } catch {}
       }
 
       const restoredBankSession = payload.settings?.bankSession || payload.bankSession;
@@ -1422,33 +1401,17 @@ export function Dashboard({
       }
     };
 
-    const handleAccountsUpdated = () => {
-      try {
-        const rawAcc = localStorage.getItem('krona_accounts_v1');
-        if (rawAcc) {
-          const parsedAcc = JSON.parse(rawAcc);
-          if (Array.isArray(parsedAcc)) {
-            setAccounts(parsedAcc as AccountInfo[]);
-            return;
-          }
-        }
-        setAccounts([]);
-      } catch {
-        setAccounts([]);
-      }
-    };
-
     const handleUserSignedOut = () => {
       // En mode personnel dédié, les données et la liaison bancaire sont préservées
       console.log("[Dashboard] Déconnexion ignorée en mode personnel dédié.");
     };
 
     window.addEventListener("krona-cloud-data-restored", handleCloudRestored);
-    window.addEventListener("krona-accounts-updated", handleAccountsUpdated);
+    window.addEventListener("krona-accounts-updated", loadSavedAccounts);
     window.addEventListener("krona-user-signed-out", handleUserSignedOut);
     return () => {
       window.removeEventListener("krona-cloud-data-restored", handleCloudRestored);
-      window.removeEventListener("krona-accounts-updated", handleAccountsUpdated);
+      window.removeEventListener("krona-accounts-updated", loadSavedAccounts);
       window.removeEventListener("krona-user-signed-out", handleUserSignedOut);
     };
   }, [handleMonthChange, setShowInbox]);
@@ -1513,17 +1476,18 @@ export function Dashboard({
       localStorage.removeItem('krona_accounts_v1');
       localStorage.removeItem('krona_selected_bank');
       localStorage.removeItem('krona_bank_session_v1');
+      localStorage.removeItem('krona_last_updated_at');
       if (user?.id) {
         localStorage.removeItem(`krona_cloud_backup_${user.id}`);
       }
     } catch (e) { }
 
     setTransactions([]);
+    setAccounts([]);
     handleMonthChange(null, false);
     setCategoryBudgets({});
     setIgnoredSubscriptions([]);
     setBankSession(null);
-    setAccounts([]);
     setCustomSpendingLimit(null);
     setMonthlyLimitConfig(DEFAULT_MONTHLY_LIMIT_CONFIG);
     setIncomeSettings({
@@ -1543,8 +1507,8 @@ export function Dashboard({
       window.dispatchEvent(new CustomEvent("krona-data-reset"));
     }
 
-    // Si un utilisateur Google est connecté, purger également ses données côté Cloud (POST /api/sync overwrite)
-    if (isAuthenticated && user?.id) {
+    // Purger également les données côté Cloud pour l'espace personnel (POST /api/sync overwrite)
+    if (user?.id) {
       try {
         await fetch("/api/sync", {
           method: "POST",
@@ -1655,219 +1619,6 @@ export function Dashboard({
     return () => window.removeEventListener("popstate", handlePopState);
   }, [uniqueMonths]);
 
-  const handleUpload = async (data: NormalizedTransaction[] | any[]) => {
-    try {
-      setImportStep("importing");
-
-      const cache = JSON.parse(localStorage.getItem('krona_merchant_knowledge') || '{}');
-
-      // Détecter si les données sont déjà normalisées (via bankParser) ou brutes
-      const isNormalized = Array.isArray(data) && data.length > 0 && "account" in data[0] && "label" in data[0];
-      const normalizedItems: NormalizedTransaction[] = isNormalized
-        ? (data as NormalizedTransaction[])
-        : parseBoursoBankRows(data as string[][]);
-
-      if (!normalizedItems || normalizedItems.length === 0) {
-        setImportStep(null);
-        setToastMessage({ text: "Aucune opération valide trouvée dans le fichier.", visible: true });
-        setTimeout(() => setToastMessage(null), 3000);
-        return;
-      }
-
-      // Application immédiate du moteur de catégorisation local riche
-      const occurrenceMap = new Map<string, number>();
-      const parsedRows: Transaction[] = normalizedItems.map((item) => {
-        const name = item.label || cleanMerchantName(item.rawLabel);
-        const localCat = categorizeLocally({
-          label: name,
-          rawLabel: item.rawLabel,
-          amount: item.amount,
-          categoryBourso: item.categoryBourso,
-          cache,
-        });
-
-        const slug = normalizeText(name).replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").slice(0, 30) || "tx";
-        const baseKey = `${item.date}_${item.amount}_${slug}`;
-        const occ = (occurrenceMap.get(baseKey) || 0) + 1;
-        occurrenceMap.set(baseKey, occ);
-
-        const prefix = item.account === "Crédit Agricole" ? "ca" : item.account === "Caisse d'Épargne" ? "ce" : item.account === "LCL" ? "lcl" : "bourso";
-        const rawId = item.id || `${prefix}_${baseKey}_${occ}`;
-
-        return {
-          id: rawId,
-          name,
-          type: localCat.category || (localCat.isInternalTransfer ? "Épargne & Trésorerie" : "Autre"),
-          amount: isNaN(item.amount) ? 0 : item.amount,
-          date: item.date,
-          month: item.month,
-          isSubscription: localCat.isSubscription,
-          isInternalTransfer: localCat.isInternalTransfer,
-          excludeFromSpending: localCat.excludeFromSpending ?? localCat.isInternalTransfer,
-          excludeFromIncome: localCat.excludeFromIncome ?? localCat.isInternalTransfer,
-          account: item.account,
-        };
-      }).filter(row => row !== null && row.amount !== 0);
-
-      // 1. INJECTION IMMÉDIATE DES TRANSACTIONS DANS LE STATE
-      // Permet l'affichage instantané des métriques, cartes KPI, solde et listes
-      let majorityMonth = "Tout";
-      let addedCount = 0;
-      const uniqueMonths = new Set<string>();
-
-      setTransactions(prev => {
-        const prevHashes = new Set(prev.map(p => p.id));
-        const prevSignatureCounts = new Map<string, number>();
-        prev.forEach(p => {
-          const sig = `${p.date}_${p.amount}_${normalizeText(p.name).replace(/[^a-z0-9]/g, "").slice(0, 20)}`;
-          prevSignatureCounts.set(sig, (prevSignatureCounts.get(sig) || 0) + 1);
-        });
-
-        const actuallyNew: Transaction[] = [];
-
-        parsedRows.forEach(tx => {
-          const sig = `${tx.date}_${tx.amount}_${normalizeText(tx.name).replace(/[^a-z0-9]/g, "").slice(0, 20)}`;
-          const existingCount = prevSignatureCounts.get(sig) || 0;
-
-          if (prevHashes.has(tx.id)) {
-            return;
-          }
-
-          if (existingCount > 0) {
-            prevSignatureCounts.set(sig, existingCount - 1);
-            return;
-          }
-
-          actuallyNew.push(tx);
-          prevHashes.add(tx.id);
-          addedCount++;
-          uniqueMonths.add(tx.month);
-        });
-
-        if (actuallyNew.length > 0) {
-          const monthCounts = actuallyNew.reduce((acc, tx) => {
-            acc[tx.month] = (acc[tx.month] || 0) + 1;
-            return acc;
-          }, {} as Record<string, number>);
-
-          let maxCount = 0;
-          for (const [m, c] of Object.entries(monthCounts)) {
-            if (c > maxCount) {
-              maxCount = c;
-              majorityMonth = m;
-            }
-          }
-        }
-
-        const combined = [...actuallyNew, ...prev].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        localStorage.setItem('financeTransactions_v1', JSON.stringify(combined));
-        return combined;
-      });
-
-      if (majorityMonth !== "Tout") {
-        handleMonthChange(majorityMonth);
-      }
-
-      // Persistance de l'établissement actif
-      const firstAcc = normalizedItems[0]?.account || (data as any)[0]?.account;
-      const detectedBank = firstAcc === "Crédit Agricole" ? "ca" : firstAcc === "Caisse d'Épargne" ? "ce" : firstAcc === "LCL" ? "lcl" : "bourso";
-      localStorage.setItem("krona_selected_bank", detectedBank);
-      window.dispatchEvent(new CustomEvent("krona-bank-changed", { detail: { bank: detectedBank } }));
-
-      // 2. PIPELINE DE CATÉGORISATION IA CIBLÉE SUR « AUTRE »
-      const orphanTransactions = parsedRows.filter(r => r.type === "Autre");
-
-      if (orphanTransactions.length > 0) {
-        setImportStep("categorizing");
-
-        try {
-          const freshRules = (() => {
-            try {
-              return {
-                ...learningRulesState,
-                ...JSON.parse(localStorage.getItem("krona_merchant_knowledge") || "{}"),
-              } as LearningRuleMap;
-            } catch {
-              return learningRulesState;
-            }
-          })();
-
-          const idToCategory = await fetchAiCategoriesForOrphans(orphanTransactions, freshRules);
-
-          if (idToCategory.size > 0) {
-            const nowIso = new Date().toISOString();
-            const { updatedRules } = applyAiCategoriesToTransactions(
-              orphanTransactions,
-              idToCategory,
-              freshRules,
-              nowIso
-            );
-            setLearningRulesState(updatedRules);
-            try {
-              localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedRules));
-              localStorage.setItem('krona_last_updated_at', nowIso);
-            } catch {}
-
-            // Mise à jour immuable propre pour remplacer chaque catégorie « Autre »
-            setTransactions(prev => {
-              const { updatedTransactions, changed } =
-                applyAiCategoriesToTransactions(prev, idToCategory, updatedRules, nowIso);
-              if (changed) {
-                try {
-                  localStorage.setItem('financeTransactions_v1', JSON.stringify(updatedTransactions));
-                } catch {}
-                return updatedTransactions;
-              }
-              return prev;
-            });
-          }
-        } catch (apiErr) {
-          console.warn("[Krona AI] Erreur réseau non bloquante :", apiErr);
-        }
-      }
-
-      // 3. FEEDBACK DE SUCCÈS (coche discrète + 'Relevé importé' pendant 800 ms puis fade-out)
-      // Persistance complète dans Neon avant de confirmer le succès
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("krona-local-data-mutated", {
-            detail: { mode: "overwrite", immediate: true },
-          })
-        );
-      }
-      try {
-        await triggerCloudSync("overwrite");
-      } catch (cloudErr) {
-        console.warn("[Krona Bank Sync] Erreur synchronisation cloud :", cloudErr);
-      }
-
-      setImportStep("success");
-      await new Promise(resolve => setTimeout(resolve, 800));
-      setImportStep(null);
-
-      // 4. DÉCLENCHEMENT CONTEXTUEL DU POPOVER DE PROFIL (MODE INVITÉ)
-      if (!isAuthenticatedRef.current) {
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(
-              new CustomEvent("krona-open-account-popover", {
-                detail: { open: true },
-              })
-            );
-          }
-          if (onOpenAccountPopover) {
-            onOpenAccountPopover();
-          }
-        }, 600);
-      }
-    } catch (e) {
-      console.error("[Krona] Erreur lors de l'import :", e);
-      setImportStep(null);
-      setToastMessage({ text: "Erreur lors de l'import du relevé.", visible: true });
-      setTimeout(() => setToastMessage(null), 3000);
-    }
-  };
-
   const handleBankSync = useCallback(async (overrideSessionId?: string, overrideAccountId?: string) => {
     try {
       setIsSyncingBank(true);
@@ -1891,7 +1642,7 @@ export function Dashboard({
           refreshTimestamps: bankSession?.refreshTimestamps,
           learningRules: currentRules,
           existingTransactions: currentTxs,
-          skipAi: true,
+          purgeCsv: true,
         }),
       });
 
@@ -1902,6 +1653,7 @@ export function Dashboard({
         retryable?: boolean;
         quotaExceeded?: boolean;
         removedDuplicatesCount?: number;
+        purgedCsvCount?: number;
         warnings?: string[];
         consentDaysLeft?: number | null;
         refreshQuota?: BankRefreshQuota;
@@ -1911,6 +1663,7 @@ export function Dashboard({
         accounts?: AccountInfo[];
         learningRules?: Record<string, unknown>;
         bankSession?: BankSessionInfo;
+        data?: UserFinancialPayload;
       };
 
       if (!res.ok || !data.success) {
@@ -1972,139 +1725,68 @@ export function Dashboard({
 
       if (data.bankSession) {
         setBankSession(data.bankSession);
-        try {
-          localStorage.setItem('krona_bank_session_v1', JSON.stringify(data.bankSession));
-        } catch {}
       }
 
       const notes: string[] = [];
-      {
-        if (data.removedDuplicatesCount) notes.push(`${data.removedDuplicatesCount} doublon(s) supprimé(s)`);
-        if (data.warnings?.length) notes.push(...data.warnings);
-        if (typeof data.consentDaysLeft === "number" && data.consentDaysLeft <= 7) {
-          notes.push(`Accès bancaire à renouveler sous ${Math.max(0, data.consentDaysLeft)} jour(s)`);
-        }
-        if (typeof data.refreshQuota?.remaining === "number") {
-          notes.push(`${data.refreshQuota.remaining}/${data.refreshQuota.limit} actualisation(s) restante(s) aujourd'hui`);
-        }
+      if (data.removedDuplicatesCount) notes.push(`${data.removedDuplicatesCount} doublon(s) supprimé(s)`);
+      if (data.purgedCsvCount) notes.push(`${data.purgedCsvCount} CSV purgée(s)`);
+      if (data.warnings?.length) notes.push(...data.warnings);
+      if (typeof data.consentDaysLeft === "number" && data.consentDaysLeft <= 7) {
+        notes.push(`Accès bancaire à renouveler sous ${Math.max(0, data.consentDaysLeft)} jour(s)`);
+      }
+      if (typeof data.refreshQuota?.remaining === "number") {
+        notes.push(`${data.refreshQuota.remaining}/${data.refreshQuota.limit} actualisation(s) restante(s) aujourd'hui`);
       }
 
-      const nowSyncIso = new Date().toISOString();
-      if (Array.isArray(data.accounts) && data.accounts.length > 0) {
+      if (Array.isArray(data.accounts)) {
         setAccounts(data.accounts);
-        try {
-          localStorage.setItem('krona_accounts_v1', JSON.stringify(data.accounts));
-          localStorage.setItem('krona_last_updated_at', nowSyncIso);
-          window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
-        } catch {}
       }
 
       let latestRules: LearningRuleMap = { ...learningRulesState, ...currentRules };
       if (data.learningRules && typeof data.learningRules === "object") {
         latestRules = { ...latestRules, ...(data.learningRules as LearningRuleMap) };
         setLearningRulesState(latestRules);
-        try {
-          localStorage.setItem('krona_merchant_knowledge', JSON.stringify(latestRules));
-        } catch {}
       }
 
       const incomingTxs = Array.isArray(data.transactions) ? data.transactions : [];
       const allCloudTxs = Array.isArray(data.allTransactions) ? data.allTransactions : [];
-      const serverTxsSource = allCloudTxs.length > 0 ? allCloudTxs : incomingTxs;
+      let combinedTransactions: Transaction[] = sanitizeAndDeduplicateTransactions(
+        (allCloudTxs.length > 0 ? allCloudTxs : incomingTxs).filter((t) => t && !isCsvTransaction(t))
+      );
 
-      let combinedTransactions: Transaction[] = [];
-
-      if (serverTxsSource.length > 0) {
-        const serverById = new Map<string, Transaction>();
-        serverTxsSource.forEach(tx => {
-          if (tx && tx.id) serverById.set(tx.id, tx);
-        });
-        incomingTxs.forEach(tx => {
-          if (tx && tx.id) serverById.set(tx.id, tx);
-        });
-
-        if (allCloudTxs.length > 0) {
-          // Le serveur a fusionné l'historique local + cloud et purgé les doublons : sa liste fait foi
-          combinedTransactions = allCloudTxs;
-        } else if (currentTxs.length === 0) {
-          combinedTransactions = serverTxsSource;
-        } else {
-          // 1. Mettre à jour les transactions existantes avec les versions enrichies du serveur
-          const updatedPrev = currentTxs.map(p => {
-            const serverVersion = serverById.get(p.id);
-            if (serverVersion) {
-              if (
-                p.type === "Autre" ||
-                p.account === "Mock ASPSP" ||
-                (serverVersion.type && serverVersion.type !== "Autre") ||
-                serverVersion.name !== p.name
-              ) {
-                return serverVersion;
-              }
-            }
-            return p;
-          });
-
-          const existingIds = new Set(updatedPrev.map(p => p.id));
-          const existingSigs = new Map<string, number>();
-          updatedPrev.forEach(p => {
-            const sig = `${p.date}_${p.amount}_${normalizeText(p.name).replace(/[^a-z0-9]/g, "").slice(0, 20)}`;
-            existingSigs.set(sig, (existingSigs.get(sig) || 0) + 1);
-          });
-
-          const fresh: Transaction[] = [];
-          serverTxsSource.forEach(tx => {
-            if (existingIds.has(tx.id)) return;
-            const sig = `${tx.date}_${tx.amount}_${normalizeText(tx.name).replace(/[^a-z0-9]/g, "").slice(0, 20)}`;
-            const count = existingSigs.get(sig) || 0;
-            if (count > 0) {
-              existingSigs.set(sig, count - 1);
-              return;
-            }
-            existingIds.add(tx.id);
-            fresh.push(tx);
-          });
-
-          combinedTransactions = sanitizeAndDeduplicateTransactions(
-            [...fresh, ...updatedPrev].sort(
-              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-            )
-          );
-        }
-
-        combinedTransactions = sanitizeAndDeduplicateTransactions(combinedTransactions);
-
-        try {
-          localStorage.setItem('financeTransactions_v1', JSON.stringify(combinedTransactions));
-          localStorage.setItem('krona_last_updated_at', nowSyncIso);
-        } catch {}
-
+      if (combinedTransactions.length > 0 || allCloudTxs.length > 0) {
         setTransactions(combinedTransactions);
-
-        const newestMonth = combinedTransactions[0]?.month || serverTxsSource[0]?.month;
+        const newestMonth = combinedTransactions[0]?.month;
         if (newestMonth) {
           handleMonthChange(newestMonth);
         }
       }
 
-      // Étape C : Appel IA avec le service existant (/api/categorize)
-      // Ne lui envoie pas les doublons écartés par la déduplication, uniquement les opérations en « Autre »
-      const candidateOrphans = incomingTxs.length > 0
-        ? incomingTxs.filter(tx => tx.type === "Autre")
-        : combinedTransactions.filter(tx => tx.source === "bank" && tx.type === "Autre");
+      if (data.data && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("krona-server-payload-synced", {
+            detail: { payload: data.data, data: data.data },
+          })
+        );
+        window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
+      }
 
-      if (candidateOrphans.length > 0) {
+      // Fallback léger uniquement si le serveur a laissé des opérations bancaires en « Autre »
+      const remainingOrphans = combinedTransactions.filter(
+        (tx) => (tx.source === "bank" || tx.id.startsWith("eb_")) && tx.type === "Autre"
+      );
+
+      if (remainingOrphans.length > 0) {
         setImportStep("categorizing");
         try {
-          const idToCat = await fetchAiCategoriesForOrphans(candidateOrphans, latestRules);
-
+          const idToCat = await fetchAiCategoriesForOrphans(remainingOrphans, latestRules);
           if (idToCat.size > 0) {
-            const aiNowIso = new Date().toISOString();
+            const nowAiIso = new Date().toISOString();
             const { updatedTransactions, updatedRules, changed } = applyAiCategoriesToTransactions(
               combinedTransactions,
               idToCat,
               latestRules,
-              aiNowIso
+              nowAiIso
             );
             if (changed) {
               combinedTransactions = updatedTransactions;
@@ -2113,28 +1795,14 @@ export function Dashboard({
               try {
                 localStorage.setItem('krona_merchant_knowledge', JSON.stringify(updatedRules));
                 localStorage.setItem('financeTransactions_v1', JSON.stringify(combinedTransactions));
-                localStorage.setItem('krona_last_updated_at', aiNowIso);
+                localStorage.setItem('krona_last_updated_at', nowAiIso);
               } catch {}
+              await triggerCloudSync("overwrite").catch(() => {});
             }
           }
         } catch (aiErr: unknown) {
-          // Si l'appel IA échoue, importe quand même les opérations (en « Autre »), journalise l'erreur et termine le loader sans le bloquer
           console.error("[Krona AI Bank Sync] Erreur lors de la catégorisation IA :", aiErr);
         }
-      }
-
-      // Persistance complète dans Neon avant de confirmer le succès
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("krona-local-data-mutated", {
-            detail: { mode: "overwrite", immediate: true },
-          })
-        );
-      }
-      try {
-        await triggerCloudSync("overwrite");
-      } catch (cloudErr) {
-        console.warn("[Krona Bank Sync] Erreur synchronisation cloud :", cloudErr);
       }
 
       setImportStep("success");
@@ -2152,22 +1820,6 @@ export function Dashboard({
         visible: true,
       });
       setTimeout(() => setToastMessage(null), notes.length ? 6000 : 3500);
-
-      // Si l'utilisateur n'est pas connecté dans Krona, déclencher automatiquement le popover de compte
-      if (!isAuthenticatedRef.current) {
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(
-              new CustomEvent("krona-open-account-popover", {
-                detail: { open: true, reason: "bank_sync" },
-              })
-            );
-          }
-          if (onOpenAccountPopover) {
-            onOpenAccountPopover();
-          }
-        }, 600);
-      }
     } catch (err: unknown) {
       setImportStep(null);
       const msg = err instanceof Error ? err.message : "Erreur lors de la synchronisation bancaire.";
@@ -2176,7 +1828,7 @@ export function Dashboard({
     } finally {
       setIsSyncingBank(false);
     }
-  }, [user?.id, bankSession, handleMonthChange, triggerCloudSync, onOpenAccountPopover, learningRulesState]);
+  }, [user?.id, bankSession, handleMonthChange, triggerCloudSync, learningRulesState]);
 
   const handleDisconnectBank = async () => {
     try {
@@ -2201,9 +1853,9 @@ export function Dashboard({
         });
       }
 
-      // 1. Purge locale immédiate des transactions rattachées à la liaison bancaire
+      // 1. Purge locale immédiate des transactions bancaires et éventuelles anciennes CSV
       const remainingTx = transactions.filter(
-        (t) => !isLinkedBankTransaction(t, bankNames)
+        (t) => !isLinkedBankTransaction(t, bankNames) && !isCsvTransaction(t)
       );
 
       setTransactions(remainingTx);
@@ -2230,7 +1882,6 @@ export function Dashboard({
         } else {
           localStorage.removeItem("krona_accounts_v1");
         }
-        localStorage.setItem("krona_last_updated_at", new Date().toISOString());
         window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
 
         if (remainingTx.length === 0) {
@@ -2262,6 +1913,9 @@ export function Dashboard({
           transactions?: Transaction[];
           accounts?: AccountInfo[];
         };
+        if (Array.isArray(data.accounts)) {
+          setAccounts(data.accounts);
+        }
         if (Array.isArray(data.transactions)) {
           setTransactions(data.transactions);
           localStorage.setItem(
@@ -2295,8 +1949,8 @@ export function Dashboard({
     }
   };
 
-  const handleConnectBank = async (forceNewAuth: boolean = false) => {
-    if (!forceNewAuth && bankSession && bankSession.sessionId) {
+  const handleConnectBank = async (forceReconnect = false) => {
+    if (!forceReconnect && bankSession && bankSession.sessionId) {
       await handleBankSync(bankSession.sessionId, bankSession.accounts?.[0]?.uid);
       return;
     }
@@ -2341,48 +1995,38 @@ export function Dashboard({
       const sessionIdParam = url.searchParams.get("session_id") || "";
       const accountIdParam = url.searchParams.get("account_id") || "";
       const bankErrorParam = url.searchParams.get("bank_error") || "";
-      const isGuestParam = url.searchParams.get("is_guest") === "true";
-
-      if (bankLinked === "true") {
-        // Signaler à AuthProvider (effet parent) d'effectuer un "pull" plutôt qu'un "merge" avant de nettoyer l'URL
-        try {
-          sessionStorage.setItem("krona_just_bank_linked", String(Date.now()));
-        } catch {}
-      }
 
       url.searchParams.delete("bank_linked");
       url.searchParams.delete("bank_connected");
       url.searchParams.delete("session_id");
       url.searchParams.delete("account_id");
       url.searchParams.delete("bank_error");
-      url.searchParams.delete("is_guest");
       window.history.replaceState({}, "", url.toString());
 
       if (bankLinked === "true") {
-        // Le callback Enable Banking a déjà importé les opérations, comptes et soldes dans le store serveur.
-        // On synchronise le state local avec le store serveur, puis on exécute l'IA sur les opérations orphelines
-        // SANS ré-appeler l'API Enable Banking (évite la double synchro et préserve le quota DSP2).
+        if (sessionIdParam) {
+          const newSession: BankSessionInfo = {
+            sessionId: sessionIdParam,
+            aspspName: "BoursoBank",
+            aspspCountry: "FR",
+            accounts: accountIdParam ? [{ uid: accountIdParam }] : [],
+            connectedAt: new Date().toISOString(),
+            lastSyncedAt: new Date().toISOString(),
+          };
+          setBankSession(newSession);
+          try {
+            localStorage.setItem('krona_bank_session_v1', JSON.stringify(newSession));
+          } catch {}
+        }
+
+        // Le callback Enable Banking a déjà importé, dédupliqué et catégorisé côté serveur dans Neon.
         (async () => {
           try {
             setImportStep("importing");
 
-            // 1. Récupération des données fraîches depuis le store via /api/sync
             const activeUid = user?.id || "personal_tristan";
             let syncedTxs: Transaction[] = [];
-            let syncedBankSession: BankSessionInfo | null = null;
-            let syncedRules: LearningRuleMap = (() => {
-              try {
-                return {
-                  ...learningRulesState,
-                  ...JSON.parse(localStorage.getItem("krona_merchant_knowledge") || "{}"),
-                } as LearningRuleMap;
-              } catch {
-                return learningRulesState;
-              }
-            })();
-
-            const nowCallbackIso = new Date().toISOString();
-
+            let syncedRules: LearningRuleMap = { ...learningRulesState };
             try {
               const syncRes = await fetch(`/api/sync?userId=${encodeURIComponent(activeUid)}`, {
                 headers: user?.id ? { "x-krona-user-id": user.id } : {},
@@ -2395,64 +2039,41 @@ export function Dashboard({
                 const p = syncJson.data || syncJson.payload;
                 if (p) {
                   if (Array.isArray(p.transactions)) {
-                    syncedTxs = p.transactions;
-                    setTransactions(p.transactions);
-                    localStorage.setItem("financeTransactions_v1", JSON.stringify(p.transactions));
-                    if (p.transactions[0]?.month) {
-                      handleMonthChange(p.transactions[0].month);
+                    syncedTxs = p.transactions.filter((t) => t && !isCsvTransaction(t));
+                    setTransactions(syncedTxs);
+                    if (syncedTxs[0]?.month) {
+                      handleMonthChange(syncedTxs[0].month);
                     }
                   }
                   if (Array.isArray(p.accounts)) {
                     setAccounts(p.accounts);
-                    try {
-                      if (p.accounts.length > 0) {
-                        localStorage.setItem("krona_accounts_v1", JSON.stringify(p.accounts));
-                      } else {
-                        localStorage.removeItem("krona_accounts_v1");
-                      }
-                      window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
-                    } catch {}
                   }
-                  const candidateSession = p.bankSession || p.settings?.bankSession;
-                  if (candidateSession && candidateSession.sessionId) {
-                    syncedBankSession = candidateSession;
-                    setBankSession(candidateSession);
-                    localStorage.setItem("krona_bank_session_v1", JSON.stringify(candidateSession));
+                  if (p.bankSession) {
+                    setBankSession(p.bankSession);
                   }
-                  const remoteRules = p.learningRules || p.merchantKnowledge;
-                  if (remoteRules && typeof remoteRules === "object") {
-                    syncedRules = { ...syncedRules, ...remoteRules };
-                    setLearningRulesState(syncedRules);
-                    localStorage.setItem("krona_merchant_knowledge", JSON.stringify(syncedRules));
+                  if (p.learningRules) {
+                    syncedRules = p.learningRules;
+                    setLearningRulesState(p.learningRules);
                   }
-                  localStorage.setItem("krona_last_updated_at", nowCallbackIso);
+                  window.dispatchEvent(
+                    new CustomEvent("krona-server-payload-synced", {
+                      detail: { payload: p, data: p },
+                    })
+                  );
+                  window.dispatchEvent(new CustomEvent("krona-accounts-updated"));
                 }
               }
             } catch (fetchErr) {
-              console.warn("[Krona Bank Callback] Erreur lors de la lecture du store :", fetchErr);
-            }
-
-            // Fallback uniquement si le store distant n'avait pas encore la session
-            if (!syncedBankSession && sessionIdParam) {
-              const fallbackSession: BankSessionInfo = {
-                sessionId: sessionIdParam,
-                aspspName: "BoursoBank",
-                aspspCountry: "FR",
-                accounts: accountIdParam ? [{ uid: accountIdParam }] : [],
-                connectedAt: nowCallbackIso,
-                lastSyncedAt: nowCallbackIso,
-              };
-              setBankSession(fallbackSession);
-              try {
-                localStorage.setItem("krona_bank_session_v1", JSON.stringify(fallbackSession));
-              } catch {}
+              console.warn("[Krona Bank Callback] Erreur lors de la lecture Neon :", fetchErr);
             }
 
             if (syncedTxs.length === 0) {
-              syncedTxs = JSON.parse(localStorage.getItem("financeTransactions_v1") || "[]") as Transaction[];
+              syncedTxs = (JSON.parse(localStorage.getItem("financeTransactions_v1") || "[]") as Transaction[]).filter(
+                (t) => t && !isCsvTransaction(t)
+              );
             }
 
-            // 2. Étape IA pour toute opération bancaire non catégorisée en « Autre »
+            // Fallback uniquement si des opérations bancaires sont restées en « Autre »
             const orphanTxs = syncedTxs.filter(
               (t) => (t.source === "bank" || t.id.startsWith("eb_")) && t.type === "Autre"
             );
@@ -2461,7 +2082,6 @@ export function Dashboard({
               setImportStep("categorizing");
               try {
                 const idToCat = await fetchAiCategoriesForOrphans(orphanTxs, syncedRules);
-
                 if (idToCat.size > 0) {
                   const aiNowIso = new Date().toISOString();
                   const { updatedTransactions, updatedRules, changed } = applyAiCategoriesToTransactions(
@@ -2477,7 +2097,6 @@ export function Dashboard({
                     localStorage.setItem("krona_merchant_knowledge", JSON.stringify(updatedRules));
                     localStorage.setItem("financeTransactions_v1", JSON.stringify(syncedTxs));
                     localStorage.setItem("krona_last_updated_at", aiNowIso);
-
                     await triggerCloudSync("overwrite");
                   }
                 }
@@ -2495,21 +2114,6 @@ export function Dashboard({
               visible: true,
             });
             setTimeout(() => setToastMessage(null), 4000);
-
-            if (isGuestParam && !isAuthenticatedRef.current) {
-              setTimeout(() => {
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(
-                    new CustomEvent("krona-open-account-popover", {
-                      detail: { open: true, reason: "bank_sync" },
-                    })
-                  );
-                }
-                if (onOpenAccountPopover) {
-                  onOpenAccountPopover();
-                }
-              }, 600);
-            }
           } catch (err: unknown) {
             setImportStep(null);
             console.error("[Krona Bank Callback Flow] Erreur :", err);
@@ -2523,7 +2127,7 @@ export function Dashboard({
         setTimeout(() => setToastMessage(null), 4000);
       }
     } catch {}
-  }, [handleBankSync, onOpenAccountPopover]);
+  }, [handleBankSync]);
 
   const handleIgnoreSubscription = (merchantName: string) => {
     setIgnoredSubscriptions(prev => {
@@ -2672,6 +2276,12 @@ export function Dashboard({
     const isInternal = isInternalTransferCategory(newType) || isRegul;
     const isSub = !isInternal && isSubscriptionCategory(newType);
     const nowIso = new Date().toISOString();
+    const targetTx = transactions.find((t) => t.id === txId);
+    const targetDirection: "debit" | "credit" | undefined = targetTx
+      ? targetTx.amount < 0
+        ? "debit"
+        : "credit"
+      : undefined;
 
     // 1. Nom nettoyé canonique du commerçant (sans numéro de magasin ni code terminal)
     const cleanMerchant = cleanOpenBankingMerchantLabel(merchantName, true) || cleanMerchantName(merchantName);
@@ -2680,7 +2290,7 @@ export function Dashboard({
     const previousTransactions = transactions;
     const previousRules = { ...learningRulesState };
 
-    // 3. Mémorisation automatique de la règle pour ce commerçant
+    // 3. Mémorisation automatique de la règle pour ce commerçant (scopée par sens +/-)
     const updatedRules: LearningRuleMap = {
       ...previousRules,
       [cleanMerchant]: {
@@ -2690,6 +2300,7 @@ export function Dashboard({
         isInternalTransfer: isInternal,
         excludeFromSpending: isInternal,
         excludeFromIncome: isInternal || isRegul,
+        ...(targetDirection ? { direction: targetDirection } : {}),
         source: "user_manual",
         updatedAt: nowIso,
       },
@@ -2712,8 +2323,10 @@ export function Dashboard({
       });
     }
 
-    // 4. Application automatique aux opérations passées du même commerçant
+    // 4. Application automatique aux opérations passées du même commerçant ET du même sens (+/-)
     const updatedTxList = transactions.map(t => {
+      const sameSign = !targetTx || (t.amount < 0) === (targetTx.amount < 0);
+      if (!sameSign && t.id !== txId) return t;
       const tClean = cleanOpenBankingMerchantLabel(t.name, true) || cleanMerchantName(t.name);
       const tRawClean = t.rawName ? (cleanOpenBankingMerchantLabel(t.rawName, true) || cleanMerchantName(t.rawName)) : "";
       const matches =
@@ -3056,32 +2669,39 @@ export function Dashboard({
         const raw = (tx.rawName || "").toLowerCase();
         const combinedText = `${nam} ${raw}`;
 
-        // Aides sociales / organismes publics prioritaires (ne doivent pas être confondues avec un salaire)
+        const isExplicitNonIncomeCat =
+          tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements";
+
+        // Aides sociales / organismes publics prioritaires (hors remboursements santé CPAM/Ameli)
         const isAids =
-          isAidTransaction(tx) ||
-          Boolean(combinedText.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i));
+          !isExplicitNonIncomeCat &&
+          (isAidTransaction(tx) ||
+            Boolean(combinedText.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)));
 
         // Remboursements explicites (viennent en déduction des dépenses)
-        const isRefundLabel = Boolean(combinedText.match(/remboursement|avoir/i));
-
-        // Détection élargie et pragmatique du salaire réel :
-        // 1. Mots-clés de rémunération : salaire, paie, virement sepa, remuneration, appointement, galeries (ou nom d'employeur)
-        const matchesSalaryKeywords = Boolean(
-          combinedText.match(/salaire|paie|paye|virement sepa|vir sepa|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
+        const isRefundLabel = Boolean(
+          combinedText.match(/\b(remboursement|avoir|cpam|ameli|mutuelle|lydia|wero|paylib|vinted|leboncoin)\b/i)
         );
+
+        // Détection sémantique du salaire réel (jamais sur un virement SEPA générique seul)
+        const matchesSalaryKeywords =
+          !isExplicitNonIncomeCat &&
+          Boolean(
+            combinedText.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur|traitement\s+net/i)
+          );
 
         // 2. OU montant créditeur significatif reçu dans la catégorie « Revenus & Aides » (>= 500 € ou >= 50% du salaire de référence)
         const isSignificantIncome =
           tx.type === "Revenus & Aides" &&
           (tx.amount >= 500 || (incomeSettings.salary > 0 && tx.amount >= incomeSettings.salary * 0.5));
 
-        const isSalary = !isRefundLabel && !isAids && (
+        const isSalary = !isRefundLabel && !isAids && !isExplicitNonIncomeCat && (
           matchesSalaryKeywords ||
           isSignificantIncome ||
           isSalaryTransaction(tx, incomeSettings.salary)
         );
 
-        const isIncome = isSalary || isAids || tx.type === "Revenus & Aides";
+        const isIncome = !isRefundLabel && (isSalary || isAids || tx.type === "Revenus & Aides");
         const isRefund = !isIncome && !isInternalOrRegulGuard;
 
         if (isRefund) {
@@ -3587,21 +3207,29 @@ export function Dashboard({
       if (tx.amount < 0) {
         deb += Math.abs(tx.amount);
       } else {
-        const isAids = isAidTransaction(tx) || Boolean(combinedText.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i));
-        const isRefundLabel = Boolean(combinedText.match(/remboursement|avoir/i));
-        const matchesSalaryKeywords = Boolean(
-          combinedText.match(/salaire|paie|paye|virement sepa|vir sepa|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
+        const isExplicitNonIncomeCat =
+          tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements";
+        const isAids =
+          !isExplicitNonIncomeCat &&
+          (isAidTransaction(tx) || Boolean(combinedText.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)));
+        const isRefundLabel = Boolean(
+          combinedText.match(/\b(remboursement|avoir|cpam|ameli|mutuelle|lydia|wero|paylib|vinted|leboncoin)\b/i)
         );
+        const matchesSalaryKeywords =
+          !isExplicitNonIncomeCat &&
+          Boolean(
+            combinedText.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur|traitement\s+net/i)
+          );
         const isSignificantIncome =
           tx.type === "Revenus & Aides" &&
           (tx.amount >= 500 || (incomeSettings.salary > 0 && tx.amount >= incomeSettings.salary * 0.5));
 
-        const isSalary = !isRefundLabel && !isAids && (
+        const isSalary = !isRefundLabel && !isAids && !isExplicitNonIncomeCat && (
           matchesSalaryKeywords ||
           isSignificantIncome ||
           isSalaryTransaction(tx, incomeSettings.salary)
         );
-        const isIncome = isSalary || isAids || tx.type === "Revenus & Aides";
+        const isIncome = !isRefundLabel && (isSalary || isAids || tx.type === "Revenus & Aides");
         const isRefund = !isIncome && !isInternalOrRegulGuard;
 
         if (isRefund) {
@@ -3648,13 +3276,6 @@ export function Dashboard({
 
       {/* Modern Apple/Linear style AI Analysis Modal */}
       <CsvAnalysisModal step={importStep} onDismiss={() => setImportStep(null)} />
-      <CSVUploader
-        onStart={() => {
-          setIsImportMenuOpen(false);
-          setImportStep("importing");
-        }}
-        onUpload={handleUpload}
-      />
 
       {/* Main Content Area */}
       <div className="flex flex-col flex-1 w-full min-h-0 viewport-fit-scroll no-scrollbar">
@@ -3720,17 +3341,15 @@ export function Dashboard({
                   <span className="font-medium tracking-tight">
                     {formatBankDisplayName(bankSession.aspspName, bankSession.accounts?.[0]?.name)}
                     {(() => {
-                      const count = accounts.filter((a) => !a.isHidden).length || bankSession.accounts?.length || 0;
-                      const countPart = count > 1 ? ` · ${count} comptes` : "";
-                      if (!bankSession.lastSyncedAt) return countPart;
+                      if (!bankSession.lastSyncedAt) return "";
                       try {
                         const d = new Date(bankSession.lastSyncedAt);
-                        if (isNaN(d.getTime())) return countPart;
+                        if (isNaN(d.getTime())) return "";
                         const h = String(d.getHours()).padStart(2, "0");
                         const m = String(d.getMinutes()).padStart(2, "0");
-                        return `${countPart} · ${h}:${m}`;
+                        return ` · ${h}:${m}`;
                       } catch {
-                        return countPart;
+                        return "";
                       }
                     })()}
                   </span>
@@ -3748,43 +3367,28 @@ export function Dashboard({
                 />
               </div>
             ) : (
-              /* ÉTAT 1 & 2 : SANS BANQUE LIÉE (Bouton blanc unique en gélule « + Importer », ouvre ImportMethodPopover) */
-              <div className="relative" ref={importMenuRef}>
-                <motion.button
-                  type="button"
-                  data-import-trigger="true"
-                  whileTap={{ scale: 0.95 }}
-                  aria-haspopup="menu"
-                  aria-expanded={isImportMethodOpen}
-                  disabled={isConnectingBank || isSyncingBank}
-                  onClick={() => setIsImportMethodOpen((prev) => !prev)}
-                  className="h-9 px-3.5 sm:px-4 rounded-full bg-foreground text-background font-medium text-xs sm:text-sm flex items-center gap-1.5 hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer font-sans shrink-0 focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none disabled:opacity-80"
-                  aria-label={isConnectingBank || isSyncingBank ? "Synchronisation en cours" : "Importer"}
-                >
-                  {isConnectingBank || isSyncingBank ? (
-                    <>
-                      <RefreshCw size={14} className="animate-spin shrink-0" />
-                      <span className="font-medium">Synchronisation…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus size={16} strokeWidth={2.5} className="shrink-0" />
-                      <span className="font-medium">Importer</span>
-                    </>
-                  )}
-                </motion.button>
-
-                <ImportMethodPopover
-                  isOpen={isImportMethodOpen}
-                  onClose={() => setIsImportMethodOpen(false)}
-                  onSelectCsv={(bankKey = "bourso") => {
-                    localStorage.setItem("krona_selected_bank", bankKey);
-                    window.dispatchEvent(new CustomEvent("krona-bank-changed", { detail: { bank: bankKey } }));
-                    window.dispatchEvent(new CustomEvent("trigger-csv-upload", { detail: { bank: bankKey } }));
-                  }}
-                  onSelectBankConnect={handleConnectBank}
-                />
-              </div>
+              /* ÉTAT 1 & 2 : SANS BANQUE LIÉE (Bouton 1 clic « Connecter BoursoBank ») */
+              <motion.button
+                type="button"
+                data-import-trigger="true"
+                whileTap={{ scale: 0.95 }}
+                disabled={isConnectingBank || isSyncingBank}
+                onClick={() => handleConnectBank(true)}
+                className="h-9 px-3.5 sm:px-4 rounded-full bg-foreground text-background font-medium text-xs sm:text-sm flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer font-sans shrink-0 focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none disabled:opacity-80"
+                aria-label={isConnectingBank || isSyncingBank ? "Connexion en cours" : "Connecter BoursoBank"}
+              >
+                {isConnectingBank || isSyncingBank ? (
+                  <>
+                    <RefreshCw size={14} className="animate-spin shrink-0" />
+                    <span className="font-medium">Connexion…</span>
+                  </>
+                ) : (
+                  <>
+                    <BoursoBankLogo className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-medium">Connecter BoursoBank</span>
+                  </>
+                )}
+              </motion.button>
             )}
 
             <button
@@ -3829,14 +3433,10 @@ export function Dashboard({
             transactions={activeTransactions}
             bankSession={bankSession}
             isSyncingBank={isSyncingBank}
+            isConnectingBank={isConnectingBank}
             onSyncBank={() => handleBankSync()}
+            onConnectBank={() => handleConnectBank(true)}
             onReconnectBank={() => handleConnectBank(true)}
-            onTriggerUpload={(bank) => {
-              const b = bank.toLowerCase();
-              const bankKey = b.includes("agricole") ? "ca" : b.includes("epargne") ? "ce" : b.includes("lcl") ? "lcl" : "bourso";
-              localStorage.setItem("krona_selected_bank", bankKey);
-              window.dispatchEvent(new CustomEvent("trigger-csv-upload", { detail: { bank: bankKey } }));
-            }}
             onNavigateTransactions={(bank) => {
               if (bank) setSelectedAccountFilter(bank);
               setActiveTab("transactions");
@@ -3920,133 +3520,6 @@ export function Dashboard({
           </div>
         ) : (
           <>
-            {/* Comptes bancaires en direct (Courant, Livret A & Liquidités totales) */}
-            {(() => {
-              const liveKronaAccounts = accounts.filter(
-                (a) =>
-                  !a.isHidden &&
-                  Boolean(a.isLiveBalance || a.source === "bank" || a.bankAccountUid || a.id.startsWith("eb_acc_"))
-              );
-              const displayAccounts =
-                liveKronaAccounts.length > 0
-                  ? liveKronaAccounts.map((a) => ({
-                      key: a.id,
-                      uid: a.bankAccountUid || a.id.replace(/^eb_acc_/, ""),
-                      name: a.name,
-                      type: a.type,
-                      balance: typeof a.initialBalance === "number" ? a.initialBalance : 0,
-                      hasLive: Boolean(a.isLiveBalance || typeof a.initialBalance === "number"),
-                      isSavings: isSavingsAccountInfo(a),
-                      accountNumber: a.accountNumber,
-                    }))
-                  : (bankSession?.accounts || []).map((a) => ({
-                      key: `eb_acc_${a.uid}`,
-                      uid: a.uid,
-                      name: a.name || (a.cashAccountType === "SVGS" ? "Livret d'épargne" : "Compte courant"),
-                      type: a.cashAccountType === "SVGS" ? "Livret d'épargne" : "Compte courant",
-                      balance: typeof a.balance === "number" ? a.balance : 0,
-                      hasLive: typeof a.balance === "number",
-                      isSavings: isSavingsAccountInfo(a),
-                      accountNumber: a.iban ? `•••• ${a.iban.slice(-4)}` : undefined,
-                    }));
-
-              if (!bankSession && displayAccounts.length === 0) return null;
-
-              const totalLiquidites = displayAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
-              const hasSavingsLinked = displayAccounts.some((a) => a.isSavings);
-
-              return (
-                <div className="mb-4 shrink-0 bg-card border border-border rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                    <div className="flex items-center gap-2 pr-3 border-r border-border/70">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      <div>
-                        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground font-sans">
-                          Liquidités banque
-                        </span>
-                        <span className="text-sm sm:text-base font-bold text-foreground tabular-nums font-sans">
-                          {formatAmount(totalLiquidites, false)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {displayAccounts.map((acc) => {
-                      const matchedTx = activeTransactions.find(
-                        (t) =>
-                          (acc.uid && t.bankAccountUid === acc.uid) ||
-                          (t.account && t.account.trim().toLowerCase() === acc.name.trim().toLowerCase())
-                      );
-                      return (
-                        <button
-                          key={acc.key}
-                          type="button"
-                          onClick={() => {
-                            if (matchedTx?.account) {
-                              setSelectedAccountFilter(matchedTx.account);
-                              setActiveTab("transactions");
-                            } else {
-                              setActiveTab("accounts");
-                            }
-                          }}
-                          className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] border border-border/60 transition-colors cursor-pointer text-left"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-medium text-foreground truncate max-w-[140px]">
-                                {acc.name}
-                              </span>
-                              {acc.isSavings && (
-                                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
-                                  Épargne
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-xs font-semibold text-foreground/90 tabular-nums">
-                              {acc.hasLive ? formatAmount(acc.balance, false) : "Solde en attente"}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-
-                    {bankSession && !hasSavingsLinked && (
-                      <button
-                        type="button"
-                        onClick={() => handleConnectBank(true)}
-                        className="h-8 px-3 rounded-full border border-dashed border-border hover:border-foreground/30 text-xs font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Plus size={13} />
-                        <span>Connecter Livret A</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {bankSession && (
-                      <button
-                        type="button"
-                        disabled={isSyncingBank}
-                        onClick={() => handleBankSync()}
-                        title="Actualiser les soldes et opérations"
-                        className="h-8 px-3 rounded-full bg-black/[0.04] dark:bg-white/[0.05] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] border border-border text-xs font-medium text-foreground flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
-                      >
-                        <RefreshCw size={12} className={isSyncingBank ? "animate-spin" : ""} />
-                        <span>Synchroniser</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("accounts")}
-                      className="h-8 px-3 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Comptes</span>
-                      <ArrowRight size={12} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })()}
-
             {/* Top Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4 shrink-0">
               {[
@@ -5115,7 +4588,7 @@ export function Dashboard({
                   Déconnecter la banque
                 </h3>
                 <p className="text-sm text-muted-foreground mb-6 leading-relaxed font-sans">
-                  Es-tu sûr de vouloir déconnecter ta banque ? Les opérations synchronisées automatiquement seront supprimées. Tes relevés CSV manuels seront conservés.
+                  Es-tu sûr de vouloir déconnecter ta banque ? Les opérations et soldes synchronisés automatiquement via Enable Banking seront supprimés. Tes comptes suivis manuellement seront conservés.
                 </p>
                 <div className="flex items-center gap-3">
                   <button

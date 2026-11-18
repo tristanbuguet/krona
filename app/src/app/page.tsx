@@ -30,7 +30,6 @@ export default function Home() {
             isOpen={isNotificationOpen}
             onNotificationChange={setIsNotificationOpen}
             onNotificationClose={() => setIsNotificationOpen(false)}
-            onOpenAccountPopover={() => setIsAccountPopoverOpen(true)}
           />
         </Suspense>
       </div>

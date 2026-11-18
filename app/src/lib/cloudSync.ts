@@ -8,10 +8,11 @@ import {
   LearningRuleMap,
 } from "./types";
 import { computeBankRefreshQuota, sanitizeAndDeduplicateTransactions } from "./bankDeduplication";
+import { isCsvTransaction } from "./bankFormatting";
 
 export { sanitizeAndDeduplicateTransactions, type LearningRuleItem, type LearningRuleMap };
 
-export interface GoogleUserProfile {
+export interface UserProfile {
   id: string;
   name: string;
   givenName?: string;
@@ -28,11 +29,10 @@ export interface GoogleUserProfile {
 }
 
 /**
- * Extrait l'URL de la photo de profil Google quelle que soit la structure du provider OAuth
- * (Google Identity, Firebase `photoURL`, Supabase `user_metadata`, NextAuth `image`).
+ * Extrait l'URL de la photo de profil quelle que soit la structure source.
  */
 export function resolveUserAvatarUrl(
-  user?: Partial<GoogleUserProfile> | null
+  user?: Partial<UserProfile> | null
 ): string | undefined {
   if (!user) return undefined;
   const candidate =
@@ -80,7 +80,7 @@ export interface UserFinancialSettings {
 }
 
 /**
- * Contrat de données unifié pour la persistance Cloud et Local-First par compte Google.
+ * Contrat de données unifié pour la persistance Cloud et Local-First de l'espace personnel.
  */
 export interface UserFinancialPayload {
   transactions: Transaction[];
@@ -125,16 +125,16 @@ export function mergeTransactionsLossless(
 ): Transaction[] {
   const byId = new Map<string, Transaction>();
 
-  // 1. Charger d'abord le cloud
+  // 1. Charger d'abord le cloud (en filtrant d'éventuelles anciennes opérations CSV)
   for (const tx of cloudTxs) {
-    if (tx && tx.id) {
+    if (tx && tx.id && !isCsvTransaction(tx)) {
       byId.set(tx.id, tx);
     }
   }
 
   // 2. Fusionner les transactions locales (priorité aux modifications plus récentes ou nouveaux ajouts locaux)
   for (const tx of localTxs) {
-    if (tx && tx.id) {
+    if (tx && tx.id && !isCsvTransaction(tx)) {
       const existingCloud = byId.get(tx.id);
       if (!existingCloud) {
         byId.set(tx.id, tx);
@@ -352,7 +352,7 @@ export function mergeCloudAndLocalData(
       refreshQuota: quota,
     };
   } else {
-    // Si l'un des deux seulement a une session (ex. premier login Google sur nouvel appareil),
+    // Si l'un des deux seulement a une session (ex. synchronisation sur nouvel appareil),
     // ne pas écraser une session active par un null local !
     mergedBankSession = localBankSession || cloudBankSession || null;
   }
@@ -449,22 +449,11 @@ export function readLocalFinancialData(): Partial<UserFinancialPayload> {
   const accounts = safeParse<AccountInfo[]>("krona_accounts_v1", []);
   const selectedMonth = localStorage.getItem("krona_selected_month");
   const bankSession = safeParse<BankSessionInfo | null>("krona_bank_session_v1", null);
-  const savedUpdatedAt =
-    typeof window !== "undefined" ? localStorage.getItem("krona_last_updated_at") : null;
-  let latestTxUpdatedAt = 0;
-  for (const tx of transactions) {
-    if (tx?.updatedAt) {
-      const parsed = Date.parse(tx.updatedAt);
-      if (!isNaN(parsed) && parsed > latestTxUpdatedAt) {
-        latestTxUpdatedAt = parsed;
-      }
-    }
-  }
+  const storedTimestamp = localStorage.getItem("krona_last_updated_at");
   const nowIso =
-    savedUpdatedAt ||
-    (latestTxUpdatedAt > 0
-      ? new Date(latestTxUpdatedAt).toISOString()
-      : "1970-01-01T00:00:00.000Z");
+    storedTimestamp && !isNaN(Date.parse(storedTimestamp))
+      ? storedTimestamp
+      : new Date().toISOString();
 
   return {
     transactions,
@@ -620,8 +609,9 @@ export function writeLocalFinancialData(payload: UserFinancialPayload): void {
       localStorage.removeItem("krona_bank_session_v1");
     }
 
-    if (payload.updatedAt) {
-      localStorage.setItem("krona_last_updated_at", payload.updatedAt);
+    const syncedAt = payload.updatedAt || payload.lastUpdated;
+    if (syncedAt) {
+      localStorage.setItem("krona_last_updated_at", syncedAt);
     }
   } catch (e) {
     console.warn("[Krona Sync] Impossible d'écrire dans le stockage local:", e);

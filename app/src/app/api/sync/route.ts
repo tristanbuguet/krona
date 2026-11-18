@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
 
     if (!userId) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized: Missing active Google userId session" },
+        { success: false, error: "Unauthorized: Missing userId session" },
         { status: 401 }
       );
     }
@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
 
     if (!userId) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized: Missing active Google userId session" },
+        { success: false, error: "Unauthorized: Missing userId session" },
         { status: 401 }
       );
     }

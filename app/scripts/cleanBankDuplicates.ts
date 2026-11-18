@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
-import { cleanDatabaseDuplicates, diagnoseBankDuplicates, BankDiagnosticReport } from "../src/lib/bankDeduplication";
+import { cleanDatabaseDuplicates, diagnoseBankDuplicates, purgeCsvTransactions, BankDiagnosticReport } from "../src/lib/bankDeduplication";
 import { UserFinancialPayload } from "../src/lib/cloudSync";
 
 function loadEnvLocal(): void {
@@ -50,6 +50,7 @@ async function main() {
 
   const args = process.argv.slice(2);
   const isApply = args.includes("--apply") || args.includes("--no-dry-run");
+  const shouldPurgeCsv = args.includes("--purge-csv");
   const dryRun = !isApply;
 
   // Filtrage optionnel par utilisateur spécifique
@@ -92,21 +93,24 @@ async function main() {
 
       const transactionsBefore = payload.transactions.length;
       const accountsMeta = payload.bankSession?.accounts || payload.accounts || [];
-      const report = diagnoseBankDuplicates(payload.transactions, accountsMeta);
+      const { transactions: baseTransactions, purgedCsvCount } = shouldPurgeCsv
+        ? purgeCsvTransactions(payload.transactions)
+        : { transactions: payload.transactions, purgedCsvCount: 0 };
+      const report = diagnoseBankDuplicates(baseTransactions, accountsMeta);
       const { cleanedTransactions, removedDuplicatesCount, removedTransactions } = cleanDatabaseDuplicates(
-        payload.transactions,
+        baseTransactions,
         { dryRun, accountsMeta }
       );
 
       console.log(`👤 Utilisateur : ${userId}`);
-      console.log(`   - Transactions avant : ${transactionsBefore}`);
+      console.log(`   - Transactions avant : ${transactionsBefore}${purgedCsvCount > 0 ? ` (dont ${purgedCsvCount} CSV à purger)` : ""}`);
       printDiagnosticReport(report);
 
-      if (removedDuplicatesCount > 0) {
-        totalDuplicatesDetected += removedDuplicatesCount;
+      if (removedDuplicatesCount > 0 || purgedCsvCount > 0) {
+        totalDuplicatesDetected += removedDuplicatesCount + purgedCsvCount;
         if (!dryRun) {
           payload.transactions = cleanedTransactions;
-          console.log(`   ✅ ${removedDuplicatesCount} doublon(s) supprimé(s) pour ${userId}`);
+          console.log(`   ✅ ${removedDuplicatesCount} doublon(s) + ${purgedCsvCount} CSV supprimé(s) pour ${userId}`);
         }
       }
       console.log("");
@@ -143,18 +147,21 @@ async function main() {
 
     const transactionsBefore = payload.transactions.length;
     const accountsMeta = payload.bankSession?.accounts || payload.accounts || [];
-    const report = diagnoseBankDuplicates(payload.transactions, accountsMeta);
+    const { transactions: baseTransactions, purgedCsvCount } = shouldPurgeCsv
+      ? purgeCsvTransactions(payload.transactions)
+      : { transactions: payload.transactions, purgedCsvCount: 0 };
+    const report = diagnoseBankDuplicates(baseTransactions, accountsMeta);
     const { cleanedTransactions, removedDuplicatesCount } = cleanDatabaseDuplicates(
-      payload.transactions,
+      baseTransactions,
       { dryRun, accountsMeta }
     );
 
     console.log(`👤 Utilisateur : ${record.user_id} (${record.email || "sans email"})`);
-    console.log(`   - Transactions avant : ${transactionsBefore}`);
+    console.log(`   - Transactions avant : ${transactionsBefore}${purgedCsvCount > 0 ? ` (dont ${purgedCsvCount} CSV à purger)` : ""}`);
     printDiagnosticReport(report);
 
-    if (removedDuplicatesCount > 0) {
-      totalDuplicatesDetected += removedDuplicatesCount;
+    if (removedDuplicatesCount > 0 || purgedCsvCount > 0) {
+      totalDuplicatesDetected += removedDuplicatesCount + purgedCsvCount;
 
       if (!dryRun) {
         payload.transactions = cleanedTransactions;
@@ -165,7 +172,7 @@ async function main() {
            WHERE user_id = $2;`,
           [JSON.stringify(payload), record.user_id]
         );
-        console.log(`   ✅ ${removedDuplicatesCount} doublon(s) supprimé(s) dans Neon pour ${record.user_id}`);
+        console.log(`   ✅ ${removedDuplicatesCount} doublon(s) + ${purgedCsvCount} CSV supprimé(s) dans Neon pour ${record.user_id}`);
       }
     }
     console.log("");

@@ -1,6 +1,6 @@
 import { cleanMerchantName, normalizeText } from "./categorization";
-import { RawTransaction } from "./lclParser";
-import { BankRefreshQuota, BankSessionInfo, Transaction } from "./types";
+import { BankRefreshQuota, BankSessionInfo, RawTransaction, Transaction } from "./types";
+import { isCsvTransaction } from "./bankFormatting";
 
 export const ENABLE_BANKING_MAX_DAILY_REFRESHES = 4;
 export const ENABLE_BANKING_QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -72,34 +72,6 @@ export function consumeBankRefreshQuota(
     allowed: true,
     quota: updatedQuota,
   };
-}
-
-/**
- * Génère le slug canonique d'un libellé de transaction pour déduplication et identifiant.
- */
-export function buildTransactionSlug(label: string): string {
-  return (
-    normalizeText(label)
-      .replace(/[^a-z0-9]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 30) || "tx"
-  );
-}
-
-/**
- * Construit l'identifiant déterministe d'une transaction Enable Banking normalisée.
- */
-export function buildNormalizedBankTransactionId(
-  date: string,
-  signedAmount: number,
-  label: string,
-  occurrence: number,
-  accountSlug = ""
-): string {
-  const slug = buildTransactionSlug(label);
-  const baseKey = `${date}_${signedAmount}_${slug}`;
-  return accountSlug ? `eb_${accountSlug}_${baseKey}_${occurrence}` : `eb_${baseKey}_${occurrence}`;
 }
 
 /**
@@ -232,6 +204,23 @@ export function buildDeduplicationSignature(date: string, amount: number, label:
 }
 
 /**
+ * Purge toutes les anciennes opérations issues d'un import CSV.
+ */
+export function purgeCsvTransactions(transactions: Transaction[]): {
+  transactions: Transaction[];
+  purgedCsvCount: number;
+} {
+  if (!Array.isArray(transactions) || transactions.length === 0) {
+    return { transactions: [], purgedCsvCount: 0 };
+  }
+  const kept = transactions.filter((tx) => tx && !isCsvTransaction(tx));
+  return {
+    transactions: kept,
+    purgedCsvCount: transactions.length - kept.length,
+  };
+}
+
+/**
  * Déduplication multi-comptes bancaires (ex: BoursoBank Compte Courant CACC + Carte Débit CARD).
  * Si une opération carte débitée immédiatement sur le compte courant apparaît à la fois
  * sur le compte courant et sur le compte carte, l'entrée carte est un miroir technique :
@@ -270,7 +259,7 @@ export function deduplicateCrossAccountBankTransactions(
   const seenEbRef = new Map<string, RawTransaction>();
   const refFilteredList: RawTransaction[] = [];
   for (const tx of rawList) {
-    const ebRef = (tx.bankTransactionId || tx.entryReference || "").trim();
+    const ebRef = (tx.entryReference || tx.bankTransactionId || "").trim();
     if (ebRef) {
       const refKey = `${ebRef}_${Math.round(tx.amount * 100)}`;
       const existing = seenEbRef.get(refKey);
@@ -295,7 +284,7 @@ export function deduplicateCrossAccountBankTransactions(
     refFilteredList.push(tx);
   }
 
-  // Passe 1 : élimination des reflets CARD / sous-comptes décalés de ±2 jours par rapport à une écriture identique
+  // Passe 1 : élimination des reflets CARD décalés de ±2 jours par rapport à une écriture identique sur compte courant
   const distinctAccounts = new Set(refFilteredList.map((t) => t.bankAccountUid).filter(Boolean));
   let filteredForCardDrift = refFilteredList;
   if (distinctAccounts.size > 1 && cardUids.size > 0) {
@@ -313,7 +302,7 @@ export function deduplicateCrossAccountBankTransactions(
         const pTime = Date.parse(p.date);
         if (isNaN(pTime) || Math.abs(pTime - cardTime) > 2 * DAY_MS) return false;
         const pSlug = normalizeText(cleanOpenBankingMerchantLabel(p.label, true) || cleanMerchantName(p.label)).replace(/[^a-z0-9]/g, "");
-        return Boolean(cardSlug && pSlug && cardSlug === pSlug);
+        return Boolean(cardSlug && pSlug && (cardSlug === pSlug || cardSlug.includes(pSlug) || pSlug.includes(cardSlug)));
       });
       return !hasCheckingMirror;
     });
@@ -338,11 +327,11 @@ export function deduplicateCrossAccountBankTransactions(
   for (const entries of sigGroups.values()) {
     if (entries.length === 1) {
       const tx = entries[0].tx;
-      const slug = buildTransactionSlug(tx.label);
-      const baseKey = `${tx.date}_${tx.amount}_${slug}`;
+      const accSlug = (tx.bankAccountHash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-8).toLowerCase();
+      const baseKey = `${tx.date}_${tx.amount}_${normalizeText(tx.label).replace(/[^a-z0-9]/g, "-").slice(0, 30)}`;
       const occ = (occurrenceTracker.get(baseKey) || 0) + 1;
       occurrenceTracker.set(baseKey, occ);
-      result.push({ ...tx, id: buildNormalizedBankTransactionId(tx.date, tx.amount, tx.label, occ) });
+      result.push({ ...tx, id: accSlug ? `eb_${accSlug}_${baseKey}_${occ}` : `eb_${baseKey}_${occ}` });
       continue;
     }
 
@@ -399,11 +388,11 @@ export function deduplicateCrossAccountBankTransactions(
 
     for (const e of keptEntries) {
       const tx = e.tx;
-      const slug = buildTransactionSlug(tx.label);
-      const baseKey = `${tx.date}_${tx.amount}_${slug}`;
+      const accSlug = (tx.bankAccountHash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-8).toLowerCase();
+      const baseKey = `${tx.date}_${tx.amount}_${normalizeText(tx.label).replace(/[^a-z0-9]/g, "-").slice(0, 30)}`;
       const occ = (occurrenceTracker.get(baseKey) || 0) + 1;
       occurrenceTracker.set(baseKey, occ);
-      result.push({ ...tx, id: buildNormalizedBankTransactionId(tx.date, tx.amount, tx.label, occ) });
+      result.push({ ...tx, id: accSlug ? `eb_${accSlug}_${baseKey}_${occ}` : `eb_${baseKey}_${occ}` });
     }
   }
 
@@ -457,18 +446,130 @@ export function pickBestTransaction(candidates: Transaction[]): Transaction {
 }
 
 /**
- * Calcule l'âge relatif d'une transaction pour arbitrer les doublons en gardant la plus ancienne.
- * Un score plus faible = plus ancien.
- * - Les transactions CSV / manuelles (source: "csv") ont la priorité d'ancienneté (base comptable initiale).
- * - À source égale, la date updatedAt / createdAt la plus ancienne prime.
- * - En l'absence de date, l'indice d'apparition dans le tableau fait foi.
+ * Calcule l'âge/priorité relatif d'une transaction pour arbitrer les doublons.
+ * Un score plus faible = prioritaire.
+ * - Les transactions avec `entryReference` / `bankTransactionId` priment (clé comptable stable).
+ * - Les opérations déjà catégorisées (hors "Autre") priment sur les orphelines.
+ * - À qualité égale, la date updatedAt la plus ancienne (ou l'indice d'apparition) prime.
  */
 export function getTransactionSortAge(tx: Transaction, originalIndex: number = 0): number {
-  const isCsv = tx.source === "csv" || /^(bourso|ca|ce|lcl|csv)_/i.test(tx.id);
-  const baseOffset = isCsv ? 0 : 1_000_000_000_000;
+  const hasEntryRef = Boolean(tx.entryReference || tx.bankTransactionId);
+  const hasCategory = Boolean(tx.type && tx.type !== "Autre");
+  const baseOffset = (hasEntryRef ? 0 : 2_000_000_000_000) + (hasCategory ? 0 : 1_000_000_000_000);
   const parsedTime = tx.updatedAt ? Date.parse(tx.updatedAt) : 0;
   const timeComponent = !isNaN(parsedTime) && parsedTime > 0 ? parsedTime : originalIndex * 1000;
   return baseOffset + timeComponent;
+}
+
+const GENERIC_CREDIT_TOKENS = new Set([
+  "virement",
+  "vir",
+  "sepa",
+  "recu",
+  "emis",
+  "inst",
+  "instantane",
+  "operation",
+  "bancaire",
+  "compte",
+  "boursobank",
+  "boursorama",
+  "banque",
+  "faveur",
+  "votre",
+  "client",
+  "reference",
+  "motif",
+]);
+
+function extractMeaningfulTokens(tx: Transaction): string[] {
+  const rawText = `${tx.name || ""} ${tx.counterpartyName || ""} ${tx.rawLabel || tx.rawName || ""}`;
+  return normalizeText(rawText)
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !GENERIC_CREDIT_TOKENS.has(w));
+}
+
+function isGenericCreditLabel(tx: Transaction): boolean {
+  return extractMeaningfulTokens(tx).length === 0;
+}
+
+/**
+ * Détermine si deux opérations créditrices (>= 10 €) à ±2 jours du même montant exact en centimes
+ * représentent la même opération ayant dérivé de date ou de libellé entre deux synchronisations.
+ */
+export function areLikelyDriftedCreditDuplicates(a: Transaction, b: Transaction): boolean {
+  if (!a || !b) return false;
+  if (a.amount <= 0 || b.amount <= 0) return false;
+  if (Math.abs(a.amount) < 10) return false;
+  if (Math.round(a.amount * 100) !== Math.round(b.amount * 100)) return false;
+
+  // Même sous-compte permanent si les deux hashes sont connus
+  if (a.bankAccountHash && b.bankAccountHash && a.bankAccountHash !== b.bankAccountHash) {
+    return false;
+  }
+
+  const timeA = Date.parse(a.date);
+  const timeB = Date.parse(b.date);
+  if (isNaN(timeA) || isNaN(timeB) || Math.abs(timeA - timeB) > 2 * 24 * 60 * 60 * 1000) {
+    return false;
+  }
+
+  // Deux références bancaires distinctes dans le même lot d'import = deux opérations réelles
+  const refA = (a.entryReference || a.bankTransactionId || "").trim();
+  const refB = (b.entryReference || b.bankTransactionId || "").trim();
+  if (refA && refB) {
+    if (refA === refB) return true;
+    const lotA = getTransactionLotKey(a);
+    const lotB = getTransactionLotKey(b);
+    if (lotA === lotB) return false;
+  }
+
+  // Si les deux ont des lots identiques sans preuve d'identité, ne pas fusionner aveuglément deux vrais virements du même lot
+  if (getTransactionLotKey(a) === getTransactionLotKey(b) && !refA && !refB) {
+    return false;
+  }
+
+  const tokensA = extractMeaningfulTokens(a);
+  const tokensB = new Set(extractMeaningfulTokens(b));
+  const sharedToken = tokensA.some((t) => tokensB.has(t));
+  const eitherGeneric = isGenericCreditLabel(a) || isGenericCreditLabel(b);
+  const bothIncomeCat = a.type === "Revenus & Aides" && b.type === "Revenus & Aides";
+
+  return sharedToken || eitherGeneric || bothIncomeCat;
+}
+
+/**
+ * Fusionne sans perte les métadonnées utiles d'une copie écartée dans la copie conservée.
+ */
+export function mergeRichTransactionMetadata(winner: Transaction, other: Transaction): Transaction {
+  const merged: Transaction = { ...winner };
+  if (merged.type === "Autre" && other.type && other.type !== "Autre") {
+    merged.type = other.type;
+    merged.isSubscription = other.isSubscription;
+    merged.isRecurring = other.isRecurring;
+    merged.isInternalTransfer = other.isInternalTransfer;
+    merged.excludeFromSpending = other.excludeFromSpending;
+    merged.excludeFromIncome = other.excludeFromIncome;
+  }
+  if (!merged.bankTransactionId && other.bankTransactionId) merged.bankTransactionId = other.bankTransactionId;
+  if (!merged.entryReference && other.entryReference) merged.entryReference = other.entryReference;
+  if (!merged.bankAccountUid && other.bankAccountUid) merged.bankAccountUid = other.bankAccountUid;
+  if (!merged.bankAccountHash && other.bankAccountHash) merged.bankAccountHash = other.bankAccountHash;
+  if (!merged.mcc && other.mcc) merged.mcc = other.mcc;
+  if (!merged.counterpartyName && other.counterpartyName) merged.counterpartyName = other.counterpartyName;
+  if (merged.balanceAfterTransaction === undefined && other.balanceAfterTransaction !== undefined) {
+    merged.balanceAfterTransaction = other.balanceAfterTransaction;
+  }
+  if (!merged.rawLabel && other.rawLabel) {
+    merged.rawLabel = other.rawLabel;
+  } else if (other.rawLabel && other.rawLabel.length > (merged.rawLabel || "").length) {
+    merged.rawLabel = other.rawLabel;
+  }
+  if (!merged.rawName && other.rawName) {
+    merged.rawName = other.rawName;
+  }
+  return merged;
 }
 
 /**
@@ -806,7 +907,8 @@ export function cleanDatabaseDuplicates(
     };
   }
 
-  // 1. Déduplication prioritaire par identifiant Enable Banking unique (bankTransactionId / entry_reference)
+  // 1. Déduplication prioritaire par identifiant Enable Banking unique (entry_reference / bankTransactionId)
+  // Clé sur le compte permanent (bankAccountHash) + montant en centimes, indépendante du uid de session
   const byEbId = new Map<string, { tx: Transaction; index: number }>();
   const ebDuplicates: Transaction[] = [];
   const afterEbDedup: Array<{ tx: Transaction; index: number }> = [];
@@ -814,10 +916,9 @@ export function cleanDatabaseDuplicates(
   for (let i = 0; i < transactions.length; i++) {
     const tx = transactions[i];
     if (!tx || !tx.id) continue;
-    const ebId = tx.bankTransactionId || tx.entryReference;
+    const ebId = (tx.entryReference || tx.bankTransactionId || "").trim();
     if (ebId && (tx.source === "bank" || tx.id.startsWith("eb_"))) {
-      // Un même identifiant bancaire + montant signé identique représente le même mouvement même entre sous-comptes
-      const compositeEbKey = `${ebId}_${Math.round(tx.amount * 100)}`;
+      const compositeEbKey = `${tx.bankAccountHash || "default"}_${ebId}_${Math.round(tx.amount * 100)}`;
       const existing = byEbId.get(compositeEbKey);
       if (!existing) {
         byEbId.set(compositeEbKey, { tx, index: i });
@@ -826,12 +927,17 @@ export function cleanDatabaseDuplicates(
         const existingAge = getTransactionSortAge(existing.tx, existing.index);
         const currentAge = getTransactionSortAge(tx, i);
         if (currentAge < existingAge) {
+          const enriched = mergeRichTransactionMetadata(tx, existing.tx);
           ebDuplicates.push(existing.tx);
           const foundIdx = afterEbDedup.findIndex((item) => item.tx === existing.tx);
-          if (foundIdx !== -1) afterEbDedup[foundIdx] = { tx, index: i };
-          byEbId.set(compositeEbKey, { tx, index: i });
+          if (foundIdx !== -1) afterEbDedup[foundIdx] = { tx: enriched, index: i };
+          byEbId.set(compositeEbKey, { tx: enriched, index: i });
         } else {
+          const enriched = mergeRichTransactionMetadata(existing.tx, tx);
           ebDuplicates.push(tx);
+          const foundIdx = afterEbDedup.findIndex((item) => item.tx === existing.tx);
+          if (foundIdx !== -1) afterEbDedup[foundIdx] = { tx: enriched, index: existing.index };
+          byEbId.set(compositeEbKey, { tx: enriched, index: existing.index });
         }
       }
     } else {
@@ -851,10 +957,13 @@ export function cleanDatabaseDuplicates(
       const existingAge = getTransactionSortAge(existing.tx, existing.index);
       const currentAge = getTransactionSortAge(item.tx, item.index);
       if (currentAge < existingAge) {
+        const enriched = mergeRichTransactionMetadata(item.tx, existing.tx);
         idDuplicates.push(existing.tx);
-        byId.set(item.tx.id, item);
+        byId.set(item.tx.id, { tx: enriched, index: item.index });
       } else {
+        const enriched = mergeRichTransactionMetadata(existing.tx, item.tx);
         idDuplicates.push(item.tx);
+        byId.set(item.tx.id, { tx: enriched, index: existing.index });
       }
     }
   }
@@ -1002,45 +1111,28 @@ export function cleanDatabaseDuplicates(
     for (const rank of sortedRanks) {
       const candidates = byOccurrenceRank.get(rank)!;
       const sorted = [...candidates].sort((a, b) => {
-        const aIsCsv = a.tx.source === "csv" || /^(bourso|ca|ce|lcl|csv)_/i.test(a.tx.id);
-        const bIsCsv = b.tx.source === "csv" || /^(bourso|ca|ce|lcl|csv)_/i.test(b.tx.id);
-        if (aIsCsv && !bIsCsv) return -1;
-        if (!aIsCsv && bIsCsv) return 1;
+        const aHasRef = Boolean(a.tx.entryReference || a.tx.bankTransactionId);
+        const bHasRef = Boolean(b.tx.entryReference || b.tx.bankTransactionId);
+        if (aHasRef && !bHasRef) return -1;
+        if (!aHasRef && bHasRef) return 1;
+        const aHasCat = Boolean(a.tx.type && a.tx.type !== "Autre");
+        const bHasCat = Boolean(b.tx.type && b.tx.type !== "Autre");
+        if (aHasCat && !bHasCat) return -1;
+        if (!aHasCat && bHasCat) return 1;
         return getTransactionSortAge(a.tx, a.index) - getTransactionSortAge(b.tx, b.index);
       });
 
-      const best = { ...sorted[0].tx };
+      let best = { ...sorted[0].tx };
       coveredItems.add(sorted[0]);
 
-      // Enrichissement de catégorie et métadonnées si "Autre"
-      const otherCandidates = sorted.slice(1).map((c) => c.tx);
-      if (best.type === "Autre") {
-        const betterCat = otherCandidates.find((t) => t.type && t.type !== "Autre")?.type;
-        if (betterCat) best.type = betterCat;
-      }
-      if (!best.bankTransactionId) {
-        const ebId = otherCandidates.find((t) => t.bankTransactionId)?.bankTransactionId;
-        if (ebId) best.bankTransactionId = ebId;
-      }
-      if (!best.entryReference) {
-        const entryRef = otherCandidates.find((t) => t.entryReference)?.entryReference;
-        if (entryRef) best.entryReference = entryRef;
-      }
-      if (!best.bankAccountUid) {
-        const accUid = otherCandidates.find((t) => t.bankAccountUid)?.bankAccountUid;
-        if (accUid) best.bankAccountUid = accUid;
-      }
-      if (!best.rawLabel) {
-        const rLabel = otherCandidates.find((t) => t.rawLabel)?.rawLabel;
-        if (rLabel) best.rawLabel = rLabel;
-      }
-
-      keptForSig.push(best);
-
+      // Enrichissement de catégorie et métadonnées si "Autre" ou champs manquants
       for (let k = 1; k < sorted.length; k++) {
+        best = mergeRichTransactionMetadata(best, sorted[k].tx);
         coveredItems.add(sorted[k]);
         removedForSig.push(sorted[k].tx);
       }
+
+      keptForSig.push(best);
     }
 
     // Tout élément excédentaire au-delà de maxCopiesInSingleLot est supprimé
@@ -1054,7 +1146,31 @@ export function cleanDatabaseDuplicates(
     removedDuplicates.push(...removedForSig);
   }
 
-  const cleanedTransactions = keptResult.sort(
+  // 4. Garde-fou anti-doublon sur les crédits / salaires (>= 10 €) à ±2 jours avec dérive de date ou de libellé
+  const finalKept: Transaction[] = [];
+  for (let i = 0; i < keptResult.length; i++) {
+    const curr = keptResult[i];
+    if (!curr) continue;
+    if (curr.amount >= 10) {
+      const matchIdx = finalKept.findIndex((kept) => areLikelyDriftedCreditDuplicates(kept, curr));
+      if (matchIdx !== -1) {
+        const existing = finalKept[matchIdx];
+        const existingScore = getTransactionSortAge(existing, matchIdx);
+        const currScore = getTransactionSortAge(curr, i);
+        if (currScore < existingScore) {
+          finalKept[matchIdx] = mergeRichTransactionMetadata(curr, existing);
+          removedDuplicates.push(existing);
+        } else {
+          finalKept[matchIdx] = mergeRichTransactionMetadata(existing, curr);
+          removedDuplicates.push(curr);
+        }
+        continue;
+      }
+    }
+    finalKept.push(curr);
+  }
+
+  const cleanedTransactions = finalKept.sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
   );
 
@@ -1084,7 +1200,7 @@ export function mapCashAccountType(
 ): "Compte courant" | "Livret d'épargne" | "Carte bancaire" {
   const t = (cashAccountType || "").toUpperCase();
   const n = (accountName || "").toLowerCase();
-  if (t === "SVGS" || t === "MOMA" || t === "ONDP" || /livret|epargne|épargne|ldd|lep|pel|cel|savings/.test(n))
+  if (t === "SVGS" || t === "MOMA" || t === "ONDP" || /livret|bourso\s*\+|epargne|épargne|ldd|lep|pel|cel|csl|savings/.test(n))
     return "Livret d'épargne";
   if (t === "CARD" || /carte|card/.test(n)) return "Carte bancaire";
   return "Compte courant";

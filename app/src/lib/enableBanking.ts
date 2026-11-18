@@ -1,14 +1,7 @@
 import crypto from "node:crypto";
 import { cleanMerchantName, normalizeText } from "./categorization";
-import { RawTransaction } from "./lclParser";
-import { parseDateToIso } from "./boursoParser";
-import {
-  formatBankDisplayName,
-  isLinkedBankTransaction,
-  isLinkedBankAccount,
-  isSavingsAccountInfo,
-  resolveBankAccountDisplayName,
-} from "./bankFormatting";
+import { RawTransaction } from "./types";
+import { formatBankDisplayName, isLinkedBankTransaction, isLinkedBankAccount } from "./bankFormatting";
 import {
   ENABLE_BANKING_MAX_DAILY_REFRESHES,
   ENABLE_BANKING_QUOTA_WINDOW_MS,
@@ -20,6 +13,7 @@ import {
   buildDeduplicationSignature,
   deduplicateCrossAccountBankTransactions,
   sanitizeAndDeduplicateTransactions,
+  purgeCsvTransactions,
   isStrictRecurringSubscription,
   pickBestTransaction,
   mapCashAccountType,
@@ -32,8 +26,6 @@ export {
   formatBankDisplayName,
   isLinkedBankTransaction,
   isLinkedBankAccount,
-  isSavingsAccountInfo,
-  resolveBankAccountDisplayName,
   ENABLE_BANKING_MAX_DAILY_REFRESHES,
   ENABLE_BANKING_QUOTA_WINDOW_MS,
   ENABLE_BANKING_HISTORY_DAYS,
@@ -44,6 +36,7 @@ export {
   buildDeduplicationSignature,
   deduplicateCrossAccountBankTransactions,
   sanitizeAndDeduplicateTransactions,
+  purgeCsvTransactions,
   cleanDatabaseDuplicates,
   diagnoseBankDuplicates,
   isStrictRecurringSubscription,
@@ -51,6 +44,53 @@ export {
   mapCashAccountType,
   daysUntilConsentExpiry,
 };
+
+/**
+ * Conversion robuste des dates en format ISO (YYYY-MM-DD et YYYY-MM).
+ */
+export function parseDateToIso(dateStr: string): { date: string; month: string } | null {
+  if (!dateStr) return null;
+  const cleaned = String(dateStr).trim();
+
+  // 1. Format français : JJ/MM/AAAA ou JJ-MM-AAAA ou JJ.MM.AAAA
+  const frMatch = cleaned.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);
+  if (frMatch) {
+    const day = frMatch[1].padStart(2, "0");
+    const month = frMatch[2].padStart(2, "0");
+    let year = frMatch[3];
+    if (year.length === 2) year = `20${year}`;
+    return {
+      date: `${year}-${month}-${day}`,
+      month: `${year}-${month}`,
+    };
+  }
+
+  // 2. Format ISO : YYYY-MM-DD ou YYYY/MM/DD (avec ou sans timestamp)
+  const isoMatch = cleaned.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+  if (isoMatch) {
+    const year = isoMatch[1];
+    const month = isoMatch[2].padStart(2, "0");
+    const day = isoMatch[3].padStart(2, "0");
+    return {
+      date: `${year}-${month}-${day}`,
+      month: `${year}-${month}`,
+    };
+  }
+
+  // 3. Fallback objet Date standard
+  const parsed = new Date(cleaned);
+  if (!isNaN(parsed.getTime())) {
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    return {
+      date: `${yyyy}-${mm}-${dd}`,
+      month: `${yyyy}-${mm}`,
+    };
+  }
+
+  return null;
+}
 
 export const ENABLE_BANKING_APP_ID = "c1ad2bc2-df1a-460a-9497-4b1b29094600";
 export const ENABLE_BANKING_BASE_URL = "https://api.enablebanking.com";
@@ -68,6 +108,14 @@ export interface EnableBankingBalanceItem {
   balance_amount?: EnableBankingBalanceAmount;
   reference_date?: string;
   last_change_date_time?: string;
+}
+
+export interface EnableBankingResolvedBalance {
+  amount: number;
+  currency: string;
+  balanceType: string;
+  referenceDate?: string;
+  lastChangeDateTime?: string;
 }
 
 export interface EnableBankingBalancesResponse {
@@ -103,8 +151,9 @@ export interface EnableBankingAccountId {
 
 export interface EnableBankingSessionAccount {
   uid: string;
+  identification_hash?: string;
+  identification_hashes?: string[];
   account_id?: EnableBankingAccountId;
-  iban?: string;
   name?: string;
   product?: string;
   details?: string;
@@ -132,6 +181,12 @@ export interface EnableBankingParty {
   name?: string;
 }
 
+export interface EnableBankingBankTransactionCode {
+  description?: string;
+  code?: string;
+  sub_code?: string;
+}
+
 export interface EnableBankingTransaction {
   entry_reference?: string;
   transaction_id?: string;
@@ -147,17 +202,11 @@ export interface EnableBankingTransaction {
   debtor?: EnableBankingParty;
   debtor_name?: string;
   merchant_category_code?: string;
+  bank_transaction_code?: EnableBankingBankTransactionCode;
   note?: string;
-  bank_transaction_code?: {
-    description?: string;
-    code?: string;
-    sub_code?: string;
-  };
+  reference_number?: string;
   balance_after_transaction?: {
-    balance_amount?: {
-      amount?: string | number;
-      currency?: string;
-    };
+    balance_amount?: EnableBankingBalanceAmount;
   };
 }
 
@@ -336,32 +385,41 @@ export async function createAuthSession(
 ): Promise<{ url: string; authorizationId?: string; validUntil: string }> {
   const token = generateEnableBankingJWT();
   const aspsp = resolveSandboxAspsp(aspspTitle, country);
-  const validUntil = new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString();
+  const isBourso =
+    aspsp.name === ENABLE_BANKING_DEFAULT_ASPSP ||
+    aspsp.name.toLowerCase().includes("bourso");
+  const consentDays = isBourso ? 179 : 90;
   const sessionState = state || `krona_${Date.now()}`;
 
-  const response = await fetch(`${ENABLE_BANKING_BASE_URL}/auth`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({
-      access: {
-        valid_until: validUntil,
-        balances: true,
-        transactions: true,
+  const postAuth = async (days: number) => {
+    const validUntil = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+    const response = await fetch(`${ENABLE_BANKING_BASE_URL}/auth`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
       },
-      aspsp: {
-        name: aspsp.name,
-        country: aspsp.country,
-      },
-      state: sessionState,
-      redirect_url: redirectUrl,
-      psu_type: "personal",
-    }),
-    cache: "no-store",
-  });
+      body: JSON.stringify({
+        access: {
+          valid_until: validUntil,
+          balances: true,
+          transactions: true,
+        },
+        aspsp: {
+          name: aspsp.name,
+          country: aspsp.country,
+        },
+        state: sessionState,
+        redirect_url: redirectUrl,
+        psu_type: "personal",
+      }),
+      cache: "no-store",
+    });
+    return { response, validUntil };
+  };
+
+  let { response, validUntil } = await postAuth(consentDays);
 
   if (!response.ok) {
     let errorDetail = `HTTP ${response.status}`;
@@ -371,7 +429,24 @@ export async function createAuthSession(
     } catch {
       // Fallback status text
     }
-    throw new Error(`Erreur Enable Banking (/auth) : ${errorDetail}`);
+
+    if ((response.status === 400 || response.status === 422) && consentDays > 90 && /valid_until|consent|validity/i.test(errorDetail)) {
+      const retry = await postAuth(90);
+      response = retry.response;
+      validUntil = retry.validUntil;
+      if (!response.ok) {
+        let retryDetail = `HTTP ${response.status}`;
+        try {
+          const retryErr = (await response.json()) as { message?: string; detail?: string; error?: string };
+          retryDetail = retryErr.message || retryErr.detail || retryErr.error || retryDetail;
+        } catch {
+          // Fallback status text
+        }
+        throw new Error(`Erreur Enable Banking (/auth) : ${retryDetail}`);
+      }
+    } else {
+      throw new Error(`Erreur Enable Banking (/auth) : ${errorDetail}`);
+    }
   }
 
   const data = (await response.json()) as EnableBankingAuthResponse;
@@ -411,19 +486,9 @@ export async function authorizeOrGetSession(
     throw new EnableBankingError(`Session Enable Banking ${status.toLowerCase()} (expired)`, 401);
   }
   const accounts = Array.isArray(data.accounts)
-    ? (data.accounts as Array<EnableBankingSessionAccount | string>).map((a) => {
-        const raw = typeof a === "string" ? { uid: a } : a;
-        const resolvedName = resolveBankAccountDisplayName({
-          name: raw.name,
-          product: raw.product,
-          details: raw.details,
-          cashAccountType: raw.cash_account_type,
-        });
-        return {
-          ...raw,
-          name: raw.name || resolvedName,
-        };
-      })
+    ? (data.accounts as Array<EnableBankingSessionAccount | string>).map((a) =>
+        typeof a === "string" ? { uid: a } : a
+      )
     : [];
   return {
     session_id: data.session_id || codeOrSessionId,
@@ -597,14 +662,9 @@ export async function fetchTransactions(
   return allBookedTransactions;
 }
 
-export interface EnableBankingResolvedBalance {
-  amount: number;
-  currency: string;
-  balanceType: string;
-}
-
 /**
- * Récupère le solde détaillé (montant, devise, type DSP2) d'un compte auprès d'Enable Banking.
+ * Récupère le solde détaillé (montant, devise, type DSP2, date) d'un compte auprès d'Enable Banking
+ * (GET /accounts/{accountId}/balances).
  */
 export async function fetchAccountBalanceDetails(
   accountId: string
@@ -613,35 +673,14 @@ export async function fetchAccountBalanceDetails(
   if (!targetAccountUid) return null;
 
   try {
-    const token = generateEnableBankingJWT();
     const url = `${ENABLE_BANKING_BASE_URL}/accounts/${encodeURIComponent(targetAccountUid)}/balances`;
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      let errMsg = `HTTP ${response.status}`;
-      try {
-        const errBody = (await response.json()) as { message?: string; detail?: string };
-        errMsg = errBody.message || errBody.detail || errMsg;
-      } catch {
-        // Ignore parse failures
-      }
-      console.warn(`[Enable Banking] Solde indisponible pour ${targetAccountUid} : ${errMsg}`);
-      return null;
-    }
-
+    const response = await ebFetch(url, "/balances");
     const data = (await response.json()) as EnableBankingBalancesResponse;
     const balances = Array.isArray(data.balances) ? data.balances : [];
     if (balances.length === 0) return null;
 
-    // Priorité aux types DSP2 disponibles/comptables (y compris livrets d'épargne VALU / OTHR / CLBD)
-    const preferredTypes = ["CLAV", "ITAV", "XPCD", "CLBD", "ITBD", "VALU", "OTHR"];
+    // Priorité aux types de soldes standard DSP2 : CLAV (Closing Available), ITAV (Interim Available), XPCD, CLBD, ITBD
+    const preferredTypes = ["CLAV", "ITAV", "XPCD", "CLBD", "ITBD"];
     let selected: EnableBankingBalanceItem | undefined;
     for (const pref of preferredTypes) {
       const match = balances.find(
@@ -669,6 +708,8 @@ export async function fetchAccountBalanceDetails(
       amount: Math.round(num * 100) / 100,
       currency: selected?.balance_amount?.currency || "EUR",
       balanceType: (selected?.balance_type || "CLBD").toUpperCase(),
+      ...(selected?.reference_date ? { referenceDate: selected.reference_date } : {}),
+      ...(selected?.last_change_date_time ? { lastChangeDateTime: selected.last_change_date_time } : {}),
     };
   } catch (err) {
     console.warn(`[Enable Banking] Erreur réseau sur /balances (${targetAccountUid}) :`, err);
@@ -686,12 +727,13 @@ export async function fetchAccountBalance(accountId: string): Promise<number | n
 
 /**
  * Normalise une liste de transactions Enable Banking vers l'interface `RawTransaction` de Krona
- * (`id`, `date`, `month`, `label`, `rawLabel`, `amount`, `account`) avec déduplication déterministe compatible CSV.
+ * (`id`, `date`, `month`, `label`, `rawLabel`, `amount`, `account`) avec déduplication déterministe.
  */
 export function normalizeEnableBankingTransactions(
   ebTransactions: EnableBankingTransaction[],
   accountLabel: string = "BoursoBank",
-  accountUid?: string
+  accountUid?: string,
+  accountHash?: string
 ): RawTransaction[] {
   const cleanAccountLabel =
     !accountLabel || accountLabel.toLowerCase().includes("mock")
@@ -699,8 +741,8 @@ export function normalizeEnableBankingTransactions(
       : accountLabel;
   const occurrenceMap = new Map<string, number>();
   const normalized: RawTransaction[] = [];
-  // Discriminant de compte (multi-comptes) : évite qu'une même opération sur deux sous-comptes partage un id
-  const accountSlug = (accountUid || "")
+  // Discriminant stable par compte (identification_hash permanent) si fourni : évite les collisions entre sous-comptes
+  const accountSlug = (accountHash || "")
     .replace(/[^a-zA-Z0-9]/g, "")
     .slice(-8)
     .toLowerCase();
@@ -763,6 +805,7 @@ export function normalizeEnableBankingTransactions(
 
     const cleanedLabel =
       cleanedParty || cleanedRemittance || partyName || firstRemittance || remittanceJoined || "Opération bancaire";
+
     const mcc = typeof tx.merchant_category_code === "string" ? tx.merchant_category_code.trim() : "";
     const bankCodeDesc = tx.bank_transaction_code?.description?.trim() || "";
     const noteText = typeof tx.note === "string" ? tx.note.trim() : "";
@@ -796,8 +839,7 @@ export function normalizeEnableBankingTransactions(
     const occurrence = (occurrenceMap.get(baseKey) || 0) + 1;
     occurrenceMap.set(baseKey, occurrence);
 
-    // Identifiant 100 % déterministe et canonique (sous-compte + date + montant signé + commerçant + rang) :
-    // indépendant des identifiants techniques éphémères et sans collision multi-sous-comptes.
+    // Identifiant 100 % déterministe et canonique (sous-compte stable + date + montant signé + commerçant + rang)
     const uniqueId = accountSlug ? `eb_${accountSlug}_${baseKey}_${occurrence}` : `eb_${baseKey}_${occurrence}`;
     const ebUniqueId = (tx.entry_reference || tx.transaction_id || "").trim() || undefined;
     const entryRef = (tx.entry_reference || "").trim() || undefined;
@@ -806,7 +848,9 @@ export function normalizeEnableBankingTransactions(
       rawBalAfter !== undefined && rawBalAfter !== null
         ? parseFloat(String(rawBalAfter).replace(",", "."))
         : NaN;
-    const balanceAfterTransaction = isFinite(parsedBalAfter) ? Math.round(parsedBalAfter * 100) / 100 : undefined;
+    const balanceAfterTransaction = isFinite(parsedBalAfter)
+      ? Math.round(parsedBalAfter * 100) / 100
+      : undefined;
 
     normalized.push({
       id: uniqueId,
@@ -818,6 +862,7 @@ export function normalizeEnableBankingTransactions(
       account: cleanAccountLabel,
       source: "bank",
       ...(accountUid ? { bankAccountUid: accountUid } : {}),
+      ...(accountHash ? { bankAccountHash: accountHash } : {}),
       ...(ebUniqueId ? { bankTransactionId: ebUniqueId } : {}),
       ...(entryRef ? { entryReference: entryRef } : {}),
       ...(mcc ? { mcc } : {}),

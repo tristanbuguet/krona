@@ -1,10 +1,6 @@
 import test from "node:test";
 import assert from "node:assert";
-import { parseAmount, parseBoursoBankCSV } from "../src/lib/boursoParser";
-import { parseCreditAgricoleCSV } from "../src/lib/creditAgricoleParser";
-import { parseCaisseEpargneCSV } from "../src/lib/caisseEpargneParser";
-import { detectBankType } from "../src/lib/bankParser";
-import { cleanMerchantName, categorizeLocally, mapCaisseEpargneCategory } from "../src/lib/categorization";
+import { cleanMerchantName, categorizeLocally } from "../src/lib/categorization";
 import { detectSubscriptions } from "../src/components/SubscriptionManager";
 import type { MonthlyLimitConfig } from "../src/components/MonthlyLimitCard";
 import {
@@ -28,67 +24,6 @@ import {
   normalizeUserFinancialPayload,
   resolveUserAvatarUrl,
 } from "../src/lib/cloudSync";
-
-test("parseAmount gère correctement les formats français et internationaux", () => {
-  // Format standard français
-  assert.strictEqual(parseAmount("-12,50 €"), -12.5);
-  assert.strictEqual(parseAmount("25,00"), 25);
-
-  // Format millier européen (1.250,00)
-  assert.strictEqual(parseAmount("1.250,00 €"), 1250);
-  assert.strictEqual(parseAmount("-2.450,50"), -2450.5);
-
-  // Format avec espaces insécables
-  assert.strictEqual(parseAmount("1 800,00 €"), 1800);
-
-  // Format US (1,250.00)
-  assert.strictEqual(parseAmount("1,250.00"), 1250);
-
-  // Format comptable entre parenthèses
-  assert.strictEqual(parseAmount("(45,00)"), -45);
-
-  // Valeurs nulles ou invalides
-  assert.strictEqual(parseAmount(""), null);
-  assert.strictEqual(parseAmount(null), null);
-});
-
-test("parseBoursoBankCSV génère des IDs stables sans index de ligne ${i}", () => {
-  const csvData = [
-    "date;dateVal;label;category;categoryParent;amount;comment",
-    "2026-10-15;2026-10-15;MONOPRIX;Alimentation;Courses;-24,50;",
-    "2026-10-15;2026-10-15;MONOPRIX;Alimentation;Courses;-24,50;",
-    "2026-10-16;2026-10-16;VIR SALAIRE;Revenus;Salaires;1850,00;",
-  ].join("\n");
-
-  const txs = parseBoursoBankCSV(csvData);
-  assert.strictEqual(txs.length, 3);
-
-  // Deux opérations identiques le même jour doivent avoir des index d'occurrence 1 et 2
-  assert.strictEqual(txs[0].id, "bourso_2026-10-15_-24.5_monoprix_1");
-  assert.strictEqual(txs[1].id, "bourso_2026-10-15_-24.5_monoprix_2");
-  assert.strictEqual(txs[2].id, "bourso_2026-10-16_1850_vir-salaire_1");
-
-  // Les montants doivent être strictement conformes
-  assert.strictEqual(txs[0].amount, -24.5);
-  assert.strictEqual(txs[2].amount, 1850);
-});
-
-test("parseCreditAgricoleCSV gère les colonnes débit/crédit et les clés d'occurrence", () => {
-  const csvData = [
-    "Date;Libellé;Débit euros;Crédit euros",
-    "15/10/2026;CARREFOUR MARKET;15,80;",
-    "16/10/2026;VIREMENT RECU;;500,00",
-  ].join("\n");
-
-  const txs = parseCreditAgricoleCSV(csvData);
-  assert.strictEqual(txs.length, 2);
-
-  assert.strictEqual(txs[0].id, "ca_2026-10-15_-15.8_carrefour-market_1");
-  assert.strictEqual(txs[0].amount, -15.8);
-
-  assert.strictEqual(txs[1].id, "ca_2026-10-16_500_virement-recu_1");
-  assert.strictEqual(txs[1].amount, 500);
-});
 
 test("categorizeLocally applique la règle Shopping vs Salaire pour Galeries Lafayette", () => {
   // Achat en magasin (montant < 0) -> Shopping & Mode
@@ -382,7 +317,7 @@ test("Injection automatique dissociée : Salaire et Aides gérés indépendammen
       if (tx.amount <= 0) return;
       const nam = tx.name.toLowerCase();
       const isSalary = isSalaryTransaction(tx, settings.salary) || Boolean(nam.match(/paie|salaire|employeur/i));
-      const isAids = isAidTransaction(tx) || Boolean(nam.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide/i));
+      const isAids = isAidTransaction(tx) || Boolean(nam.match(/caf|crous|france travail|pole emploi|allocation|\baah\b|\brsa\b|\bapl\b|aide sociale/i));
       const isIncome = isSalary || isAids || tx.type === "Revenus & Aides";
 
       if (isIncome) {
@@ -470,10 +405,10 @@ test("Détection élargie du salaire réel : virement employeur Galeries Lafayet
       const nam = tx.name.toLowerCase();
       const raw = (tx.rawName || "").toLowerCase();
       const combined = `${nam} ${raw}`;
-      const isAids = isAidTransaction(tx) || Boolean(combined.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i));
+      const isAids = isAidTransaction(tx) || Boolean(combined.match(/caf|crous|france travail|pole emploi|aide sociale|allocation|\baah\b|\brsa\b|\bapl\b/i));
       const isRefundLabel = Boolean(combined.match(/remboursement|avoir/i));
       const matchesSalaryKeywords = Boolean(
-        combined.match(/salaire|paie|paye|virement sepa|vir sepa|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
+        combined.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
       );
       const isSignificantIncome = 
         tx.type === "Revenus & Aides" &&
@@ -674,48 +609,52 @@ test("TrendsView : Structure du Budget (50 / 30 / 20) et cohérence comptable", 
 test("Google Cloud Sync : Migration Local-First sans écrasement à la première connexion", () => {
   const localTxs: Transaction[] = [
     {
-      id: "bourso_2026-10-18_-34.5_carrefour_1",
+      id: "eb_2026-10-18_-34.5_carrefour_1",
       name: "Carrefour",
       type: "Alimentation & Courses",
       amount: -34.5,
       date: "2026-10-18",
       month: "2026-10",
+      source: "bank",
     },
     {
-      id: "bourso_2026-10-10_-15.99_netflix_1",
+      id: "eb_2026-10-10_-15.99_netflix_1",
       name: "Netflix",
       type: "Abonnements & Forfaits",
       amount: -15.99,
       date: "2026-10-10",
       month: "2026-10",
       isSubscription: true,
+      source: "bank",
     },
   ];
 
   const cloudTxs: Transaction[] = [
     {
-      id: "bourso_2026-09-10_-15.99_netflix_1",
+      id: "eb_2026-09-10_-15.99_netflix_1",
       name: "Netflix",
       type: "Abonnements & Forfaits",
       amount: -15.99,
       date: "2026-09-10",
       month: "2026-09",
       isSubscription: true,
+      source: "bank",
     },
     // Même opération qu'en local mais recatégorisée localement par l'utilisateur
     {
-      id: "bourso_2026-10-18_-34.5_carrefour_1",
+      id: "eb_2026-10-18_-34.5_carrefour_1",
       name: "Carrefour",
       type: "Autre",
       amount: -34.5,
       date: "2026-10-18",
       month: "2026-10",
+      source: "bank",
     },
   ];
 
   const mergedTxs = mergeTransactionsLossless(localTxs, cloudTxs);
   assert.strictEqual(mergedTxs.length, 3, "Les opérations locales et cloud doivent être combinées sans perte");
-  const carrefourTx = mergedTxs.find(t => t.id === "bourso_2026-10-18_-34.5_carrefour_1");
+  const carrefourTx = mergedTxs.find(t => t.id === "eb_2026-10-18_-34.5_carrefour_1");
   assert.strictEqual(carrefourTx?.type, "Alimentation & Courses", "La catégorisation locale récente ne doit pas être écrasée par une ancienne valeur cloud");
 
   const mergedState = mergeCloudAndLocalData(
@@ -780,12 +719,13 @@ test("Cycle de vie des données : Reconnexion après purge locale restaure 100% 
   const existingCloudData = {
     transactions: [
       {
-        id: "bourso_2026-10-20_-42_monoprix_1",
+        id: "eb_2026-10-20_-42_monoprix_1",
         name: "Monoprix",
         type: "Alimentation & Courses",
         amount: -42,
         date: "2026-10-20",
         month: "2026-10",
+        source: "bank" as const,
       },
     ],
     categoryBudgets: { "Alimentation & Courses": 350 },
@@ -832,13 +772,14 @@ test("UserFinancialPayload : Persistance intégrale et sérialisation atomique (
   const fullPayload = normalizeUserFinancialPayload({
     transactions: [
       {
-        id: "ca_2026-10-12_-19.9_boulangerie_1",
+        id: "eb_2026-10-12_-19.9_boulangerie_1",
         name: "Boulangerie",
         type: "Alimentation & Courses",
         amount: -19.9,
         date: "2026-10-12",
         month: "2026-10",
-        account: "Crédit Agricole",
+        account: "BoursoBank",
+        source: "bank",
       },
     ],
     accounts: [
@@ -1059,227 +1000,54 @@ test("Traitement neutre des virements internes : exclusion stricte des dépenses
   assert.strictEqual(metricsWithTransfers.internalTransfersSaved, -50);
 });
 
-test("Caisse d'Épargne : Détection automatique, parsing rigoureux des métadonnées et normalisation", () => {
-  // 1. Détection automatique du format
-  const ceSample = [
-    `"Compte de dépôt n° 08000123456 - Caisse d'Épargne Île-de-France";;;;`,
-    `"Solde au 15/10/2026 : +2 340,50 EUR";;;;`,
-    `"Date de l'opération";"Date de valeur";"Libellé";"Débit";"Crédit"`,
-  ].join("\n");
-
-  const caSample = [
-    `Compte de depot n° 12345678901;;;`,
-    `Date;Libellé;Débit euros;Crédit euros;`,
-  ].join("\n");
-
-  const boursoSample = [
-    `date;dateVal;label;category;categoryParent;amount;comment`,
-  ].join("\n");
-
-  assert.strictEqual(detectBankType(ceSample), "ce");
-  assert.strictEqual(detectBankType(caSample), "ca");
-  assert.strictEqual(detectBankType(boursoSample), "bourso");
-
-  // 2. Fixture représentative d'un mois type avec métadonnées initiales et colonnes Débit / Crédit
-  const ceCsvData = [
-    `"Compte de dépôt n° 08000123456 - Caisse d'Épargne";;;;`,
-    `"Solde au 15/10/2026 : +2 340,50 EUR";;;;`,
-    `;;;;`,
-    `"Date de l'opération";"Date de valeur";"Libellé";"Débit";"Crédit"`,
-    `"01/10/2026";"01/10/2026";"VIR SEPA RECU DE SOCIETE GENERALE SALAIRE";;"2 450,00"`,
-    `"04/10/2026";"04/10/2026";"PAIEMENT CB 04/10 MONOPRIX NATION";"45,60";`,
-    `"05/10/2026";"05/10/2026";"PRELEVEMENT SEPA DE TOTAL DIRECT ENERGIE";"82,30";`,
-    `"08/10/2026";"08/10/2026";"RETRAIT DAB 08/10 DAB CE PARIS REPUBLIQUE";"50,00";`,
-    `"10/10/2026";"10/10/2026";"VIR SEPA EMIS VERS LIVRET A";"200,00";`,
-    `"12/10/2026";"12/10/2026";"COTIS MENSUELLE FORMULE CONFORT";"9,90";`,
-    `"14/10/2026";"14/10/2026";"VIR RECU REMBOURSEMENT AMELI CPAM";;"35,50"`,
-  ].join("\n");
-
-  const txs = parseCaisseEpargneCSV(ceCsvData);
-  assert.strictEqual(txs.length, 7, "Les 7 transactions doivent être extraites après les métadonnées");
-
-  // Virement Salaire
-  assert.strictEqual(txs[0].amount, 2450.0);
-  assert.strictEqual(txs[0].date, "2026-10-01");
-  assert.strictEqual(txs[0].month, "2026-10");
-  assert.strictEqual(txs[0].account, "Caisse d'Épargne");
-  assert.ok(txs[0].label.includes("Societe Generale Salaire"));
-  assert.ok(txs[0].id.startsWith("ce_2026-10-01_2450_"));
-
-  // Paiement CB avec préfixe et date
-  assert.strictEqual(txs[1].amount, -45.6);
-  assert.strictEqual(txs[1].date, "2026-10-04");
-  assert.strictEqual(txs[1].label, "Monoprix Nation");
-
-  // Prélèvement énergie
-  assert.strictEqual(txs[2].amount, -82.3);
-  assert.strictEqual(txs[2].label, "Total Direct Energie");
-
-  // Retrait DAB
-  assert.strictEqual(txs[3].amount, -50.0);
-  assert.ok(txs[3].label.includes("Paris Republique"));
-
-  // Virement interne vers Livret A
-  assert.strictEqual(txs[4].amount, -200.0);
-  assert.strictEqual(txs[4].label, "Livret A");
-
-  // Cotisation bancaire
-  assert.strictEqual(txs[5].amount, -9.9);
-  assert.strictEqual(txs[5].label, "Formule Confort");
-
-  // Remboursement CPAM
-  assert.strictEqual(txs[6].amount, 35.5);
-  assert.ok(txs[6].label.includes("Ameli"));
-
-  // 3. Support de la variante avec colonne Montant unique (+ / -)
-  const ceSingleAmountCsv = [
-    `"Date opération";"Date valeur";"Libellé";"Montant"`,
-    `"15/10/2026";"15/10/2026";"PAIEMENT CB 15/10 RESTAURANT LE BISTROT";"-28,50"`,
-    `"16/10/2026";"16/10/2026";"VIREMENT RECU DE PIERRE";"+50,00"`,
-  ].join("\n");
-
-  const singleTxs = parseCaisseEpargneCSV(ceSingleAmountCsv);
-  assert.strictEqual(singleTxs.length, 2);
-  assert.strictEqual(singleTxs[0].amount, -28.5);
-  assert.strictEqual(singleTxs[0].label, "Restaurant Le Bistrot");
-  assert.strictEqual(singleTxs[1].amount, 50.0);
-  assert.strictEqual(singleTxs[1].label, "Pierre");
-
-  // 4. Intégration sans doublon ni perte (IDs déterministes et index d'occurrence)
-  const duplicateCsv = [
-    `"Date de l'opération";"Date de valeur";"Libellé";"Débit";"Crédit"`,
-    `"18/10/2026";"18/10/2026";"PAIEMENT CB BOULANGERIE";"4,50";`,
-    `"18/10/2026";"18/10/2026";"PAIEMENT CB BOULANGERIE";"4,50";`,
-  ].join("\n");
-
-  const dupTxs = parseCaisseEpargneCSV(duplicateCsv);
-  assert.strictEqual(dupTxs.length, 2);
-  assert.strictEqual(dupTxs[0].id, "ce_2026-10-18_-4.5_boulangerie_1");
-  assert.strictEqual(dupTxs[1].id, "ce_2026-10-18_-4.5_boulangerie_2");
-
-  // Fusion sans perte dans le grand livre
-  const merged = mergeTransactionsLossless(
-    [
-      {
-        id: dupTxs[0].id,
-        name: dupTxs[0].label,
-        type: "Alimentation & Courses",
-        amount: dupTxs[0].amount,
-        date: dupTxs[0].date,
-        month: dupTxs[0].month,
-        account: dupTxs[0].account,
-      },
-    ],
-    dupTxs.map(t => ({
-      id: t.id,
-      name: t.label,
-      type: "Alimentation & Courses",
-      amount: t.amount,
-      date: t.date,
-      month: t.month,
-      account: t.account,
-    }))
-  );
-
-  assert.strictEqual(merged.length, 2, "La fusion sans perte doit conserver les 2 occurrences distinctes");
-
-  // 5. Test complet avec le format réel Caisse d'Épargne (13 colonnes complètes)
-  const ceRealExportCsv = [
-    "Date de comptabilisation;Libelle simplifie;Libelle operation;Reference;Informations complementaires;Type operation;Categorie;Sous categorie;Debit;Credit;Date operation;Date de valeur;Pointage operation",
-    `"12/10/2026";"AUCHAN SUPERMARCHE";"PAIEMENT CB 1110 PARIS AUCHAN SUPERMARCHE";"REF-001";"PARIS";"PAIEMENT CB";"Alimentation";"Hyper/supermarche";"-45,80";;"11/10/2026";"12/10/2026";"O"`,
-    `"15/10/2026";"Deezer";"PRELEVEMENT SEPA DEEZER 15/10";"REF-002";"PARIS";"PRELEVEMENT";"Logement - maison";"Internet et telephonie";"-10,99";;"15/10/2026";"15/10/2026";"O"`,
-    `"16/10/2026";"PICARD";"PAIEMENT CB 1610 PICARD NATION";"REF-003";"PARIS";"PAIEMENT CB";"Alimentation";"Hyper/supermarche";"-18,40";;"16/10/2026";"16/10/2026";"O"`,
-    `"17/10/2026";"Burger King";"PAIEMENT CB 1710 BK PARIS";"REF-004";"PARIS";"PAIEMENT CB";"Alimentation";"Restauration rapide";"-14,50";;"17/10/2026";"17/10/2026";"O"`,
-    `"18/10/2026";"APRR";"TELEPEAGE APRR 18/10";"REF-005";"DIJON";"TELEPEAGE";"Transports";"Peage et Stationnement";"-32,10";;"18/10/2026";"18/10/2026";"O"`,
-    `"28/10/2026";"Societe Generale";"VIR SEPA SALAIRE OCTOBRE SOCIETE GENERALE";"REF-006";"PARIS";"VIREMENT";"Revenus";"Salaire";;"2 500,00";"28/10/2026";"28/10/2026";"O"`,
-  ].join("\n");
-
-  // A. Détection automatique immédiate sur le format réel
-  assert.strictEqual(detectBankType(ceRealExportCsv), "ce", "Le format réel 13 colonnes CE doit être détecté comme 'ce'");
-
-  // B. Extraction et parsing
-  const realTxs = parseCaisseEpargneCSV(ceRealExportCsv);
-  assert.strictEqual(realTxs.length, 6, "Les 6 opérations doivent être extraites");
-
-  // C. Vérification de la priorité Date d'opération sur Date de comptabilisation
-  assert.strictEqual(realTxs[0].date, "2026-10-11", "Date d'achat réelle '11/10/2026' prioritaire sur comptabilisation '12/10/2026'");
-  assert.strictEqual(realTxs[0].month, "2026-10");
-
-  // D. Vérification du libellé épuré (priorité Libelle simplifie)
-  assert.strictEqual(realTxs[0].label, "Auchan Supermarche");
-  assert.strictEqual(realTxs[0].rawLabel, "PAIEMENT CB 1110 PARIS AUCHAN SUPERMARCHE");
-  assert.strictEqual(realTxs[0].amount, -45.8);
-  assert.strictEqual(realTxs[0].categoryCE, "Alimentation");
-  assert.strictEqual(realTxs[0].subCategoryCE, "Hyper/supermarche");
-
-  // E. Vérification Deezer (Abonnement avec montant signé négativement dans la colonne Débit)
-  assert.strictEqual(realTxs[1].label, "Deezer");
-  assert.strictEqual(realTxs[1].amount, -10.99);
-
-  // F. Vérification Picard
-  assert.strictEqual(realTxs[2].label, "Picard");
-  assert.strictEqual(realTxs[2].amount, -18.4);
-
-  // G. Vérification Burger King
-  assert.strictEqual(realTxs[3].label, "Burger King");
-  assert.strictEqual(realTxs[3].amount, -14.5);
-
-  // H. Vérification APRR (Péage)
-  assert.strictEqual(realTxs[4].label, "Aprr");
-  assert.strictEqual(realTxs[4].amount, -32.1);
-
-  // I. Vérification Salaire Crédit
-  assert.strictEqual(realTxs[5].label, "Societe Generale");
-  assert.strictEqual(realTxs[5].amount, 2500.0);
-
-  // J. Vérification du mapping natif Caisse d'Épargne dans categorizeLocally
+test("Catégorisation locale structurée : priorité des règles apprises sur les catégories bancaires", () => {
   const catAuchan = categorizeLocally({
-    label: realTxs[0].label,
-    rawLabel: realTxs[0].rawLabel,
-    amount: realTxs[0].amount,
-    bankCategory: realTxs[0].categoryCE,
-    subCategory: realTxs[0].subCategoryCE,
+    label: "Auchan Supermarche",
+    rawLabel: "PAIEMENT CB 1110 PARIS AUCHAN SUPERMARCHE",
+    amount: -45.8,
+    bankCategory: "Alimentation",
+    subCategory: "Hyper/supermarche",
   });
   assert.strictEqual(catAuchan.category, "Alimentation & Courses", "Alimentation + Hyper/supermarche -> Courses");
 
   const catDeezer = categorizeLocally({
-    label: realTxs[1].label,
-    rawLabel: realTxs[1].rawLabel,
-    amount: realTxs[1].amount,
-    bankCategory: realTxs[1].categoryCE,
-    subCategory: realTxs[1].subCategoryCE,
+    label: "Deezer",
+    rawLabel: "PRELEVEMENT SEPA DEEZER 15/10",
+    amount: -10.99,
+    bankCategory: "Logement - maison",
+    subCategory: "Internet et telephonie",
   });
   assert.strictEqual(catDeezer.category, "Abonnements & Forfaits", "Logement - maison + Internet et telephonie -> Abonnements");
   assert.strictEqual(catDeezer.isSubscription, true);
 
   const catBK = categorizeLocally({
-    label: realTxs[3].label,
-    rawLabel: realTxs[3].rawLabel,
-    amount: realTxs[3].amount,
-    bankCategory: realTxs[3].categoryCE,
-    subCategory: realTxs[3].subCategoryCE,
+    label: "Burger King",
+    rawLabel: "PAIEMENT CB 1710 BK PARIS",
+    amount: -14.5,
+    bankCategory: "Alimentation",
+    subCategory: "Restauration rapide",
   });
   assert.strictEqual(catBK.category, "Restos & Fast-Food", "Alimentation + Restauration rapide -> Resto/Fast-Food");
 
   const catAprr = categorizeLocally({
-    label: realTxs[4].label,
-    rawLabel: realTxs[4].rawLabel,
-    amount: realTxs[4].amount,
-    bankCategory: realTxs[4].categoryCE,
-    subCategory: realTxs[4].subCategoryCE,
+    label: "Aprr",
+    rawLabel: "TELEPEAGE APRR 18/10",
+    amount: -32.1,
+    bankCategory: "Transports",
+    subCategory: "Peage et Stationnement",
   });
   assert.strictEqual(catAprr.category, "Transports", "Transports + Peage et Stationnement -> Transports");
 
-  // K. Ordre de priorité : la règle personnalisée (learningRules) l'emporte sur le mapping natif
+  // Ordre de priorité : la règle personnalisée (learningRules) l'emporte sur le mapping natif
   const customCache = {
     "Auchan Supermarche": { categorie: "Shopping & Mode", isSubscription: false },
   };
   const catCustom = categorizeLocally({
-    label: realTxs[0].label,
-    rawLabel: realTxs[0].rawLabel,
-    amount: realTxs[0].amount,
-    bankCategory: realTxs[0].categoryCE,
-    subCategory: realTxs[0].subCategoryCE,
+    label: "Auchan Supermarche",
+    rawLabel: "PAIEMENT CB 1110 PARIS AUCHAN SUPERMARCHE",
+    amount: -45.8,
+    bankCategory: "Alimentation",
+    subCategory: "Hyper/supermarche",
     cache: customCache,
   });
   assert.strictEqual(catCustom.category, "Shopping & Mode", "La règle apprise utilisateur doit avoir priorité sur le mapping natif");

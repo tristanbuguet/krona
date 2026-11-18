@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { AccountPopover, UserAvatar } from "@/components/AccountPopover";
-import { BoursoBankLogo, CreditAgricoleLogo, CaisseEpargneLogo, LCLLogo, BankType, BankSelectorPopover } from "@/components/BankSelectorPopover";
+import { BoursoBankLogo } from "@/components/BankSelectorPopover";
 
 export const KronaLogo = ({ className = "w-6 h-6" }: { className?: string }) => (
   <svg 
@@ -58,11 +58,9 @@ export function Sidebar({
   const [internalActiveTab, setInternalActiveTab] = useState("dashboard");
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalActiveTab;
   const { theme, setTheme } = useTheme();
-  const { user, isAuthenticated, syncStatus } = useAuth();
+  const { user, syncStatus } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [inboxCount, setInboxCount] = useState(0);
-  const [selectedBank, setSelectedBank] = useState<BankType>("bourso");
-  const [isBankPopoverOpen, setIsBankPopoverOpen] = useState(false);
   const [internalIsAccountPopoverOpen, setInternalIsAccountPopoverOpen] = useState(false);
   const isAccountPopoverOpenControlled = propIsAccountPopoverOpen !== undefined;
   const isAccountPopoverOpen = isAccountPopoverOpenControlled
@@ -111,28 +109,6 @@ export function Sidebar({
       window.removeEventListener("open-account-popover", handleAccountOpen);
     };
   }, [isAccountPopoverOpen, onAccountPopoverToggle, onAccountPopoverClose, isNotificationOpen, onNotificationToggle]);
-
-  useEffect(() => {
-    const syncBank = () => {
-      try {
-        const saved = (localStorage.getItem("krona_selected_bank") || "bourso") as BankType;
-        if (saved === "ca" || saved === "bourso" || saved === "ce" || saved === "lcl") {
-          setSelectedBank(saved);
-        }
-      } catch {}
-    };
-    syncBank();
-    const handleBankChange = (e: any) => {
-      if (e.detail?.bank) {
-        const b = e.detail.bank;
-        setSelectedBank(b === "ca" || b === "ce" || b === "lcl" ? b : "bourso");
-      } else {
-        syncBank();
-      }
-    };
-    window.addEventListener("krona-bank-changed", handleBankChange);
-    return () => window.removeEventListener("krona-bank-changed", handleBankChange);
-  }, []);
 
   useEffect(() => {
     const handleNav = (e: any) => {
@@ -235,36 +211,21 @@ export function Sidebar({
             })}
           </nav>
 
-          {/* Bulle / Pastille de la Banque sélectionnée (même largeur w-12 que le bloc de navigation) */}
+          {/* Bulle / Pastille de la Banque (BoursoBank -> Comptes) */}
           <div className="relative w-12 h-12 shrink-0">
             <motion.button
               type="button"
               whileTap={{ scale: 0.94 }}
-              onClick={() => setIsBankPopoverOpen(!isBankPopoverOpen)}
-              className="w-12 h-12 rounded-full bg-[#EBEBED] dark:bg-card/60 backdrop-blur-2xl backdrop-saturate-150 border border-border flex items-center justify-center text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer shadow-sm focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none"
-              aria-label="Sélectionner la banque"
-            >
-              {selectedBank === "ca" ? (
-                <CreditAgricoleLogo className="w-5 h-4 text-foreground" />
-              ) : selectedBank === "ce" ? (
-                <CaisseEpargneLogo className="w-4.5 h-4.5" />
-              ) : selectedBank === "lcl" ? (
-                <LCLLogo className="w-4.5 h-4.5" />
-              ) : (
-                <BoursoBankLogo className="w-4.5 h-4.5 text-foreground" />
-              )}
-            </motion.button>
-
-            <BankSelectorPopover
-              isOpen={isBankPopoverOpen}
-              onClose={() => setIsBankPopoverOpen(false)}
-              side="right"
-              onSelectBank={(bank) => {
-                setSelectedBank(bank);
-                localStorage.setItem("krona_selected_bank", bank);
-                window.dispatchEvent(new CustomEvent("krona-bank-changed", { detail: { bank } }));
+              onClick={() => {
+                setInternalActiveTab("accounts");
+                if (onTabChange) onTabChange("accounts");
+                window.dispatchEvent(new CustomEvent("navigate-tab", { detail: { tab: "accounts" } }));
               }}
-            />
+              className="w-12 h-12 rounded-full bg-[#EBEBED] dark:bg-card/60 backdrop-blur-2xl backdrop-saturate-150 border border-border flex items-center justify-center text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer shadow-sm focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:outline-none"
+              aria-label="Mes comptes BoursoBank"
+            >
+              <BoursoBankLogo className="w-4.5 h-4.5 text-foreground" />
+            </motion.button>
           </div>
         </div>
       </div>
@@ -360,7 +321,7 @@ export function Sidebar({
             <Settings size={18} />
           </motion.button>
 
-          {/* Compte Google / Mode Invité (directement en dessous des réglages) */}
+          {/* Espace personnel / Synchronisation Cloud (directement en dessous des réglages) */}
           <div className="relative w-10 h-10 shrink-0 flex items-center justify-center">
             <motion.button
               id="sidebar-account-btn"
@@ -373,10 +334,10 @@ export function Sidebar({
                   ? "bg-black/[0.08] dark:bg-white/10 text-zinc-900 dark:text-white"
                   : "bg-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-black/[0.08] dark:hover:bg-white/10"
               )}
-              aria-label={isAuthenticated && user ? `Compte Google (${user.name})` : "Compte & Synchronisation"}
+              aria-label={`Espace personnel (${user.name})`}
               aria-expanded={isAccountPopoverOpen}
             >
-              {mounted && isAuthenticated && user ? (
+              {mounted ? (
                 <div className="relative flex items-center justify-center">
                   <UserAvatar
                     user={user}

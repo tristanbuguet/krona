@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AiOrphanItem, enrichOrphansWithGemini } from "@/lib/bankPipeline";
 import { LearningRuleMap } from "@/lib/types";
 import { categorizeLocally } from "@/lib/categorization";
+import { AiOrphanItem, enrichOrphansWithGemini } from "@/lib/bankPipeline";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Fallback local systématique basé sur le dictionnaire de mots-clés et les règles apprises
+// Fallback local systématique basé sur le dictionnaire de mots-clés, MCC et les règles apprises
 function localFallbackCategorize(
   items: AiOrphanItem[],
   learningRules: LearningRuleMap = {}
@@ -16,11 +16,16 @@ function localFallbackCategorize(
       label: item.label,
       rawLabel: item.rawLabel || item.label,
       amount: typeof item.amount === "number" ? item.amount : 0,
+      mcc: item.mcc,
       cache: learningRules,
     });
+    const cat =
+      typeof item.amount === "number" && item.amount < 0 && res.category === "Revenus & Aides"
+        ? "Autre"
+        : res.category || "Autre";
     return {
       id: item.id,
-      category: res.category,
+      category: cat,
     };
   });
 }
@@ -43,10 +48,10 @@ export async function POST(req: NextRequest) {
       body.learningRules && typeof body.learningRules === "object"
         ? (body.learningRules as LearningRuleMap)
         : body.merchantKnowledge && typeof body.merchantKnowledge === "object"
-        ? (body.merchantKnowledge as LearningRuleMap)
-        : {};
+          ? (body.merchantKnowledge as LearningRuleMap)
+          : {};
 
-    // Support de la payload compacte [{ id, label, rawLabel, amount, mcc }]
+    // Support de la payload compacte [{ id, label, rawLabel, amount, mcc, counterpartyName }]
     if (body.items && Array.isArray(body.items)) {
       body.items.forEach((it: unknown) => {
         if (it && typeof it === "object" && "id" in it && "label" in it) {
@@ -56,6 +61,7 @@ export async function POST(req: NextRequest) {
             rawLabel?: unknown;
             amount?: unknown;
             mcc?: unknown;
+            counterpartyName?: unknown;
           };
           items.push({
             id: String(itemObj.id),
@@ -63,6 +69,7 @@ export async function POST(req: NextRequest) {
             rawLabel: normalizeOptionalString(itemObj.rawLabel),
             amount: typeof itemObj.amount === "number" ? itemObj.amount : undefined,
             mcc: normalizeOptionalString(itemObj.mcc),
+            counterpartyName: normalizeOptionalString(itemObj.counterpartyName),
           });
         }
       });
@@ -77,6 +84,7 @@ export async function POST(req: NextRequest) {
             rawLabel?: unknown;
             amount?: unknown;
             mcc?: unknown;
+            counterpartyName?: unknown;
           };
           items.push({
             id: String(txObj.id || `legacy_${idx}`),
@@ -84,6 +92,7 @@ export async function POST(req: NextRequest) {
             rawLabel: normalizeOptionalString(txObj.rawLabel),
             amount: typeof txObj.amount === "number" ? txObj.amount : undefined,
             mcc: normalizeOptionalString(txObj.mcc),
+            counterpartyName: normalizeOptionalString(txObj.counterpartyName),
           });
         }
       });
@@ -103,26 +112,30 @@ export async function POST(req: NextRequest) {
     console.log(`[AI Categorization] Transactions reçues pour catégorisation : ${items.length}`);
     const resolvedMap = await enrichOrphansWithGemini(items, rawRules);
 
-    // Fallback local complémentaire pour toute opération non résolue par l'IA
     const finalResults: Array<{ id: string; category: string }> = items.map((item) => {
       const aiCat = resolvedMap.get(item.id);
       if (aiCat && aiCat !== "Autre") {
+        if (typeof item.amount === "number" && item.amount < 0 && aiCat === "Revenus & Aides") {
+          return { id: item.id, category: "Autre" };
+        }
         return { id: item.id, category: aiCat };
       }
       const local = categorizeLocally({
         label: item.label,
         rawLabel: item.rawLabel || item.label,
         amount: typeof item.amount === "number" ? item.amount : 0,
+        mcc: item.mcc,
         cache: rawRules,
       });
+      const cat =
+        typeof item.amount === "number" && item.amount < 0 && local.category === "Revenus & Aides"
+          ? "Autre"
+          : local.category || "Autre";
       return {
         id: item.id,
-        category: local.category || "Autre",
+        category: cat,
       };
     });
-
-    const assignedCount = finalResults.filter((r) => r.category && r.category !== "Autre").length;
-    console.log(`[AI Categorization] Catégories attribuées au total : ${assignedCount}/${items.length}`);
 
     return NextResponse.json(
       {

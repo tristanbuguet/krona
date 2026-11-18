@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import { getSql, ensureUserSyncTable } from "@/lib/db";
-import { cleanDatabaseDuplicates } from "@/lib/bankDeduplication";
+import { cleanDatabaseDuplicates, purgeCsvTransactions } from "@/lib/bankDeduplication";
 import { UserFinancialPayload } from "@/lib/cloudSync";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +70,10 @@ async function handleCleanup(req: NextRequest) {
       req.nextUrl.searchParams.get("apply") === "true";
 
     const dryRun = !explicitApply;
+    const shouldPurgeCsv =
+      body.purgeCsv === true ||
+      body.purgeCsv === "true" ||
+      req.nextUrl.searchParams.get("purgeCsv") === "true";
 
     const sql = getSql();
     let payload: UserFinancialPayload | null = null;
@@ -100,6 +104,7 @@ async function handleCleanup(req: NextRequest) {
         userId,
         transactionsBefore: 0,
         removedDuplicatesCount: 0,
+        purgedCsvCount: 0,
         removedTransactions: [],
         message: "Aucune transaction enregistrée pour cet utilisateur.",
       });
@@ -107,10 +112,13 @@ async function handleCleanup(req: NextRequest) {
 
     const transactionsBefore = payload.transactions.length;
     const accountsMeta = payload.bankSession?.accounts || payload.accounts || [];
+    const { transactions: baseTransactions, purgedCsvCount } = shouldPurgeCsv
+      ? purgeCsvTransactions(payload.transactions)
+      : { transactions: payload.transactions, purgedCsvCount: 0 };
 
     // Diagnostic et détection des doublons par lot d'import
     const { cleanedTransactions, removedDuplicatesCount, removedTransactions, diagnosticReport } = cleanDatabaseDuplicates(
-      payload.transactions,
+      baseTransactions,
       { dryRun, accountsMeta }
     );
 
@@ -143,15 +151,16 @@ async function handleCleanup(req: NextRequest) {
         duplicateSignaturesCount: diagnosticReport.duplicateSignaturesCount,
         transactionsBefore,
         removedDuplicatesCount,
+        purgedCsvCount,
         removedTransactions: formattedDuplicates,
         signatures: diagnosticReport.signatures,
         diagnosticReport,
-        message: `Simulation : ${removedDuplicatesCount} doublon(s) détecté(s) sur ${transactionsBefore} opérations (${diagnosticReport.linkedAccountsCount} compte(s) lié(s)). Aucune suppression effectuée.`,
+        message: `Simulation : ${removedDuplicatesCount} doublon(s) détecté(s)${purgedCsvCount > 0 ? ` et ${purgedCsvCount} opération(s) CSV à purger` : ""} sur ${transactionsBefore} opérations (${diagnosticReport.linkedAccountsCount} compte(s) lié(s)). Aucune suppression effectuée.`,
       });
     }
 
     // En mode réel (dryRun: false) : mise à jour effective dans Neon ou local store
-    if (removedDuplicatesCount > 0) {
+    if (removedDuplicatesCount > 0 || purgedCsvCount > 0) {
       payload.transactions = cleanedTransactions;
       payload.updatedAt = new Date().toISOString();
 
@@ -169,7 +178,7 @@ async function handleCleanup(req: NextRequest) {
       }
 
       console.log(
-        `[Bank Cleanup] ${removedDuplicatesCount} doublon(s) supprimé(s) pour l'utilisateur ${userId}.`
+        `[Bank Cleanup] ${removedDuplicatesCount} doublon(s) supprimé(s)${purgedCsvCount > 0 ? ` et ${purgedCsvCount} opération(s) CSV purgée(s)` : ""} pour l'utilisateur ${userId}.`
       );
     }
 
@@ -183,11 +192,12 @@ async function handleCleanup(req: NextRequest) {
       transactionsBefore,
       transactionsAfter: cleanedTransactions.length,
       removedDuplicatesCount,
+      purgedCsvCount,
       removedTransactions: formattedDuplicates,
       signatures: diagnosticReport.signatures,
       diagnosticReport,
       data: payload,
-      message: `${removedDuplicatesCount} doublon(s) supprimé(s) avec succès dans Neon.`,
+      message: `${removedDuplicatesCount} doublon(s) supprimé(s)${purgedCsvCount > 0 ? ` et ${purgedCsvCount} opération(s) CSV purgée(s)` : ""} avec succès dans Neon.`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

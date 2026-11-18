@@ -115,15 +115,23 @@ export function calculateFinancialMetrics({
         return;
       }
 
+      const isExplicitNonIncomeCat =
+        tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements";
+
       const isAids =
-        isAidTransaction(tx) ||
-        Boolean(combined.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i));
+        !isExplicitNonIncomeCat &&
+        (isAidTransaction(tx) ||
+          Boolean(combined.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)));
 
-      const isRefundLabel = Boolean(combined.match(/remboursement|avoir/i));
-
-      const matchesSalaryKeywords = Boolean(
-        combined.match(/salaire|paie|paye|virement sepa|vir sepa|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
+      const isRefundLabel = Boolean(
+        combined.match(/\b(remboursement|avoir|cpam|ameli|mutuelle|lydia|wero|paylib|vinted|leboncoin)\b/i)
       );
+
+      const matchesSalaryKeywords =
+        !isExplicitNonIncomeCat &&
+        Boolean(
+          combined.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur|traitement\s+net/i)
+        );
 
       const refSalary = incomeSettings.salary || 0;
       const isSignificantIncome =
@@ -133,9 +141,10 @@ export function calculateFinancialMetrics({
       const isSalary =
         !isRefundLabel &&
         !isAids &&
+        !isExplicitNonIncomeCat &&
         (matchesSalaryKeywords || isSignificantIncome || isSalaryTransaction(tx, refSalary));
 
-      const isIncome = isSalary || isAids || tx.type === "Revenus & Aides";
+      const isIncome = !isRefundLabel && (isSalary || isAids || tx.type === "Revenus & Aides");
       const isRefund = !isIncome && !isInternalOrRegulGuard;
 
       if (isRefund) {

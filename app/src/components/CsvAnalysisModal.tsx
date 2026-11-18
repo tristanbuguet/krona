@@ -36,10 +36,10 @@ export function CsvAnalysisModal({ step, onDismiss }: CsvAnalysisModalProps) {
   const isSuccess = step === "success";
   const label =
     step === "success"
-      ? "Relevé importé"
+      ? "Synchronisation terminée"
       : step === "categorizing"
-        ? "Catégorisation avec l'IA"
-        : "Importation...";
+        ? "Catégorisation IA…"
+        : "Synchronisation bancaire…";
 
   // Garde-fou automatique : si le modal reste affiché plus de 60 secondes sans transition,
   // fermer automatiquement pour ne jamais bloquer l'interface

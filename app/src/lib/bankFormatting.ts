@@ -83,6 +83,17 @@ export function isLinkedBankTransaction(
 }
 
 /**
+ * Détermine si une transaction provient d'un ancien import CSV.
+ */
+export function isCsvTransaction(tx: { id?: string; source?: string }): boolean {
+  if (tx.source === "csv") return true;
+  if (!tx.source && typeof tx.id === "string" && /^(bourso|ca|ce|lcl|csv)_/i.test(tx.id)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Détermine si un compte enregistré provient de la liaison bancaire synchronisée.
  */
 export function isLinkedBankAccount(
@@ -91,11 +102,13 @@ export function isLinkedBankAccount(
     name?: string;
     source?: string;
     bankAccountUid?: string;
+    bankAccountHash?: string;
   },
   customBankNames?: Set<string> | string[]
 ): boolean {
   if (account.source === "bank") return true;
   if (account.bankAccountUid && account.bankAccountUid.trim().length > 0) return true;
+  if (account.bankAccountHash && account.bankAccountHash.trim().length > 0) return true;
   if (account.id && account.id.startsWith("eb_")) return true;
   const name = (account.name || "").trim().toLowerCase();
   if (!name) return false;
@@ -126,9 +139,10 @@ export function isSavingsAccountInfo(account?: {
   cashAccountType?: string;
 } | null): boolean {
   if (!account) return false;
-  if (account.cashAccountType?.toUpperCase() === "SVGS") return true;
+  const cashType = account.cashAccountType?.toUpperCase() || "";
+  if (cashType === "SVGS" || cashType === "MOMA" || cashType === "ONDP") return true;
   const combined = `${account.type || ""} ${account.name || ""} ${account.product || ""} ${account.details || ""}`.toLowerCase();
-  return /livret|[eé]pargne|ldds|\blep\b|\bpel\b|\bcel\b|\bcsl\b|saving/i.test(combined);
+  return /livret|bourso\s*\+|[eé]pargne|ldds|\blep\b|\bpel\b|\bcel\b|\bcsl\b|saving/i.test(combined);
 }
 
 export function isGenericBankAccountName(name?: string): boolean {
@@ -141,7 +155,7 @@ export function isGenericBankAccountName(name?: string): boolean {
 
 /**
  * Détermine un nom d'affichage clair pour un compte Enable Banking
- * (ex: "Livret A", "LDDS", "Compte courant") à partir de name, product, details et cashAccountType.
+ * (ex: "Livret Bourso+", "Livret A", "LDDS", "Compte courant") à partir de name, product, details et cashAccountType.
  */
 export function resolveBankAccountDisplayName(account?: {
   name?: string;
@@ -156,6 +170,7 @@ export function resolveBankAccountDisplayName(account?: {
   const cashType = (account.cashAccountType || "").toUpperCase();
   const combined = `${rawName} ${product} ${details}`.toLowerCase();
 
+  if (/bourso\s*\+/i.test(combined)) return "Livret Bourso+";
   if (/livret\s*a\b/.test(combined)) return "Livret A";
   if (/\bldds\b|d[eé]veloppement durable/.test(combined)) return "LDDS";
   if (/livret\s*jeune/.test(combined)) return "Livret Jeune";
@@ -168,8 +183,8 @@ export function resolveBankAccountDisplayName(account?: {
     return rawName;
   }
 
-  if (cashType === "SVGS" || /livret|[eé]pargne|saving/i.test(combined)) {
-    return product && !/svgs|saving/i.test(product) ? product : "Livret d'épargne";
+  if (cashType === "SVGS" || cashType === "MOMA" || cashType === "ONDP" || /livret|[eé]pargne|saving/i.test(combined)) {
+    return product && !/svgs|moma|ondp|saving/i.test(product) ? product : "Livret d'épargne";
   }
   if (cashType === "CARD") {
     return product || "Carte bancaire";

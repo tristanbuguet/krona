@@ -428,23 +428,23 @@ test('Déduplication : cas BOOK/PDNG (rejet des opérations en attente entrantes
   assert.equal(updatedTx.type, 'Transports');
 });
 
-test('Déduplication : cas CSV déjà importé et appariement 1 pour 1', () => {
-  // 1. Transaction CSV historique déjà importée
-  const existingCsv: Transaction = {
-    id: 'bourso_2026-10-15_-45.00_monoprix_1',
+test('Déduplication : opération bancaire déjà synchronisée et appariement 1 pour 1', () => {
+  // 1. Transaction bancaire historique déjà synchronisée
+  const existingBank: Transaction = {
+    id: 'eb_2026-10-15_-45.00_monoprix_old',
     date: '2026-10-15',
     month: '2026-10',
     name: 'Monoprix',
     rawName: 'CARTE 15/10/26 MONOPRIX PARIS CB*1234',
     amount: -45.0,
     type: 'Alimentation & Courses',
-    source: 'csv',
+    source: 'bank',
     account: 'BoursoBank',
     updatedAt: '2026-10-15T12:00:00.000Z',
   };
 
   // 2. La banque renvoie 2 achats identiques de 45.00 € le même jour :
-  // - Le 1er est un doublon du CSV (doit être ignoré pour garder l'existante CSV)
+  // - Le 1er est un doublon de la transaction déjà en base (doit être ignoré)
   // - Le 2nd est un deuxième achat légitime distinct (doit être inséré)
   const incomingBank1: Transaction = {
     id: 'eb_2026-10-15_-45.00_monoprix_1',
@@ -474,7 +474,7 @@ test('Déduplication : cas CSV déjà importé et appariement 1 pour 1', () => {
 
   const result = deduplicateBeforeInsertion(
     [incomingBank1, incomingBank2],
-    [existingCsv]
+    [existingBank]
   );
 
   // Exactement 1 transaction nouvelle ajoutée (la 2ème)
@@ -482,14 +482,14 @@ test('Déduplication : cas CSV déjà importé et appariement 1 pour 1', () => {
   assert.equal(result.newTransactions[0].id, 'eb_2026-10-15_-45.00_monoprix_2');
   assert.equal(result.removedDuplicatesCount, 1);
 
-  // Dans le total fusionné : 2 opérations (la CSV existante préservée + la seconde bancaire)
+  // Dans le total fusionné : 2 opérations (l'existante préservée + la seconde bancaire)
   assert.equal(result.allMergedTransactions.length, 2);
-  const csvTx = result.allMergedTransactions.find((t) => t.id === existingCsv.id);
-  const bankTx = result.allMergedTransactions.find((t) => t.id === incomingBank2.id);
-  assert.ok(csvTx !== undefined);
-  assert.equal(csvTx?.source, 'csv');
-  assert.ok(bankTx !== undefined);
-  assert.equal(bankTx?.source, 'bank');
+  const firstTx = result.allMergedTransactions.find((t) => t.id === existingBank.id);
+  const secondTx = result.allMergedTransactions.find((t) => t.id === incomingBank2.id);
+  assert.ok(firstTx !== undefined);
+  assert.equal(firstTx?.source, 'bank');
+  assert.ok(secondTx !== undefined);
+  assert.equal(secondTx?.source, 'bank');
 });
 
 test('Catégorisation avec service IA simulé : respect des étapes, libellé nettoyé et persistance', async () => {
@@ -606,15 +606,15 @@ test('Catégorisation IA : résilience aux pannes de l\'IA (import en "Autre" sa
 
 test('Nettoyage des doublons en base : conservation de la plus ancienne de chaque paire', () => {
   const dirtyDatabase: Transaction[] = [
-    // Paire 1 : CSV (ancien) + Banque (nouveau doublon de la même dépense)
+    // Paire 1 : Banque ancienne + Banque doublon de la même dépense
     {
-      id: 'bourso_2026-10-20_-60.00_zara_1',
+      id: 'eb_2026-10-20_-60.00_zara_old',
       date: '2026-10-20',
       month: '2026-10',
       name: 'Zara',
       amount: -60.0,
       type: 'Shopping & Mode',
-      source: 'csv',
+      source: 'bank',
       updatedAt: '2026-10-20T10:00:00.000Z',
     },
     {
@@ -661,16 +661,16 @@ test('Nettoyage des doublons en base : conservation de la plus ancienne de chaqu
     },
   ];
 
-  const { cleanedTransactions, removedDuplicatesCount, removedTransactions } = cleanDatabaseDuplicates(dirtyDatabase);
+  const { cleanedTransactions, removedDuplicatesCount } = cleanDatabaseDuplicates(dirtyDatabase);
 
   // 2 doublons éliminés : le doublon banque de Zara occurrence 1, et le second Bouygues
   assert.equal(removedDuplicatesCount, 2);
   assert.equal(cleanedTransactions.length, 3);
 
-  // Vérifier que la CSV est bien conservée pour Zara occurrence 1
-  const zaraCsv = cleanedTransactions.find((t) => t.id === 'bourso_2026-10-20_-60.00_zara_1');
+  // Vérifier que la version la plus ancienne est bien conservée pour Zara occurrence 1
+  const zaraOldest = cleanedTransactions.find((t) => t.id === 'eb_2026-10-20_-60.00_zara_old');
   const zaraSecond = cleanedTransactions.find((t) => t.id === 'eb_2026-10-20_-60.00_zara_2');
-  assert.ok(zaraCsv !== undefined);
+  assert.ok(zaraOldest !== undefined);
   assert.ok(zaraSecond !== undefined);
 
   // Vérifier que le plus ancien Bouygues est conservé

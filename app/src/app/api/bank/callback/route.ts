@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 import {
   authorizeOrGetSession,
@@ -23,8 +24,7 @@ import {
   mergeCloudAndLocalData,
   normalizeUserFinancialPayload,
 } from "@/lib/cloudSync";
-import { BankSessionInfo, Transaction } from "@/lib/types";
-import { RawTransaction } from "@/lib/lclParser";
+import { BankSessionInfo, RawTransaction, Transaction } from "@/lib/types";
 
 const DATA_DIR = path.join(process.cwd(), ".krona-cloud");
 const STORE_FILE = path.join(DATA_DIR, "users-cloud-store.json");
@@ -106,7 +106,6 @@ export async function GET(req: NextRequest) {
       ""
     ).trim();
 
-    const isGuest = rawUserId.toLowerCase().startsWith("guest");
     const userId = rawUserId || "personal_tristan";
 
     const rawAspspName = sessionData.aspsp?.name || stateMeta.aspspTitle || ENABLE_BANKING_DEFAULT_ASPSP;
@@ -134,14 +133,18 @@ export async function GET(req: NextRequest) {
         cashAccountType: acc.cash_account_type,
       });
       const bal = balanceDetails.get(acc.uid);
+      const idHash = acc.identification_hash || acc.identification_hashes?.[0];
       return {
         uid: acc.uid,
+        ...(idHash ? { identificationHash: idHash } : {}),
         iban: acc.account_id?.iban || acc.account_id?.other?.identification,
         name: displayName,
         product: acc.product,
         details: acc.details,
         currency: bal?.currency || acc.currency || "EUR",
         balance: bal?.amount,
+        ...(bal?.balanceType ? { balanceType: bal.balanceType } : {}),
+        ...(bal ? { balanceUpdatedAt: nowIso } : {}),
         cashAccountType: acc.cash_account_type,
       };
     });
@@ -185,36 +188,44 @@ export async function GET(req: NextRequest) {
       refreshQuota: currentQuota,
     };
 
-    const prevSessionAccountUids = Array.isArray(prevSession?.accounts)
-      ? prevSession.accounts.map((a) => a.uid).filter(Boolean)
-      : [];
-
     const kronaAccounts = reconcileBankAccounts({
       sessionAccounts: mappedAccounts,
       balanceDetails,
-      existingAccounts: existingCloud?.accounts || [],
-      previousSessionAccountUids: prevSessionAccountUids,
+      existingAccounts: Array.isArray(existingCloud?.accounts) ? existingCloud.accounts : [],
+      previousSessionAccountUids: prevSession?.accounts?.map((a) => a.uid) || [],
+      previousSessionAccountHashes:
+        prevSession?.accounts?.map((a) => a.identificationHash).filter((h): h is string => Boolean(h)) || [],
       aspspLabel: aspspName,
       nowIso,
-      replaceStaleSessionAccounts: true,
+      replaceStaleSessionAccounts: Boolean(
+        prevSession && formatBankDisplayName(prevSession.aspspName) === aspspName
+      ),
     });
 
     // 1. Déclencher immédiatement l'aspiration des transactions pour tous les comptes en parallèle
     const rawTransactionsList: RawTransaction[] = [];
-    const txFetchResults = await Promise.allSettled(
-      mappedAccounts.map(async (mappedAcc) => {
-        const ebTxs = await fetchTransactions(sessionData.session_id, mappedAcc.uid);
-        return normalizeEnableBankingTransactions(ebTxs, mappedAcc.name, mappedAcc.uid);
+    const syncWarnings: string[] = [];
+    await Promise.allSettled(
+      mappedAccounts.map(async (accMeta) => {
+        try {
+          const ebTxs = await fetchTransactions(sessionData.session_id, accMeta.uid);
+          const txAccountLabel = mappedAccounts.length > 1 ? accMeta.name || aspspName : aspspName;
+          const normalizedBatch = normalizeEnableBankingTransactions(
+            ebTxs,
+            txAccountLabel,
+            accMeta.uid,
+            accMeta.identificationHash
+          );
+          rawTransactionsList.push(...normalizedBatch);
+        } catch (fetchErr) {
+          console.warn(`[Enable Banking Callback] fetchTransactions (${accMeta.uid}):`, fetchErr);
+          syncWarnings.push(`${accMeta.name || "Un compte"} n'a pas pu être synchronisé.`);
+        }
       })
     );
-    txFetchResults.forEach((res, idx) => {
-      if (res.status === "fulfilled") {
-        rawTransactionsList.push(...res.value);
-      } else {
-        const uid = mappedAccounts[idx]?.uid || "unknown";
-        console.warn(`[Enable Banking Callback] fetchTransactions (${uid}):`, res.reason);
-      }
-    });
+    if (syncWarnings.length > 0) {
+      bankSession.lastSyncWarnings = syncWarnings;
+    }
 
     const cleanRawList = deduplicateCrossAccountBankTransactions(
       rawTransactionsList,
@@ -224,7 +235,7 @@ export async function GET(req: NextRequest) {
     const existingTransactions: Transaction[] = existingCloud?.transactions || [];
     const existingRules = existingCloud?.learningRules || existingCloud?.merchantKnowledge || {};
 
-    // 2. Passer l'ensemble des transactions dans le pipeline standard
+    // 2. Passer l'ensemble des transactions dans le pipeline standard (purge CSV + déduplication + catégorisation IA serveur)
     const isSandboxSession = rawAspspName.toLowerCase().includes("mock") || rawAspspName.toLowerCase().includes("sandbox");
     const pipelineResult = await executeBankIngestionPipeline({
       rawTransactions: cleanRawList,
@@ -232,7 +243,8 @@ export async function GET(req: NextRequest) {
       learningRules: existingRules,
       aspspLabel: aspspName,
       enableSandboxFallback: isSandboxSession,
-      skipAiEnrichment: true,
+      skipAiEnrichment: false,
+      purgeCsv: true,
     });
 
     const incomingUpdate: Partial<UserFinancialPayload> = {
@@ -285,9 +297,6 @@ export async function GET(req: NextRequest) {
     redirectSuccessUrl.searchParams.set("session_id", sessionData.session_id);
     if (firstAccountUid) {
       redirectSuccessUrl.searchParams.set("account_id", firstAccountUid);
-    }
-    if (isGuest) {
-      redirectSuccessUrl.searchParams.set("is_guest", "true");
     }
 
     return NextResponse.redirect(redirectSuccessUrl);

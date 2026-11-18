@@ -2,10 +2,10 @@
 
 import React, { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { RefreshCw, Unlink, Clock, Plus } from "lucide-react";
+import { RefreshCw, Unlink, Clock, Link2 } from "lucide-react";
 import clsx from "clsx";
-import { BankRefreshQuota, BankSessionInfo, formatAmount } from "@/lib/types";
-import { formatBankDisplayName, resolveBankAccountDisplayName } from "@/lib/bankFormatting";
+import { BankRefreshQuota, BankSessionInfo } from "@/lib/types";
+import { formatBankDisplayName } from "@/lib/bankFormatting";
 import { CloseButton } from "./ui/CloseButton";
 
 export const MAX_DAILY_BANK_REFRESHES = 4;
@@ -134,6 +134,9 @@ export function LinkedBankMenuPopover({
   const consentMs = bankSession?.validUntil ? Date.parse(bankSession.validUntil) : NaN;
   const consentDaysLeft = isNaN(consentMs) ? null : Math.floor((consentMs - Date.now()) / 86_400_000);
   const accountCount = bankSession?.accounts?.length || 0;
+  const accountNamesList = (bankSession?.accounts || [])
+    .map((a) => a.name)
+    .filter((n): n is string => Boolean(n && n.trim()));
 
   const alignmentClasses =
     align === "start"
@@ -198,32 +201,15 @@ export function LinkedBankMenuPopover({
                   {accountCount > 1 ? ` · ${accountCount} comptes` : ""}
                 </div>
               )}
+              {accountNamesList.length > 0 && (
+                <div className="mt-1 text-[11px] text-muted-foreground/80 font-sans truncate">
+                  {accountNamesList.join(" · ")}
+                </div>
+              )}
             </div>
 
             <CloseButton onClick={onClose} iconSize={15} />
           </div>
-
-          {/* Sous-comptes connectés & soldes */}
-          {bankSession?.accounts && bankSession.accounts.length > 0 && (
-            <div className="flex flex-col gap-1 px-2.5 py-2 rounded-xl border border-border/70 bg-neutral-50/70 dark:bg-white/[0.03] shrink-0">
-              {bankSession.accounts.map((acc) => {
-                const accLabel = resolveBankAccountDisplayName(acc);
-                return (
-                  <div
-                    key={acc.uid}
-                    className="flex items-center justify-between gap-2 text-xs font-sans"
-                  >
-                    <span className="text-muted-foreground truncate">{accLabel}</span>
-                    {typeof acc.balance === "number" && (
-                      <span className="font-semibold text-foreground tabular-nums shrink-0">
-                        {formatAmount(acc.balance, false)}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
 
           {/* Liste des actions : Boutons complets espacés verticalement sans séparateur horizontal */}
           <div className="flex flex-col gap-2 shrink-0">
@@ -256,25 +242,6 @@ export function LinkedBankMenuPopover({
               <span className="truncate">Actualiser les flux</span>
             </button>
 
-            {/* Action 2 : Ajouter un compte (Livret A) / Renouveler sans perte de données */}
-            {onReconnect && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onReconnect();
-                }}
-                className="w-full h-10 px-4 rounded-full border border-border bg-neutral-50 dark:bg-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:border-foreground/20 transition-all flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-foreground font-sans active:scale-[0.98] cursor-pointer"
-              >
-                <Plus size={14} strokeWidth={2} className="text-muted-foreground shrink-0" />
-                <span className="truncate">
-                  {consentDaysLeft !== null && consentDaysLeft <= 7
-                    ? "Renouveler · Ajouter un compte"
-                    : "Ajouter un compte / Livret A"}
-                </span>
-              </button>
-            )}
-
             {isQuotaReached && (
               <div
                 role="status"
@@ -283,6 +250,20 @@ export function LinkedBankMenuPopover({
               >
                 La limite réglementaire quotidienne de <span className="tabular-nums font-medium text-foreground">4</span> consultations est atteinte. Un nouveau rafraîchissement sera disponible un peu plus tard.
               </div>
+            )}
+
+            {onReconnect && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onReconnect();
+                }}
+                className="w-full h-10 px-4 rounded-full border border-border bg-neutral-50 dark:bg-white/[0.04] hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:border-foreground/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-foreground font-sans cursor-pointer"
+              >
+                <Link2 size={14} strokeWidth={2} className="text-muted-foreground shrink-0" />
+                <span className="truncate">Reconnecter / Gérer les comptes</span>
+              </button>
             )}
 
             {/* Action 2 : Déconnecter la banque (Bouton destructif plein gélule aligné sur "Tout réinitialiser") */}

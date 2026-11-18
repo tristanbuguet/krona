@@ -18,6 +18,8 @@ export type Transaction = {
   source?: "csv" | "bank" | "manual";
   /** UID Enable Banking du sous-compte d'origine (multi-comptes : courant, épargne…). */
   bankAccountUid?: string;
+  /** Empreinte permanente du compte (identification_hash Enable Banking, stable d'une session à l'autre). */
+  bankAccountHash?: string;
   /** Identifiant unique fourni par Enable Banking (entry_reference ou transaction_id). */
   bankTransactionId?: string;
   /** Référence d'écriture bancaire Enable Banking (entry_reference). */
@@ -31,6 +33,25 @@ export type Transaction = {
   /** Identifiant du lot d'import ou de synchronisation. */
   importBatchId?: string;
 };
+
+export interface RawTransaction {
+  id: string;
+  date: string;
+  label: string;
+  amount: number;
+  rawLabel?: string;
+  account?: string;
+  month?: string;
+  source?: "csv" | "bank" | "manual";
+  bankAccountUid?: string;
+  bankAccountHash?: string;
+  bankTransactionId?: string;
+  entryReference?: string;
+  mcc?: string;
+  counterpartyName?: string;
+  balanceAfterTransaction?: number;
+  importBatchId?: string;
+}
 
 export type FixedIncomeSettings = {
   salary: number;
@@ -62,6 +83,7 @@ export interface LearningRuleItem {
   source?: LearningRuleSource;
   confidence?: number;
   matchCount?: number;
+  direction?: "debit" | "credit";
 }
 
 export type LearningRuleMap = Record<string, LearningRuleItem>;
@@ -73,16 +95,17 @@ export type BankSessionInfo = {
   accountName?: string;
   accounts: Array<{
     uid: string;
+    identificationHash?: string;
     iban?: string;
     name?: string;
+    product?: string;
+    details?: string;
     currency?: string;
     balance?: number;
+    balanceType?: string;
+    balanceUpdatedAt?: string;
     /** Type DSP2 (CACC courant, SVGS épargne, CARD…). */
     cashAccountType?: string;
-    /** Libellé produit bancaire (ex: "Livret A", "Compte Essentiel"). */
-    product?: string;
-    /** Détails additionnels du compte renvoyés par Enable Banking. */
-    details?: string;
   }>;
   connectedAt: string;
   /** Fin de validité du consentement DSP2 (ISO). Au-delà, une reconnexion est requise. */
@@ -106,6 +129,7 @@ export type AccountInfo = {
   isHidden?: boolean;
   source?: "csv" | "bank" | "manual";
   bankAccountUid?: string;
+  bankAccountHash?: string;
   balanceType?: string;
   balanceUpdatedAt?: string;
   isLiveBalance?: boolean;
@@ -258,6 +282,7 @@ export const isSalaryTransaction = (
   referenceSalary = 0
 ): boolean => {
   if (tx.amount <= 0 || isInternalTransferTransaction(tx) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
+  if (tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements") return false;
   const nam = (tx.name || "").toLowerCase();
   const raw = (tx.rawName || "").toLowerCase();
   const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -265,16 +290,13 @@ export const isSalaryTransaction = (
   // Les régularisations ne sont jamais des salaires
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
 
-  // Les aides sociales ou remboursements ne sont pas des salaires
-  const isAids = Boolean(combined.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i));
-  if (isAids) return false;
+  // Les aides sociales, remboursements de santé, reventes ou transferts entre proches ne sont jamais des salaires
+  if (combined.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)) return false;
+  if (combined.match(/remboursement|avoir|lydia|wero|paylib|leboncoin|vinted|cpam|ameli|mutuelle|assurance/i)) return false;
 
-  const isRefund = Boolean(combined.match(/remboursement|avoir/i));
-  if (isRefund) return false;
-
-  // 1. Mots-clés de rémunération
+  // 1. Mots-clés sémantiques de rémunération (jamais générique "virement sepa" seul)
   const matchesKeyword = Boolean(
-    combined.match(/salaire|paie|paye|virement sepa|vir sepa|remuneration|rémunération|appointement|appointements|galeries|employeur/i)
+    combined.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur|traitement\s+net/i)
   );
 
   // 2. Montant créditeur significatif en Revenus & Aides (>= 500 € ou >= 50% du salaire de référence)
@@ -289,15 +311,17 @@ export const isAidTransaction = (
   tx: { name: string; amount: number; type?: string; rawName?: string; isInternalTransfer?: boolean; excludeFromSpending?: boolean; excludeFromIncome?: boolean }
 ): boolean => {
   if (tx.amount <= 0 || isInternalTransferTransaction(tx) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
+  if (tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements") return false;
   const nam = (tx.name || "").toLowerCase();
   const raw = (tx.rawName || "").toLowerCase();
   const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-  // Les régularisations ne sont jamais des aides
+  // Les régularisations et remboursements santé (CPAM/Ameli) ne sont jamais des aides
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
+  if (combined.match(/\b(cpam|ameli|mutuelle|remboursement)\b/i)) return false;
 
   return Boolean(
-    combined.match(/caf|crous|france travail|pole emploi|ameli|cpam|aide|allocation/i)
+    combined.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)
   );
 };
 

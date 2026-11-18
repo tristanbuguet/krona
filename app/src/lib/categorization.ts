@@ -302,15 +302,73 @@ export function mapCaisseEpargneCategory(
   return null;
 }
 
+const GENERIC_RULE_WORDS = new Set([
+  "virement",
+  "vir",
+  "prelevement",
+  "prlv",
+  "carte",
+  "cb",
+  "paiement",
+  "retrait",
+  "cheque",
+  "frais",
+  "operation",
+  "boursobank",
+  "boursorama",
+  "sepa",
+]);
+
+const SPENDING_ONLY_CATEGORIES = new Set([
+  "Alimentation & Courses",
+  "Restos & Fast-Food",
+  "Sorties & Soirées",
+  "Shopping & Mode",
+  "Transports",
+  "Abonnements & Forfaits",
+  "Santé & Soins",
+  "Logement & Maison",
+]);
+
+function ruleMatchesDirectionAndContext(
+  rule: LearningRuleItem | undefined | null,
+  label: string,
+  rawLabel?: string,
+  amount?: number
+): boolean {
+  if (!rule) return false;
+  const cat = rule.categorie || (rule as { category?: string }).category || "";
+  if (!cat) return false;
+  if (amount === undefined || amount === 0) return true;
+
+  const txDir = amount < 0 ? "debit" : "credit";
+  if (rule.direction && rule.direction !== txDir) {
+    return false;
+  }
+
+  // Garde-fou sur anciennes règles sans direction explicite
+  if (amount < 0 && cat === "Revenus & Aides") {
+    return false;
+  }
+  if (amount > 0 && SPENDING_ONLY_CATEGORIES.has(cat)) {
+    const combined = normalizeText(`${label} ${rawLabel || ""}`);
+    if (/\b(galeries|salaire|paie|paye|employeur|remuneration|caf|crous|france travail|pole emploi)\b/.test(combined)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Recherche une règle d'apprentissage utilisateur correspondant à une opération.
  * Compare sur le nom nettoyé du commerçant, sans numéro de magasin ni code terminal
- * (« Franprix 5045 » et « Franprix 5046 » = « Franprix »).
+ * (« Franprix 5045 » et « Franprix 5046 » = « Franprix »), en respectant le sens du flux (+/-).
  */
 export function findLearnedRule(
   label: string,
   rawLabel?: string,
-  cache?: LearningRuleMap
+  cache?: LearningRuleMap,
+  amount?: number
 ): LearningRuleItem | null {
   if (!cache || typeof cache !== "object" || Object.keys(cache).length === 0) {
     return null;
@@ -334,24 +392,30 @@ export function findLearnedRule(
   const stemLabel = stripStoreNoise(normLabel);
   const stemClean = stripStoreNoise(normClean);
 
-  // 1. Recherche par accès direct
-  const directMatch =
-    cache[cleanLabel] ||
-    cache[label] ||
-    cache[normClean] ||
-    cache[normLabel] ||
-    cache[stemClean] ||
-    cache[stemLabel] ||
-    (cleanRaw ? cache[cleanRaw] : undefined) ||
-    (rawLabel ? cache[rawLabel] : undefined) ||
-    (normRawClean ? cache[normRawClean] : undefined) ||
-    (normRaw ? cache[normRaw] : undefined);
+  // 1. Recherche par accès direct (en vérifiant le sens débit/crédit si montant connu)
+  const candidateDirectKeys = [
+    cleanLabel,
+    label,
+    normClean,
+    normLabel,
+    stemClean,
+    stemLabel,
+    cleanRaw,
+    rawLabel,
+    normRawClean,
+    normRaw,
+  ].filter((k): k is string => Boolean(k));
 
-  if (directMatch) return directMatch;
+  for (const key of candidateDirectKeys) {
+    const direct = cache[key];
+    if (direct && ruleMatchesDirectionAndContext(direct, label, rawLabel, amount)) {
+      return direct;
+    }
+  }
 
   // 2. Recherche par scan des clés (insensible à la casse, accents et numéros de magasin)
   for (const [ruleKey, ruleVal] of Object.entries(cache)) {
-    if (!ruleVal) continue;
+    if (!ruleVal || !ruleMatchesDirectionAndContext(ruleVal, label, rawLabel, amount)) continue;
     const cleanKey = cleanMerchantName(ruleKey);
     const normKey = normalizeText(ruleKey).replace(/[*_]+/g, " ").replace(/\s+/g, " ").trim();
     const normCleanKey = normalizeText(cleanKey).replace(/[*_]+/g, " ").replace(/\s+/g, " ").trim();
@@ -359,15 +423,17 @@ export function findLearnedRule(
     const stemCleanKey = stripStoreNoise(normCleanKey);
 
     const targets = [normClean, normLabel, stemClean, stemLabel].filter(Boolean);
-    const keys = [normCleanKey, normKey, stemCleanKey, stemKey].filter(Boolean);
+    const keys = [normCleanKey, normKey, stemCleanKey, stemKey].filter(
+      (k) => Boolean(k) && !GENERIC_RULE_WORDS.has(k)
+    );
 
     let matched = false;
     for (const t of targets) {
       for (const k of keys) {
         if (
           k === t ||
-          (k.length >= 4 && t.startsWith(k)) ||
-          (t.length >= 4 && k.startsWith(t))
+          (k.length >= 4 && t.startsWith(`${k} `)) ||
+          (t.length >= 4 && !GENERIC_RULE_WORDS.has(t) && k.startsWith(`${t} `))
         ) {
           matched = true;
           break;
@@ -385,6 +451,52 @@ export function findLearnedRule(
 }
 
 /**
+ * Table de correspondance déterministe sur le code MCC (ISO 18245) renvoyé par Enable Banking.
+ */
+export function mapMccToCategory(mcc?: string, amount?: number): CategorizationResult | null {
+  const code = (mcc || "").replace(/\D/g, "").trim();
+  if (!code) return null;
+
+  // Alimentation & Courses (supermarchés, épiceries, boulangeries)
+  if (["5411", "5422", "5441", "5451", "5462", "5499"].includes(code)) {
+    return { category: "Alimentation & Courses", isSubscription: false, isInternalTransfer: false };
+  }
+  // Restos & Fast-Food
+  if (["5811", "5812", "5813", "5814"].includes(code)) {
+    return { category: "Restos & Fast-Food", isSubscription: false, isInternalTransfer: false };
+  }
+  // Transports (rail, VTC/taxis, aviation, péages, carburant, parkings)
+  if (["4111", "4112", "4121", "4131", "4511", "4784", "5541", "5542", "7523"].includes(code)) {
+    return { category: "Transports", isSubscription: false, isInternalTransfer: false };
+  }
+  // Télécoms & Abonnements
+  if (["4812", "4814", "4899"].includes(code)) {
+    return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+  }
+  // Santé & Soins
+  if (["5912", "8011", "8021", "8042", "8043", "8049", "8062", "8071", "8099"].includes(code)) {
+    return { category: "Santé & Soins", isSubscription: false, isInternalTransfer: false };
+  }
+  // Logement & Services publics
+  if (["4900", "6513"].includes(code)) {
+    return { category: "Logement & Maison", isSubscription: false, isInternalTransfer: false };
+  }
+  // Sorties & Soirées (cinémas, spectacles, musées, loisirs)
+  if (["7832", "7922", "7929", "7991", "7996", "7998", "7999"].includes(code)) {
+    return { category: "Sorties & Soirées", isSubscription: false, isInternalTransfer: false };
+  }
+  // Shopping & Mode (strictement sur les débits, jamais sur un crédit/salaire)
+  if (
+    typeof amount === "number" &&
+    amount < 0 &&
+    ["5311", "5611", "5621", "5631", "5641", "5651", "5661", "5681", "5691", "5699", "5732", "5942", "5977", "5993"].includes(code)
+  ) {
+    return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false };
+  }
+  return null;
+}
+
+/**
  * Dictionnaire complet de catégorisation locale par mots-clés (insensible à la casse et accents).
  */
 export function categorizeLocally({
@@ -394,6 +506,7 @@ export function categorizeLocally({
   categoryBourso,
   bankCategory,
   subCategory,
+  mcc,
   cache = {},
 }: {
   label: string;
@@ -402,6 +515,7 @@ export function categorizeLocally({
   categoryBourso?: string;
   bankCategory?: string;
   subCategory?: string;
+  mcc?: string;
   cache?: LearningRuleMap;
 }): CategorizationResult {
   const normLabel = normalizeText(label);
@@ -413,8 +527,8 @@ export function categorizeLocally({
     .replace(/\s+/g, " ")
     .trim();
 
-  // 1. RÈGLE APPRISE UTILISATEUR (learningRules / cache local prioritaire)
-  const cachedRule = findLearnedRule(label, rawLabel, cache);
+  // 1. RÈGLE APPRISE UTILISATEUR (learningRules / cache local prioritaire, scopée par sens)
+  const cachedRule = findLearnedRule(label, rawLabel, cache, amount);
   const ruleCat = cachedRule?.categorie || (cachedRule as { category?: string } | null)?.category;
 
   if (
@@ -563,19 +677,17 @@ export function categorizeLocally({
   }
 
   // --- REVENUS & SALAIRES ---
-  // virement recu (hors remboursement/avoir), salaire, paye, caf, pole emploi, france travail
+  // Strictement sur crédits (amount > 0), avec exclusion des remboursements, santé (CPAM/Ameli/Mutuelle) et proches/reventes
   if (
+    amount > 0 &&
     !combined.includes("remboursement") &&
     !combined.includes("avoir") &&
+    !/\b(cpam|ameli|mutuelle|lydia|wero|paylib|leboncoin|vinted)\b/.test(combined) &&
     (
-      combined.includes("virement recu") ||
-      combined.includes("vir recu") ||
-      combined.includes("vir sepa recu") ||
       combined.includes("pole emploi") ||
       combined.includes("france travail") ||
-      combined.includes("virement en votre faveur") ||
-      /\b(salaire|paye|caf|employeur)\b/.test(combined) ||
-      (amount > 0 && normCat.includes("salaire"))
+      /\b(salaire|paye|paie|caf|employeur|crous|bourse|allocation|apl|remuneration)\b/.test(combined) ||
+      normCat.includes("salaire")
     )
   ) {
     return { category: "Revenus & Aides", isSubscription: false, isInternalTransfer: false };
@@ -819,6 +931,12 @@ export function categorizeLocally({
     if (normCat.includes("loyer") || normCat.includes("habitation")) {
       return { category: "Logement & Maison", isSubscription: false, isInternalTransfer: false };
     }
+  }
+
+  // 6. CODE CATÉGORIE COMMERÇANT ISO 18245 (MCC Enable Banking)
+  const mccMatch = mapMccToCategory(mcc, amount);
+  if (mccMatch) {
+    return mccMatch;
   }
 
   // Opération non catégorisée localement -> Orpheline ("Autre")

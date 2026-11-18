@@ -229,10 +229,10 @@ test('Enable Banking : normalisation RawTransaction et déduplication sans confl
   assert.equal(normalized[1].amount, 1200);
   assert.equal(normalized[1].account, 'Compte Courant');
 
-  // Simulate existing CSV transaction with same date, name, amount, account
-  const existingCsvTransactions: Transaction[] = [
+  // Simulate existing Enable Banking transaction with same date, name, amount, account + legacy CSV to purge
+  const existingBankTransactions: Transaction[] = [
     {
-      id: 'csv-1',
+      id: 'eb_existing_netflix_1',
       date: '2026-03-15',
       month: '2026-03',
       name: 'Netflix.com',
@@ -240,7 +240,18 @@ test('Enable Banking : normalisation RawTransaction et déduplication sans confl
       amount: -15.99,
       type: 'Abonnements',
       isSubscription: true,
+      source: 'bank',
       account: 'Compte Courant',
+    },
+    {
+      id: 'bourso_2026-03-10_-5_legacy_1',
+      date: '2026-03-10',
+      month: '2026-03',
+      name: 'Ancien CSV',
+      amount: -5,
+      type: 'Autre',
+      source: 'csv',
+      account: 'BoursoBank',
     },
   ];
 
@@ -253,13 +264,15 @@ test('Enable Banking : normalisation RawTransaction et déduplication sans confl
     amount: raw.amount,
     type: 'Autre',
     isSubscription: false,
+    source: 'bank',
     account: raw.account,
   }));
 
   const buildDeduplicationSignature = buildPipelineSignature;
 
+  const activeExisting = existingBankTransactions.filter((t) => t.source !== 'csv');
   const existingSignatures = new Set(
-    existingCsvTransactions.map((t) => buildDeduplicationSignature(t.date, t.amount, t.name))
+    activeExisting.map((t) => buildDeduplicationSignature(t.date, t.amount, t.name))
   );
   const uniqueNew = incomingBankTransactions.filter(
     (t) => !existingSignatures.has(buildDeduplicationSignature(t.date, t.amount, t.name))
@@ -270,9 +283,10 @@ test('Enable Banking : normalisation RawTransaction et déduplication sans confl
   assert.equal(uniqueNew.length, 1);
   assert.equal(uniqueNew[0].name, 'Virement Salaire');
 
-  // Verify lossless merge preserves both CSV and unique bank transactions
-  const merged = mergeTransactionsLossless(existingCsvTransactions, uniqueNew);
+  // Verify lossless merge purges legacy CSV transactions and preserves unique Enable Banking transactions
+  const merged = mergeTransactionsLossless(existingBankTransactions, uniqueNew);
   assert.equal(merged.length, 2);
+  assert.equal(merged.some((t) => t.source === 'csv'), false);
 });
 
 test('Enable Banking : generateSandboxMockTransactions génère un jeu réaliste complet (Alimentation, Uber, SNCF, Salaire)', () => {
@@ -542,22 +556,32 @@ test('Enable Banking : POST /api/bank/disconnect purge intégralement les transa
   }
 });
 
-test('Enable Banking Déduplication : appariement 1 pour 1 et préservation stricte des opérations existantes', async () => {
-  // Opération CSV déjà présente
-  const existingCsv: Transaction = {
-    id: 'bourso_2026-10-04_-15.99_uber-eats_1',
+test('Enable Banking Déduplication : appariement 1 pour 1, préservation bancaire et purge CSV automatique', async () => {
+  // Opération Enable Banking déjà présente + vieille opération CSV à purger automatiquement
+  const existingBank: Transaction = {
+    id: 'eb_existing_uber_1',
     date: '2026-10-04',
     month: '2026-10',
     name: 'Uber Eats',
     rawName: 'CARTE 04/10/26 UBER *EATS HELP.U CB*9440',
     amount: -15.99,
     type: 'Restos & Fast-Food',
+    source: 'bank',
+    account: 'BoursoBank',
+  };
+  const legacyCsv: Transaction = {
+    id: 'bourso_2026-10-01_-9.99_legacy_1',
+    date: '2026-10-01',
+    month: '2026-10',
+    name: 'Legacy Csv',
+    amount: -9.99,
+    type: 'Autre',
     source: 'csv',
     account: 'BoursoBank',
   };
 
   // Deux opérations bancaires entrantes le même jour au même montant
-  // La première est un doublon du CSV (doit être ignorée)
+  // La première est un doublon de l'opération déjà synchronisée (doit être ignorée)
   // La seconde est un deuxième achat légitime (doit être conservée pour respecter l'appariement un pour un)
   const incomingRaw = [
     {
@@ -584,22 +608,24 @@ test('Enable Banking Déduplication : appariement 1 pour 1 et préservation stri
 
   const res = await executeBankIngestionPipeline({
     rawTransactions: incomingRaw,
-    existingTransactions: [existingCsv],
+    existingTransactions: [existingBank, legacyCsv],
     learningRules: {},
     aspspLabel: 'BoursoBank (Sandbox)',
     enableSandboxFallback: false,
   });
 
-  // Exactement 1 transaction nouvelle ajoutée (la 2ème)
+  // Exactement 1 transaction nouvelle ajoutée (la 2ème) et 1 transaction CSV purgée
+  assert.equal(res.purgedCsvCount, 1);
   assert.equal(res.deduplicatedNewTransactions.length, 1);
   assert.equal(res.deduplicatedNewTransactions[0].id, 'eb_tx_uber_2');
   assert.equal(res.deduplicatedNewTransactions[0].source, 'bank');
 
-  // Total dans le store fusionné : 2 opérations (l'existante CSV + la seconde bancaire)
+  // Total dans le store fusionné : 2 opérations bancaires (aucun résidu CSV)
   assert.equal(res.allMergedTransactions.length, 2);
-  const csvOp = res.allMergedTransactions.find((t) => t.id === existingCsv.id);
-  assert.ok(csvOp);
-  assert.equal(csvOp.source, 'csv');
+  assert.equal(res.allMergedTransactions.some((t) => t.source === 'csv'), false);
+  const keptBank = res.allMergedTransactions.find((t) => t.id === existingBank.id);
+  assert.ok(keptBank);
+  assert.equal(keptBank.source, 'bank');
 });
 
 test('Enable Banking Déconnexion : supprime uniquement source === "bank" et conserve les transactions CSV', () => {
@@ -677,87 +703,37 @@ test('Barre supérieure : machine à états des boutons d’import et transition
   assert.equal(resolveTopBarState(null, false), 'unlinked_idle');
 });
 
-test('ImportMethodPopover : accordéon Fichier CSV, ordre des 4 banques et maintien de Connecter ma banque', () => {
-  type BankType = 'ca' | 'bourso' | 'ce' | 'lcl';
+test('Connecter BoursoBank en 1 clic : flux direct Enable Banking sans popover CSV', () => {
+  let triggeredBankConnect = false;
+  let requestedBank: string | null = null;
 
-  interface SupportedBank {
-    key: BankType;
-    name: string;
-    badge: string;
-  }
-
-  const expectedBanks: SupportedBank[] = [
-    { key: 'ca', name: 'Crédit Agricole', badge: 'CSV' },
-    { key: 'bourso', name: 'BoursoBank', badge: 'CSV' },
-    { key: 'ce', name: 'Caisse d\'Épargne', badge: 'CSV' },
-    { key: 'lcl', name: 'LCL', badge: 'CSV / TSV' },
-  ];
-
-  // 1. Vérification de l'ordre exact des 4 banques
-  assert.equal(expectedBanks.length, 4);
-  assert.equal(expectedBanks[0].name, 'Crédit Agricole');
-  assert.equal(expectedBanks[0].key, 'ca');
-  assert.equal(expectedBanks[1].name, 'BoursoBank');
-  assert.equal(expectedBanks[1].key, 'bourso');
-  assert.equal(expectedBanks[2].name, 'Caisse d\'Épargne');
-  assert.equal(expectedBanks[2].key, 'ce');
-  assert.equal(expectedBanks[3].name, 'LCL');
-  assert.equal(expectedBanks[3].key, 'lcl');
-
-  // 2. Machine à états de l'accordéon : fermé par défaut, toggle au clic, fermeture
-  let isAccordionOpen = false;
-  const toggleAccordion = () => {
-    isAccordionOpen = !isAccordionOpen;
+  const triggerOneClickBoursoConnect = (hasSession: boolean, isSyncing: boolean) => {
+    if (hasSession || isSyncing) return;
+    triggeredBankConnect = true;
+    requestedBank = ENABLE_BANKING_DEFAULT_ASPSP;
   };
 
-  // Fermé par défaut
-  assert.equal(isAccordionOpen, false);
+  // Quand aucune banque n'est liée et aucune synchro en cours, le clic lance directement BoursoBank
+  triggerOneClickBoursoConnect(false, false);
+  assert.equal(triggeredBankConnect, true);
+  assert.equal(requestedBank, 'Boursorama Banque');
 
-  // Clic sur "Fichier CSV" -> Déplié
-  toggleAccordion();
-  assert.equal(isAccordionOpen, true);
-
-  // Deuxième clic sur "Fichier CSV" -> Replié
-  toggleAccordion();
-  assert.equal(isAccordionOpen, false);
-
-  // 3. Déclenchement de l'import par banque sélectionnée
-  let selectedBank: BankType | null = null;
-  let isPopoverOpen = true;
-
-  const handleSelectBank = (bank: BankType) => {
-    selectedBank = bank;
-    isPopoverOpen = false;
-  };
-
-  handleSelectBank('ca');
-  assert.equal(selectedBank, 'ca');
-  assert.equal(isPopoverOpen, false);
-
-  // 4. Maintien du comportement Connecter ma banque
-  let bankConnectTriggered = false;
-  isPopoverOpen = true;
-
-  const handleSelectBankConnect = () => {
-    bankConnectTriggered = true;
-    isPopoverOpen = false;
-  };
-
-  handleSelectBankConnect();
-  assert.equal(bankConnectTriggered, true);
-  assert.equal(isPopoverOpen, false);
+  // Aucune UI CSV ne doit exister dans le répertoire components
+  const componentsDir = path.join(process.cwd(), 'src', 'components');
+  assert.equal(fs.existsSync(path.join(componentsDir, 'CSVUploader.tsx')), false);
+  assert.equal(fs.existsSync(path.join(componentsDir, 'ImportMethodPopover.tsx')), false);
 });
 
 test('Enable Banking Pipeline : Catégorisation IA ciblée (seules les opérations non résolues sont envoyées, doublons écartés, catégories appliquées)', async () => {
-  // 1. Transaction existante déjà résolue
+  // 1. Transaction bancaire existante déjà résolue
   const existingTx: Transaction = {
-    id: 'existing_tx_carrefour',
+    id: 'eb_existing_tx_carrefour',
     date: '2026-10-01',
     month: '2026-10',
     name: 'Carrefour Market',
     amount: -35.50,
     type: 'Alimentation & Courses',
-    source: 'csv',
+    source: 'bank',
     account: 'BoursoBank',
   };
 

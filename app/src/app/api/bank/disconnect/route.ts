@@ -11,6 +11,7 @@ import {
   formatBankDisplayName,
   isLinkedBankTransaction,
   isLinkedBankAccount,
+  purgeCsvTransactions,
 } from "@/lib/enableBanking";
 import { BankSessionInfo, Transaction, AccountInfo } from "@/lib/types";
 
@@ -78,9 +79,10 @@ function purgeBankDataFromPayload(
   const existingTxs: Transaction[] = Array.isArray(payload.transactions)
     ? payload.transactions
     : [];
-  const remainingTransactions = existingTxs.filter(
+  const afterBankPurge = existingTxs.filter(
     (tx) => !isLinkedBankTransaction(tx, bankNames)
   );
+  const { transactions: remainingTransactions } = purgeCsvTransactions(afterBankPurge);
   const purgedCount = existingTxs.length - remainingTransactions.length;
 
   const existingAccs: AccountInfo[] = Array.isArray(payload.accounts)
@@ -211,7 +213,7 @@ export async function POST(req: NextRequest) {
     // Mise à jour également dans le store local pour cohérence dev/sandbox
     const store = readLocalCloudStore();
     const targetsToPurge = new Set<string>([userId]);
-    if (userId === "guest_sandbox_user" || userId === "default_sandbox_user") {
+    if (userId === "guest_sandbox_user") {
       targetsToPurge.add("default_sandbox_user");
     }
 

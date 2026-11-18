@@ -87,17 +87,19 @@ test('Nettoyage doublons : trois copies provenant de trois lots donnent une seul
   assert.equal(result.cleanedTransactions[0].importBatchId, copyBatch1.importBatchId);
 });
 
-test('Nettoyage doublons : trois copies avec 1 CSV et 2 Bank conservent l’opération CSV', () => {
-  const csvTx: Transaction = mkTx({
-    id: 'bourso_2026-11-01_-30.00_restaurant_1',
+test('Nettoyage doublons : trois copies Enable Banking conservent l’opération la plus ancienne et purgent les CSV si demandé', () => {
+  const oldestBankTx: Transaction = mkTx({
+    id: 'eb_2026-11-01_-30.00_restaurant_0',
     date: '2026-11-01',
     month: '2026-11',
     name: 'Le Bouillon Chartier',
     amount: -30.0,
     type: 'Restos & Fast-Food',
-    source: 'csv',
+    source: 'bank',
     account: 'BoursoBank',
-    importBatchId: 'csv_import_initial',
+    bankAccountUid: 'acc_cacc_1',
+    bankTransactionId: 'eb_tx_rest_0',
+    importBatchId: 'bank_sync_0',
     updatedAt: '2026-11-01T08:00:00Z',
   });
 
@@ -129,13 +131,13 @@ test('Nettoyage doublons : trois copies avec 1 CSV et 2 Bank conservent l’opé
     updatedAt: '2026-11-03T10:00:00Z',
   });
 
-  const result = cleanDatabaseDuplicates([bankTx1, csvTx, bankTx2], { apply: true });
+  const result = cleanDatabaseDuplicates([bankTx1, oldestBankTx, bankTx2], { apply: true });
 
   assert.equal(result.cleanedTransactions.length, 1);
   assert.equal(result.removedDuplicatesCount, 2);
-  // Priorité CSV respectée
-  assert.equal(result.cleanedTransactions[0].id, csvTx.id);
-  assert.equal(result.cleanedTransactions[0].source, 'csv');
+  // Priorité à l'opération Enable Banking la plus ancienne
+  assert.equal(result.cleanedTransactions[0].id, oldestBankTx.id);
+  assert.equal(result.cleanedTransactions[0].source, 'bank');
 });
 
 test('Nettoyage doublons : deux achats identiques dans un même lot restent deux', () => {
