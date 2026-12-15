@@ -1,5 +1,13 @@
 import {
+  CATEGORIES,
+  CategoryKey,
+  EXPENSE_CATEGORY_KEYS,
   OFFICIAL_CATEGORIES,
+  OfficialCategory,
+  getCategoryLabel,
+  resolveCategoryKey,
+} from "./categories";
+import {
   isSubscriptionCategory,
   isInternalTransferCategory,
   isRegularisationCategory,
@@ -7,14 +15,34 @@ import {
   LearningRuleMap,
 } from "./types";
 
-export type OfficialCategory = (typeof OFFICIAL_CATEGORIES)[number];
+export type { OfficialCategory };
 
 export interface CategorizationResult {
   category: OfficialCategory;
+  categoryKey: CategoryKey;
   isSubscription: boolean;
   isInternalTransfer: boolean;
   excludeFromSpending?: boolean;
   excludeFromIncome?: boolean;
+}
+
+function makeResult(
+  key: CategoryKey,
+  opts: {
+    isSubscription?: boolean;
+    isInternalTransfer?: boolean;
+    excludeFromSpending?: boolean;
+    excludeFromIncome?: boolean;
+  } = {}
+): CategorizationResult {
+  return {
+    category: CATEGORIES[key].label as OfficialCategory,
+    categoryKey: key,
+    isSubscription: Boolean(opts.isSubscription),
+    isInternalTransfer: Boolean(opts.isInternalTransfer),
+    excludeFromSpending: opts.excludeFromSpending,
+    excludeFromIncome: opts.excludeFromIncome,
+  };
 }
 
 /**
@@ -39,13 +67,9 @@ export function normalizeText(str: string): string {
 export function cleanMerchantName(rawLabel: string): string {
   if (!rawLabel) return "Inconnu";
 
-  // Remplacer les retours à la ligne et tabulations par des espaces
   let name = rawLabel.replace(/[\r\n\t]+/g, " ");
-
-  // Normalisation majuscule pour le filtrage des préfixes
   name = name.toUpperCase();
 
-  // Nettoyage itératif des préfixes et mentions techniques usuelles
   const prefixRegexes = [
     /^(PAIEMENT\s+PAR\s+CARTE|PAIEMENT\s+CARTE|PAIEMENT\s+CB|ACHAT\s+CB|ACHAT\s+CARTE|CB\*)(\s+(DU\s+)?\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?)?(\s+\d{1,2}[hH:]\d{2})?\s+/i,
     /^(CARTE\s+(DU\s+)?(X\d{4}\s+\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?|X\d{4}|(N[°O]?|NUM[EÉ]RO)\s*\d+\s+\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?|(N[°O]?|NUM[EÉ]RO)\s*\d+|\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?))\s+/i,
@@ -72,30 +96,19 @@ export function cleanMerchantName(rawLabel: string): string {
     }
   }
 
-  // Nettoyage des heures éventuelles (14H30, 14:30)
   name = name.replace(/(?:^|\s+)\d{1,2}[Hh:]\d{2}(?:[:\.]\d{2})?(?:\s+|$)/g, " ");
-
-  // Nettoyage des dates intermédiaires ou en début de ligne comme "04/10" ou "04/10/2026"
   name = name.replace(/(?:^|\s+)\d{1,2}[\/\-\.]\d{1,2}(?:[\/\-\.]\d{2,4})?(?:\s+|$)/g, " ");
-
-  // Nettoyage des identifiants techniques / codes cartes résiduels (ex: CB*1234, X1234, etc.)
   name = name.replace(/\bCB\*\d+\b/gi, "");
   name = name.replace(/\bX\d{4}\b/gi, "");
-
-  // Nettoyage des codes hexadécimaux / alphanumériques longs de fin de ligne (comportant au moins un chiffre)
   name = name.replace(/\s+(?=[A-Z0-9]*\d)[A-Z0-9]{8,}\s*$/g, "");
-
-  // Espaces superflus
   name = name.replace(/\s+/g, " ").trim();
 
-  // Si le nettoyage a vidé tout le libellé (ex: "VIREMENT RECU"), préserver le libellé d'origine
   const target = name || rawLabel.replace(/[\r\n\t]+/g, " ").trim();
   if (!target) return "Inconnu";
 
-  // Titrage en Title Case
   return target
     .split(" ")
-    .map(word => {
+    .map((word) => {
       if (!word) return "";
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     })
@@ -110,7 +123,7 @@ export function cleanMerchantName(rawLabel: string): string {
 export function mapCaisseEpargneCategory(
   category?: string,
   subCategory?: string
-): { category: OfficialCategory; isSubscription?: boolean } | null {
+): { category: OfficialCategory; isSubscription?: boolean; isInternalTransfer?: boolean } | null {
   if (!category && !subCategory) return null;
 
   const cat = normalizeText(category || "");
@@ -128,10 +141,9 @@ export function mapCaisseEpargneCategory(
       sub.includes("brasserie") ||
       sub.includes("bistrot")
     ) {
-      return { category: "Restos & Fast-Food", isSubscription: false };
+      return { category: CATEGORIES.restaurants.label as OfficialCategory, isSubscription: false };
     }
-    // Hyper/supermarché, épicerie, boulangerie, primeur, etc.
-    return { category: "Alimentation & Courses", isSubscription: false };
+    return { category: CATEGORIES.courses.label as OfficialCategory, isSubscription: false };
   }
 
   if (
@@ -140,7 +152,7 @@ export function mapCaisseEpargneCategory(
     cat.includes("bar") ||
     cat.includes("cafe")
   ) {
-    return { category: "Restos & Fast-Food", isSubscription: false };
+    return { category: CATEGORIES.restaurants.label as OfficialCategory, isSubscription: false };
   }
 
   // 2. TRANSPORTS & VÉHICULE
@@ -157,10 +169,9 @@ export function mapCaisseEpargneCategory(
       sub.includes("abonnement") ||
       sub.includes("forfait")
     ) {
-      return { category: "Transports", isSubscription: true };
+      return { category: CATEGORIES.transports.label as OfficialCategory, isSubscription: true };
     }
-    // Péage, stationnement, carburant, garage, train, avion, taxi, vtc...
-    return { category: "Transports", isSubscription: false };
+    return { category: CATEGORIES.transports.label as OfficialCategory, isSubscription: false };
   }
 
   // 3. LOGEMENT & CHARGES FIXES
@@ -170,7 +181,6 @@ export function mapCaisseEpargneCategory(
     cat.includes("habitat") ||
     cat.includes("immobilier")
   ) {
-    // Internet & téléphonie -> Abonnements & Forfaits
     if (
       sub.includes("internet") ||
       sub.includes("telephon") ||
@@ -178,13 +188,12 @@ export function mapCaisseEpargneCategory(
       sub.includes("box") ||
       sub.includes("communication")
     ) {
-      return { category: "Abonnements & Forfaits", isSubscription: true };
+      return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
     }
-    // Loyer, charges, électricité, gaz, eau, syndic, assurance habitation, bricolage...
-    return { category: "Logement & Maison", isSubscription: false };
+    return { category: CATEGORIES.logement.label as OfficialCategory, isSubscription: false };
   }
 
-  // 4. ABONNEMENTS & FORFAITS / TÉLÉCOMMUNICATIONS / STREAMING
+  // 4. ABONNEMENTS & TÉLÉCOMMUNICATIONS / STREAMING
   if (
     cat.includes("abonnement") ||
     cat.includes("telecommunication") ||
@@ -193,10 +202,10 @@ export function mapCaisseEpargneCategory(
     cat.includes("multimedia") ||
     cat.includes("streaming")
   ) {
-    return { category: "Abonnements & Forfaits", isSubscription: true };
+    return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
   }
 
-  // 5. LOISIRS, SORTIES & VOYAGES
+  // 5. LOISIRS, SORTIES & CULTURE
   if (
     cat.includes("loisir") ||
     cat.includes("sortie") ||
@@ -212,9 +221,9 @@ export function mapCaisseEpargneCategory(
       sub.includes("presse") ||
       sub.includes("abonnement")
     ) {
-      return { category: "Abonnements & Forfaits", isSubscription: true };
+      return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
     }
-    return { category: "Sorties & Soirées", isSubscription: false };
+    return { category: CATEGORIES.loisirs.label as OfficialCategory, isSubscription: false };
   }
 
   // 6. SHOPPING & MODE
@@ -227,10 +236,10 @@ export function mapCaisseEpargneCategory(
     cat.includes("chaussure") ||
     cat.includes("beaute")
   ) {
-    return { category: "Shopping & Mode", isSubscription: false };
+    return { category: CATEGORIES.shopping.label as OfficialCategory, isSubscription: false };
   }
 
-  // 7. SANTÉ & SOINS
+  // 7. SANTÉ
   if (
     cat.includes("sante") ||
     cat.includes("soin") ||
@@ -238,10 +247,10 @@ export function mapCaisseEpargneCategory(
     cat.includes("pharmacie") ||
     cat.includes("mutuelle")
   ) {
-    return { category: "Santé & Soins", isSubscription: false };
+    return { category: CATEGORIES.sante.label as OfficialCategory, isSubscription: false };
   }
 
-  // 8. REVENUS & AIDES
+  // 8. REVENUS
   if (
     cat.includes("revenu") ||
     cat.includes("salaire") ||
@@ -250,7 +259,7 @@ export function mapCaisseEpargneCategory(
     cat.includes("allocation") ||
     cat.includes("pension")
   ) {
-    return { category: "Revenus & Aides", isSubscription: false };
+    return { category: CATEGORIES.revenus.label as OfficialCategory, isSubscription: false };
   }
 
   // 9. VIREMENTS & ÉPARGNE
@@ -266,37 +275,41 @@ export function mapCaisseEpargneCategory(
       sub.includes("epargne") ||
       sub.includes("livret")
     ) {
-      return { category: "Virement interne", isSubscription: false };
+      return {
+        category: CATEGORIES.autre.label as OfficialCategory,
+        isSubscription: false,
+        isInternalTransfer: true,
+      };
     }
-    return { category: "Virements proches & Remboursements", isSubscription: false };
+    return { category: CATEGORIES.autre.label as OfficialCategory, isSubscription: false };
   }
 
   // 10. FRAIS BANCAIRES
   if (cat.includes("frais bancaire") || cat.includes("cotisation") || cat.includes("banque")) {
     if (sub.includes("cotisation") || sub.includes("carte") || sub.includes("forfait")) {
-      return { category: "Abonnements & Forfaits", isSubscription: true };
+      return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
     }
-    return { category: "Autre", isSubscription: false };
+    return { category: CATEGORIES.autre.label as OfficialCategory, isSubscription: false };
   }
 
-  // 11. Analyse directe de la sous-catégorie si la catégorie principale n'a pas matché
+  // 11. Analyse directe de la sous-catégorie
   if (sub.includes("hyper") || sub.includes("supermarche") || sub.includes("courses") || sub.includes("epicerie")) {
-    return { category: "Alimentation & Courses", isSubscription: false };
+    return { category: CATEGORIES.courses.label as OfficialCategory, isSubscription: false };
   }
   if (sub.includes("restau") || sub.includes("fast food") || sub.includes("fast-food")) {
-    return { category: "Restos & Fast-Food", isSubscription: false };
+    return { category: CATEGORIES.restaurants.label as OfficialCategory, isSubscription: false };
   }
   if (sub.includes("peage") || sub.includes("stationnement") || sub.includes("carburant") || sub.includes("essence")) {
-    return { category: "Transports", isSubscription: false };
+    return { category: CATEGORIES.transports.label as OfficialCategory, isSubscription: false };
   }
   if (sub.includes("internet") || sub.includes("telephonie") || sub.includes("mobile")) {
-    return { category: "Abonnements & Forfaits", isSubscription: true };
+    return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
   }
   if (sub.includes("pharmacie") || sub.includes("medecin") || sub.includes("dentiste")) {
-    return { category: "Santé & Soins", isSubscription: false };
+    return { category: CATEGORIES.sante.label as OfficialCategory, isSubscription: false };
   }
   if (sub.includes("habillement") || sub.includes("chaussure") || sub.includes("pret a porter")) {
-    return { category: "Shopping & Mode", isSubscription: false };
+    return { category: CATEGORIES.shopping.label as OfficialCategory, isSubscription: false };
   }
 
   return null;
@@ -319,16 +332,9 @@ const GENERIC_RULE_WORDS = new Set([
   "sepa",
 ]);
 
-const SPENDING_ONLY_CATEGORIES = new Set([
-  "Alimentation & Courses",
-  "Restos & Fast-Food",
-  "Sorties & Soirées",
-  "Shopping & Mode",
-  "Transports",
-  "Abonnements & Forfaits",
-  "Santé & Soins",
-  "Logement & Maison",
-]);
+const SPENDING_ONLY_KEYS = new Set<CategoryKey>(
+  EXPENSE_CATEGORY_KEYS.filter((k) => k !== "autre")
+);
 
 function ruleMatchesDirectionAndContext(
   rule: LearningRuleItem | undefined | null,
@@ -346,11 +352,12 @@ function ruleMatchesDirectionAndContext(
     return false;
   }
 
-  // Garde-fou sur anciennes règles sans direction explicite
-  if (amount < 0 && cat === "Revenus & Aides") {
+  const resolvedKey = resolveCategoryKey(cat);
+
+  if (amount < 0 && resolvedKey === "revenus") {
     return false;
   }
-  if (amount > 0 && SPENDING_ONLY_CATEGORIES.has(cat)) {
+  if (amount > 0 && SPENDING_ONLY_KEYS.has(resolvedKey)) {
     const combined = normalizeText(`${label} ${rawLabel || ""}`);
     if (/\b(galeries|salaire|paie|paye|employeur|remuneration|caf|crous|france travail|pole emploi)\b/.test(combined)) {
       return false;
@@ -361,8 +368,6 @@ function ruleMatchesDirectionAndContext(
 
 /**
  * Recherche une règle d'apprentissage utilisateur correspondant à une opération.
- * Compare sur le nom nettoyé du commerçant, sans numéro de magasin ni code terminal
- * (« Franprix 5045 » et « Franprix 5046 » = « Franprix »), en respectant le sens du flux (+/-).
  */
 export function findLearnedRule(
   label: string,
@@ -392,7 +397,6 @@ export function findLearnedRule(
   const stemLabel = stripStoreNoise(normLabel);
   const stemClean = stripStoreNoise(normClean);
 
-  // 1. Recherche par accès direct (en vérifiant le sens débit/crédit si montant connu)
   const candidateDirectKeys = [
     cleanLabel,
     label,
@@ -413,7 +417,6 @@ export function findLearnedRule(
     }
   }
 
-  // 2. Recherche par scan des clés (insensible à la casse, accents et numéros de magasin)
   for (const [ruleKey, ruleVal] of Object.entries(cache)) {
     if (!ruleVal || !ruleMatchesDirectionAndContext(ruleVal, label, rawLabel, amount)) continue;
     const cleanKey = cleanMerchantName(ruleKey);
@@ -457,41 +460,33 @@ export function mapMccToCategory(mcc?: string, amount?: number): CategorizationR
   const code = (mcc || "").replace(/\D/g, "").trim();
   if (!code) return null;
 
-  // Alimentation & Courses (supermarchés, épiceries, boulangeries)
   if (["5411", "5422", "5441", "5451", "5462", "5499"].includes(code)) {
-    return { category: "Alimentation & Courses", isSubscription: false, isInternalTransfer: false };
+    return makeResult("courses");
   }
-  // Restos & Fast-Food
   if (["5811", "5812", "5813", "5814"].includes(code)) {
-    return { category: "Restos & Fast-Food", isSubscription: false, isInternalTransfer: false };
+    return makeResult("restaurants");
   }
-  // Transports (rail, VTC/taxis, aviation, péages, carburant, parkings)
   if (["4111", "4112", "4121", "4131", "4511", "4784", "5541", "5542", "7523"].includes(code)) {
-    return { category: "Transports", isSubscription: false, isInternalTransfer: false };
+    return makeResult("transports");
   }
-  // Télécoms & Abonnements
   if (["4812", "4814", "4899"].includes(code)) {
-    return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+    return makeResult("abonnements", { isSubscription: true });
   }
-  // Santé & Soins
   if (["5912", "8011", "8021", "8042", "8043", "8049", "8062", "8071", "8099"].includes(code)) {
-    return { category: "Santé & Soins", isSubscription: false, isInternalTransfer: false };
+    return makeResult("sante");
   }
-  // Logement & Services publics
   if (["4900", "6513"].includes(code)) {
-    return { category: "Logement & Maison", isSubscription: false, isInternalTransfer: false };
+    return makeResult("logement");
   }
-  // Sorties & Soirées (cinémas, spectacles, musées, loisirs)
   if (["7832", "7922", "7929", "7991", "7996", "7998", "7999"].includes(code)) {
-    return { category: "Sorties & Soirées", isSubscription: false, isInternalTransfer: false };
+    return makeResult("loisirs");
   }
-  // Shopping & Mode (strictement sur les débits, jamais sur un crédit/salaire)
   if (
     typeof amount === "number" &&
     amount < 0 &&
     ["5311", "5611", "5621", "5631", "5641", "5651", "5661", "5681", "5691", "5699", "5732", "5942", "5977", "5993"].includes(code)
   ) {
-    return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false };
+    return makeResult("shopping");
   }
   return null;
 }
@@ -531,32 +526,27 @@ export function categorizeLocally({
   const cachedRule = findLearnedRule(label, rawLabel, cache, amount);
   const ruleCat = cachedRule?.categorie || (cachedRule as { category?: string } | null)?.category;
 
-  if (
-    cachedRule &&
-    ruleCat &&
-    (OFFICIAL_CATEGORIES.includes(ruleCat as OfficialCategory) ||
-      ruleCat === "Régularisation" ||
-      isRegularisationCategory(ruleCat))
-  ) {
-    const cat: OfficialCategory =
-      ruleCat === "Régularisation" || isRegularisationCategory(ruleCat)
-        ? "Virement interne"
-        : (ruleCat as OfficialCategory);
-    const isRegul = isRegularisationCategory(cat);
-    const isInternal = isInternalTransferCategory(cat) || isRegul || Boolean(cachedRule.isInternalTransfer);
-    const isSub = !isInternal && (isSubscriptionCategory(cat) 
-      ? cachedRule.isSubscription !== false 
-      : Boolean(cachedRule.isSubscription && cat === "Transports"));
-    return {
-      category: cat,
+  if (cachedRule && ruleCat) {
+    const isRegul = isRegularisationCategory(ruleCat);
+    const isInternal =
+      isInternalTransferCategory(ruleCat) || isRegul || Boolean(cachedRule.isInternalTransfer);
+    const resolvedKey: CategoryKey = isInternal ? "autre" : resolveCategoryKey(ruleCat);
+    const resolvedLabel = getCategoryLabel(resolvedKey);
+    const isSub =
+      !isInternal &&
+      (isSubscriptionCategory(resolvedLabel)
+        ? cachedRule.isSubscription !== false
+        : Boolean(cachedRule.isSubscription && resolvedKey === "transports"));
+
+    return makeResult(resolvedKey, {
       isSubscription: isSub,
       isInternalTransfer: isInternal,
       excludeFromSpending: isInternal,
       excludeFromIncome: isInternal || isRegul,
-    };
+    });
   }
 
-  // 2. EXCLUSION BUDGÉTAIRE DES FLUX NEUTRES (Virements internes, Régularisations & Ajustements comptables)
+  // 2. EXCLUSION BUDGÉTAIRE DES FLUX NEUTRES (Régularisations & Ajustements comptables)
   if (
     combined.includes("regularisation") ||
     combined.includes("ajustement") ||
@@ -568,13 +558,11 @@ export function categorizeLocally({
     /\b(regul|reguls)\b/.test(normCat) ||
     /\b(regul|reguls)\b/.test(normSub)
   ) {
-    return {
-      category: "Virement interne",
-      isSubscription: false,
+    return makeResult("autre", {
       isInternalTransfer: true,
       excludeFromSpending: true,
       excludeFromIncome: true,
-    };
+    });
   }
 
   // 2b. EXCLUSION BUDGÉTAIRE DES FLUX NEUTRES (Virements compte à compte & Mouvements internes)
@@ -591,17 +579,14 @@ export function categorizeLocally({
     normSub.includes("virement interne") ||
     normSub.includes("compte a compte")
   ) {
-    return {
-      category: "Virement interne",
-      isSubscription: false,
+    return makeResult("autre", {
       isInternalTransfer: true,
       excludeFromSpending: true,
       excludeFromIncome: true,
-    };
+    });
   }
 
   // 2c. EXCLUSION BUDGÉTAIRE DES FLUX D'ÉPARGNE (Livrets & Placements)
-  // Intérêts créditeurs annuels de livrets (Livret A, LDDS, LEP, PEL) = revenus financiers réels
   if (
     amount > 0 &&
     (/\binter[eê]ts?\b/i.test(combined) ||
@@ -609,13 +594,10 @@ export function categorizeLocally({
     !combined.includes("interet bancaire") &&
     !combined.includes("agios")
   ) {
-    return {
-      category: "Revenus & Aides",
-      isSubscription: false,
-      isInternalTransfer: false,
+    return makeResult("revenus", {
       excludeFromSpending: false,
       excludeFromIncome: false,
-    };
+    });
   }
 
   if (
@@ -628,56 +610,51 @@ export function categorizeLocally({
     normSub.includes("epargne") ||
     normSub.includes("livret")
   ) {
-    return {
-      category: "Épargne & Trésorerie",
-      isSubscription: false,
+    return makeResult("autre", {
       isInternalTransfer: true,
       excludeFromSpending: true,
       excludeFromIncome: true,
-    };
+    });
   }
 
-  // RÈGLE SPÉCIFIQUE : Galeries Lafayette (Shopping vs Salaire selon le signe, y compris libellé CB tronqué à 16 car.)
+  // RÈGLE SPÉCIFIQUE : Galeries Lafayette (Shopping vs Revenus selon le signe)
   if (
     combined.includes("galeries lafayette") ||
     combined.includes("galeries lafayet") ||
     combined.includes("societe anonyme des galeries la")
   ) {
     if (amount > 0) {
-      return { category: "Revenus & Aides", isSubscription: false, isInternalTransfer: false, excludeFromSpending: false };
-    } else {
-      return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false, excludeFromSpending: false };
+      return makeResult("revenus", { excludeFromSpending: false });
     }
+    return makeResult("shopping", { excludeFromSpending: false });
   }
 
-  // 3. MAPPING NATIF BANCAIRE (Caisse d'Épargne Categorie & Sous categorie)
+  // 3. MAPPING NATIF BANCAIRE (Caisse d'Épargne)
   const ceMapping = mapCaisseEpargneCategory(bankCategory || categoryBourso, subCategory);
   if (ceMapping) {
-    const isInternal = isInternalTransferCategory(ceMapping.category) || isRegularisationCategory(ceMapping.category);
-    return {
-      category: ceMapping.category,
+    const isInternal = Boolean(ceMapping.isInternalTransfer);
+    const key = resolveCategoryKey(ceMapping.category);
+    return makeResult(key, {
       isSubscription: Boolean(ceMapping.isSubscription),
       isInternalTransfer: isInternal,
       excludeFromSpending: isInternal,
       excludeFromIncome: isInternal,
-    };
+    });
   }
 
-  // 4. MOTEUR HEURISTIQUE / IA TEXTUEL EN FALLBACK
+  // 4. MOTEUR HEURISTIQUE TEXTUEL
 
-  // --- LOGEMENT & ÉNERGIE (vérifié avant 'total' pour éviter collision avec total direct energie) ---
-  // loyer, edf, engie, total direct energie, eau, veolia, charges, assurance
+  // --- LOGEMENT & ÉNERGIE ---
   if (
     combined.includes("total direct energie") ||
     /\b(loyer|edf|engie|veolia|charges|assurance habitation|assurance)\b/.test(combined) ||
     combined.includes("eau de paris") ||
     combined.includes("suez")
   ) {
-    return { category: "Logement & Maison", isSubscription: false, isInternalTransfer: false };
+    return makeResult("logement");
   }
 
-  // --- REVENUS & SALAIRES ---
-  // Strictement sur crédits (amount > 0), avec exclusion des remboursements, santé (CPAM/Ameli/Mutuelle) et proches/reventes
+  // --- REVENUS & AIDES ---
   if (
     amount > 0 &&
     !combined.includes("remboursement") &&
@@ -690,16 +667,34 @@ export function categorizeLocally({
       normCat.includes("salaire")
     )
   ) {
-    return { category: "Revenus & Aides", isSubscription: false, isInternalTransfer: false };
+    return makeResult("revenus");
   }
 
-  // --- SHOPPING, MODE & HIGH-TECH (cas apple store avant apple) ---
+  // --- SHOPPING (cas apple store avant apple) ---
   if (combined.includes("apple store")) {
-    return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false };
+    return makeResult("shopping");
   }
 
-  // --- ALIMENTATION & COURSES (boulangerie avant boulanger) ---
-  // carrefour, auchan, lidl, aldi, monoprix, franprix, intermarche, e.leclerc, leclerc, super u, biocoop, naturalia, picard, coccinelle, boulangerie, paul, marie blachere
+  // --- LOISIRS (cas fnac spectacles avant fnac) ---
+  if (
+    combined.includes("fnac spectacle") ||
+    combined.includes("pathe") ||
+    combined.includes("ugc") ||
+    combined.includes("cinema") ||
+    combined.includes("theatre") ||
+    combined.includes("spectacle") ||
+    combined.includes("billetterie") ||
+    combined.includes("ticketmaster") ||
+    combined.includes("shotgun") ||
+    combined.includes("musee") ||
+    combined.includes("centre de loisir") ||
+    combined.includes("escape game") ||
+    /\b(concert|festival|loisir|loisirs|bowling|laser)\b/.test(combined)
+  ) {
+    return makeResult("loisirs");
+  }
+
+  // --- COURSES ---
   if (
     combined.includes("boulangerie") ||
     combined.includes("marie blachere") ||
@@ -715,15 +710,15 @@ export function categorizeLocally({
     combined.includes("auchan") ||
     combined.includes("picard") ||
     combined.includes("coccinelle") ||
+    combined.includes("grand frais") ||
     combined.includes("lidl") ||
     combined.includes("aldi") ||
     /\b(leclerc|epicerie|hyper u)\b/.test(combined)
   ) {
-    return { category: "Alimentation & Courses", isSubscription: false, isInternalTransfer: false };
+    return makeResult("courses");
   }
 
-  // --- RESTAURANTS, CAFÉS & FAST-FOOD ---
-  // mcdonalds, mc donald, mcdo, burger king, kfc, subway, starbucks, columbus, uber eats, deliveroo, just eat, dominos, pizza, kebab, tacos, sushi, brasserie, bistrot, cafe, bar
+  // --- RESTAURANTS & SORTIES ---
   if (
     combined.includes("uber eats") ||
     combined.includes("burger king") ||
@@ -737,6 +732,7 @@ export function categorizeLocally({
     combined.includes("dominos") ||
     combined.includes("subway") ||
     combined.includes("kfc") ||
+    combined.includes("big mamma") ||
     combined.includes("goodnews") ||
     combined.includes("good news") ||
     combined.includes("vic co") ||
@@ -745,13 +741,17 @@ export function categorizeLocally({
     combined.includes("supernature") ||
     combined.includes("ab copains") ||
     combined.includes("au chat qui") ||
-    /\b(pizza|kebab|tacos|sushi|brasserie|bistrot|bistro|cafe|bar|crous|tasty|restaurant|resto|cantine|danu|liebe|kisoro)\b/.test(combined)
+    combined.includes("pacha club") ||
+    combined.includes("pamela club") ||
+    combined.includes("fluctuart") ||
+    /\b(pizza|kebab|tacos|sushi|brasserie|bistrot|bistro|cafe|bar|crous|tasty|restaurant|resto|cantine|danu|liebe|kisoro|discotheque|boite de nuit|nightclub)\b/.test(
+      combined
+    )
   ) {
-    return { category: "Restos & Fast-Food", isSubscription: false, isInternalTransfer: false };
+    return makeResult("restaurants");
   }
 
-  // --- TÉLÉPHONIE & INTERNET (Abonnements & Forfaits) ---
-  // free mobile, freebox, orange, sosh, sfr, red by sfr, bouygues
+  // --- ABONNEMENTS (Télécoms & Internet) ---
   if (
     combined.includes("free mobile") ||
     combined.includes("freebox") ||
@@ -761,14 +761,13 @@ export function categorizeLocally({
     /\bsfr\b/.test(combined) ||
     (/\borange\b/.test(combined) &&
       !/\b(jus|fruit|fleur|marmelade|confiture|hotel|cafe)\b/.test(combined)) ||
-    (normLabel.includes("free") && (normLabel.includes("telecom") || normLabel.includes("mobile") || normLabel.includes("box")))
+    (normLabel.includes("free") &&
+      (normLabel.includes("telecom") || normLabel.includes("mobile") || normLabel.includes("box")))
   ) {
-    return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+    return makeResult("abonnements", { isSubscription: true });
   }
 
-  // --- SPORT, SANTÉ & BIEN-ÊTRE ---
-  // Sport -> Abonnements & Forfaits (avec isSubscription: true)
-  // basic-fit, basic fit, fitness park, on air, keep cool
+  // --- ABONNEMENTS (Sport) ---
   if (
     combined.includes("basic fit") ||
     combined.includes("basic-fit") ||
@@ -776,17 +775,17 @@ export function categorizeLocally({
     combined.includes("on air") ||
     combined.includes("keep cool")
   ) {
-    return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+    return makeResult("abonnements", { isSubscription: true });
   }
 
-  // Santé -> Santé & Soins
-  // pharmacie, doctolib, laboratoire, dentiste, optique, cpam, secu, ameli, kry.fr, livi
+  // --- SANTÉ ---
   if (
     combined.includes("pharmacie") ||
     combined.includes("doctolib") ||
     combined.includes("laboratoire") ||
     combined.includes("dentiste") ||
     combined.includes("optique") ||
+    combined.includes("optic 2000") ||
     combined.includes("livi") ||
     combined.includes("kry.fr") ||
     combined.includes("cpam") ||
@@ -794,13 +793,13 @@ export function categorizeLocally({
     combined.includes("secu") ||
     /\b(medecin|mutuelle|clinique|hopital)\b/.test(combined)
   ) {
-    return { category: "Santé & Soins", isSubscription: false, isInternalTransfer: false };
+    return makeResult("sante");
   }
 
-  // --- ABONNEMENTS, DIVERTISSEMENT & MÉDIAS ---
-  // netflix, spotify, apple.com/bill, apple, google play, youtube, disney, prime video, amazon prime, canal+, deezer, pathe, ugc, cinema
+  // --- ABONNEMENTS (Streaming, Cloud & Médias) ---
   if (
     combined.includes("apple.com/bill") ||
+    combined.includes("apple one") ||
     combined.includes("prime video") ||
     combined.includes("amazon prime") ||
     combined.includes("google play") ||
@@ -811,18 +810,14 @@ export function categorizeLocally({
     combined.includes("canal+") ||
     combined.includes("canal plus") ||
     combined.includes("deezer") ||
-    combined.includes("pathe") ||
-    combined.includes("ugc") ||
-    combined.includes("cinema") ||
     combined.includes("icloud") ||
     combined.includes("uber one") ||
     (/\bapple\b/.test(combined) && !combined.includes("apple store"))
   ) {
-    return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+    return makeResult("abonnements", { isSubscription: true });
   }
 
-  // --- SHOPPING, MODE & HIGH-TECH ---
-  // zara, h&m, uniqlo, asos, zalando, fnac, darty, boulanger, action, primark, ikea, leroy merlin
+  // --- SHOPPING ---
   if (
     combined.includes("leroy merlin") ||
     combined.includes("bricomarche") ||
@@ -845,11 +840,10 @@ export function categorizeLocally({
     combined.includes("amazon") ||
     /\b(boulanger|normal|tabac)\b/.test(combined)
   ) {
-    return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false };
+    return makeResult("shopping");
   }
 
-  // --- TRANSPORTS & MOBILITÉ ---
-  // sncf, ratp, ile-de-france mobilites, imagine r, navigo, transpole, ilevia, uber, bolt, total, totalenergies, bp, esso, shell, station, peage, aprr, sanef, vinci autoroutes, parking
+  // --- TRANSPORTS ---
   if (
     combined.includes("ile-de-france mobilites") ||
     combined.includes("vinci autoroutes") ||
@@ -863,6 +857,7 @@ export function categorizeLocally({
     combined.includes("idfm") ||
     combined.includes("navigo") ||
     combined.includes("imagine r") ||
+    combined.includes("air france") ||
     combined.includes("bolt") ||
     combined.includes("esso") ||
     combined.includes("shell") ||
@@ -872,64 +867,61 @@ export function categorizeLocally({
     combined.includes("station total") ||
     combined.includes("relais total") ||
     combined.includes("total contact") ||
-    (/\b(uber|bp|station|vinci)\b/.test(combined) && !combined.includes("uber eats") && !combined.includes("uber one"))
+    (/\b(uber|bp|station|vinci)\b/.test(combined) &&
+      !combined.includes("uber eats") &&
+      !combined.includes("uber one"))
   ) {
-    return { category: "Transports", isSubscription: false, isInternalTransfer: false };
+    return makeResult("transports");
   }
 
-
-  // --- SORTIES & SOIRÉES ---
+  // --- VIREMENTS PROCHES & REMBOURSEMENTS -> Autre ---
   if (
-    combined.includes("pacha club") ||
-    combined.includes("pamela club") ||
-    combined.includes("fluctuart") ||
-    combined.includes("shotgun") ||
-    combined.includes("centre de loisir") ||
-    /\b(discotheque|boite de nuit|nightclub)\b/.test(combined)
-  ) {
-    return { category: "Sorties & Soirées", isSubscription: false, isInternalTransfer: false };
-  }
-
-  // --- VIREMENTS PROCHES & REMBOURSEMENTS ---
-  if (
-    combined.includes("lydia") || 
-    combined.includes("paylib") || 
+    combined.includes("lydia") ||
+    combined.includes("paylib") ||
     combined.includes("vir inst") ||
     combined.includes("virement de ") ||
     combined.includes("remboursement") ||
     combined.includes("avoir")
   ) {
-    return { category: "Virements proches & Remboursements", isSubscription: false, isInternalTransfer: false };
+    return makeResult("autre");
   }
 
-  // 5. MOTS-CLÉS NORMES BOURSOBANK (catégories natives de la banque)
+  // 5. MOTS-CLÉS NORMES BOURSOBANK
   if (normCat) {
     if (normCat.includes("restaurant") || normCat.includes("bar") || normCat.includes("discotheque")) {
-      return { category: "Restos & Fast-Food", isSubscription: false, isInternalTransfer: false };
+      return makeResult("restaurants");
+    }
+    if (normCat.includes("loisir") || normCat.includes("cinema") || normCat.includes("spectacle")) {
+      return makeResult("loisirs");
     }
     if (normCat.includes("alimentation")) {
-      return { category: "Alimentation & Courses", isSubscription: false, isInternalTransfer: false };
+      return makeResult("courses");
     }
     if (normCat.includes("vetement") || normCat.includes("mobilier") || normCat.includes("decoration")) {
-      return { category: "Shopping & Mode", isSubscription: false, isInternalTransfer: false };
+      return makeResult("shopping");
     }
     if (normCat.includes("transport") || normCat.includes("taxi")) {
-      return { category: "Transports", isSubscription: false, isInternalTransfer: false };
+      return makeResult("transports");
     }
     if (normCat.includes("telephonie") || normCat.includes("club") || normCat.includes("association")) {
-      return { category: "Abonnements & Forfaits", isSubscription: true, isInternalTransfer: false };
+      return makeResult("abonnements", { isSubscription: true });
     }
     if (normCat.includes("medecin") || normCat.includes("frais medicaux") || normCat.includes("sante")) {
-      return { category: "Santé & Soins", isSubscription: false, isInternalTransfer: false };
+      return makeResult("sante");
     }
-    if (normCat.includes("virement emis") || normCat.includes("virement recu") || normCat.includes("don") || normCat.includes("cadeau")) {
-      return { category: "Virements proches & Remboursements", isSubscription: false, isInternalTransfer: false };
+    if (
+      normCat.includes("virement emis") ||
+      normCat.includes("virement recu") ||
+      normCat.includes("don") ||
+      normCat.includes("cadeau")
+    ) {
+      return makeResult("autre");
     }
     if (normCat.includes("allocation") || normCat.includes("salaire")) {
-      return { category: "Revenus & Aides", isSubscription: false, isInternalTransfer: false };
+      return makeResult("revenus");
     }
     if (normCat.includes("loyer") || normCat.includes("habitation")) {
-      return { category: "Logement & Maison", isSubscription: false, isInternalTransfer: false };
+      return makeResult("logement");
     }
   }
 
@@ -939,10 +931,8 @@ export function categorizeLocally({
     return mccMatch;
   }
 
-  // Opération non catégorisée localement -> Orpheline ("Autre")
-  return {
-    category: "Autre",
-    isSubscription: false,
-    isInternalTransfer: false,
-  };
+  // Fallback officiel unique : "Autre"
+  return makeResult("autre");
 }
+
+export { OFFICIAL_CATEGORIES };

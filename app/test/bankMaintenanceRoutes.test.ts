@@ -213,7 +213,7 @@ test("Recatégorisation : Mode simulation (dryRun: true par défaut) sans modifi
   assert.equal(data.recategorizedCount, 1);
   assert.equal(data.operations.length, 1);
   assert.equal(data.operations[0].previousCategory, "Autre");
-  assert.equal(data.operations[0].predictedCategory, "Alimentation & Courses");
+  assert.equal(data.operations[0].predictedCategory, "Courses");
 
   // VÉRIFICATION : Aucune modification écrite dans le store
   const updatedStore = readStore();
@@ -267,7 +267,7 @@ test("Recatégorisation : Modification réelle uniquement avec le paramètre exp
   const updatedStore = readStore();
   assert.equal(
     updatedStore[userId]?.transactions?.[0].type,
-    "Alimentation & Courses",
+    "Courses",
     "La catégorie doit être mise à jour en mode réel"
   );
   assert.ok(

@@ -1,0 +1,301 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  LayoutGrid,
+  ArrowLeftRight,
+  TrendingUp,
+  ChevronDown,
+  Calendar,
+  Settings,
+} from "lucide-react";
+import { usePeriod } from "@/components/PeriodProvider";
+import { useSettings } from "@/components/SettingsProvider";
+import { useBankSync, useFinance } from "@/components/FinanceProvider";
+import { SettingsModal, SettingsTabKey } from "@/components/SettingsModal";
+import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
+import { POPOVER_MOTION } from "@/lib/chartMotion";
+
+function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <mask
+        id="navbar_krona_mask"
+        style={{ maskType: "alpha" }}
+        maskUnits="userSpaceOnUse"
+        x="0"
+        y="0"
+        width="48"
+        height="48"
+      >
+        <rect width="48" height="48" fill="#D9D9D9" />
+      </mask>
+      <g mask="url(#navbar_krona_mask)">
+        <path
+          d="M23.2335 4.16299L31.7073 4.15991C31.4734 5.06138 31.1832 6.09483 30.8764 6.97572C30.1612 9.01702 29.2238 10.9732 28.0811 12.809C23.2291 20.5663 15.0014 24.8882 6.19107 26.485C6.55881 26.498 7.66306 26.3771 8.06439 26.3262C12.1265 25.812 16.0894 24.5393 19.7264 22.6791C27.3158 18.7973 32.5755 12.27 35.1642 4.16286L41.8804 4.16192L41.8784 8.71949C41.8778 10.2935 42.023 10.2165 41.3689 11.6459C37.9432 19.1315 30.5631 23.7696 23.0482 26.3872C20.5489 27.2392 17.9961 27.9243 15.4064 28.4386C15.8156 28.4593 16.3174 28.4463 16.7327 28.4461L19.0955 28.444C19.3018 28.4453 19.6022 28.4513 19.8052 28.4373C20.2254 28.4084 20.7343 28.2817 21.1481 28.1845C22.0767 27.9662 22.9981 27.7181 23.9109 27.4407C30.6382 25.4471 37.1473 22.1025 41.8911 16.8256C41.8668 17.1161 41.8804 17.5995 41.8804 17.9052L41.881 19.833C41.881 22.145 41.912 24.5319 41.881 26.8364C41.4741 27.2215 40.9507 27.6181 40.5006 27.9508C38.1977 29.6266 35.64 30.9189 32.926 31.7778C32.0348 32.0631 31.0969 32.2797 30.1875 32.4927C30.3673 32.5002 30.5666 32.4996 30.7471 32.4959C31.8072 32.4746 32.8894 32.5276 33.9465 32.4877C34.1433 32.9524 34.3337 33.5115 34.5164 33.9912L35.5438 36.6707L38.022 43.1516C37.126 43.1673 36.1987 43.1559 35.3009 43.1561L30.3568 43.1568C30.0538 42.5296 29.7815 41.8759 29.503 41.2375L28.3274 38.5546C27.663 37.0299 26.9362 35.4697 26.3006 33.9391L5.89478 33.9395L5.89686 22.9505C11.2806 21.8278 16.1931 19.0601 19.3992 14.5111C21.536 11.4794 22.8502 7.84619 23.2335 4.16299Z"
+          fill="currentColor"
+        />
+      </g>
+    </svg>
+  );
+}
+
+const NAV_ITEMS = [
+  { label: "Home", href: "/", icon: LayoutGrid },
+  { label: "Opérations", href: "/operations", icon: ArrowLeftRight },
+  { label: "Investissements", href: "/investments", icon: TrendingUp },
+] as const;
+
+export function TopNavbar() {
+  const pathname = usePathname();
+  const { selectedMonth, setSelectedMonth } = usePeriod();
+  const { settings } = useSettings();
+  const { availableMonths, accounts, bankSession, isLoading } = useFinance();
+  const {
+    isSyncingBank,
+    bankSyncError,
+    bankSyncWarnings,
+    consentDaysLeft,
+    refreshBank,
+    connectBank,
+    disconnectBank,
+  } = useBankSync();
+
+  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  const [bankMenuOpen, setBankMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabKey>("budget");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setMonthMenuOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMonthMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const currentOption =
+    availableMonths.find((opt) => opt.key === selectedMonth) ??
+    availableMonths[0];
+
+  function openSettings(tab: SettingsTabKey) {
+    setMonthMenuOpen(false);
+    setBankMenuOpen(false);
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }
+
+  return (
+    <>
+      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-[#101010]">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1920px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          {/* Left group: Logo + Navigation tabs */}
+          <div className="flex items-center gap-6 sm:gap-9">
+            <Link
+              href="/"
+              className="flex items-center gap-2 text-[#f5f5f5] shrink-0"
+            >
+              <KronaLogo className="h-[22px] w-[22px] text-[#f5f5f5]" />
+              <span className="font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-[#f5f5f5]">
+                krona
+              </span>
+            </Link>
+
+            <nav
+              aria-label="Navigation principale"
+              className="flex items-center gap-1.5 sm:gap-2"
+            >
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-2 rounded-[8px] px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-colors duration-200 ${
+                      isActive
+                        ? "bg-[#1c1c1e] text-[#f5f5f5]"
+                        : "text-[#a2a2a4] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 stroke-[1.75]" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Right group: Period Selector + Bank sync pill */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Period Selector */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setBankMenuOpen(false);
+                  setMonthMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={monthMenuOpen}
+                className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3.5 py-2 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+              >
+                <Calendar className="h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75]" />
+                <span>{currentOption?.pill ?? "Ce mois-ci"}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+                    monthMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {monthMenuOpen && (
+                  <motion.div
+                    {...POPOVER_MOTION}
+                    style={{ transformOrigin: "top right" }}
+                    className="absolute right-0 z-30 mt-2 max-h-72 w-48 overflow-y-auto no-scrollbar rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                  >
+                    {availableMonths.map((opt) => {
+                      const isSelected = opt.key === selectedMonth;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMonth(opt.key);
+                            setMonthMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
+                            isSelected
+                              ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
+                              : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {isSelected && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Bank Sync Pill + Anchored Pop-in */}
+            <div className="relative hidden sm:block">
+              {settings.bankConnected ? (
+                <button
+                  type="button"
+                  data-bank-status-pill="true"
+                  aria-expanded={bankMenuOpen}
+                  onClick={() => {
+                    setMonthMenuOpen(false);
+                    setBankMenuOpen((prev) => !prev);
+                  }}
+                  className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3.5 py-2 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
+                      bankSyncError
+                        ? "bg-[#ff6908]"
+                        : bankSyncWarnings.length > 0
+                          ? "bg-amber-400"
+                          : "bg-[#02d05c]"
+                    } ${isSyncingBank || isLoading ? "animate-pulse" : ""}`}
+                  />
+                  <span className="tabular-nums">
+                    {bankSession?.aspspName || "BoursoBank"} ·{" "}
+                    {isSyncingBank ? "Synchro…" : settings.bankLastSyncTime}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isSyncingBank}
+                  onClick={() => void connectBank()}
+                  className="flex items-center gap-2 rounded-[8px] bg-[#f5f5f5] px-3.5 py-2 text-[13px] font-medium text-[#101010] transition-opacity duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-[#101010]/40"
+                  />
+                  <span>
+                    {isSyncingBank ? "Connexion…" : "Connecter BoursoBank"}
+                  </span>
+                </button>
+              )}
+
+              <BankMenuPopover
+                isOpen={bankMenuOpen && settings.bankConnected}
+                onClose={() => setBankMenuOpen(false)}
+                bankName={bankSession?.aspspName || "BoursoBank"}
+                accountSummary={
+                  accounts.length > 0
+                    ? accounts.map((a) => a.name).join(" · ")
+                    : "Aucun sous-compte détecté"
+                }
+                consentDaysLeft={consentDaysLeft}
+                lastSyncTime={settings.bankLastSyncTime}
+                remainingRefreshes={settings.bankRefreshesRemaining}
+                isSyncing={isSyncingBank}
+                syncError={bankSyncError}
+                syncWarnings={bankSyncWarnings}
+                onRefresh={() => void refreshBank()}
+                onOpenSettings={() => openSettings("bank")}
+                onDisconnect={() => void disconnectBank()}
+              />
+            </div>
+
+            {/* Discrete Settings Gear Button */}
+            <button
+              type="button"
+              onClick={() => openSettings("budget")}
+              aria-label="Ouvrir les paramètres"
+              title="Paramètres"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5] active:scale-[0.98] cursor-pointer"
+            >
+              <Settings className="h-4 w-4 stroke-[1.75]" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        initialTab={settingsTab}
+      />
+    </>
+  );
+}

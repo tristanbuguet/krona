@@ -97,11 +97,11 @@ Pour les modales et tiroirs exigeant un focus exclusif, le rideau d'arrière-pla
   animate={{ opacity: 1 }}
   exit={{ opacity: 0 }}
   transition={{ duration: 0.2, ease: "easeOut" }}
-  className="absolute inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-md"
+  className="absolute inset-0 bg-black/28 backdrop-blur-[3px]"
 />
 ```
-- `bg-black/50 dark:bg-black/70` : Obscurcissement équilibré permettant de discerner la silhouette du tableau de bord.
-- `backdrop-blur-md` : Flou doux (12px) neutralisant les distractions textuelles sans alourdir le processeur graphique.
+- `bg-black/28` : Obscurcissement discret permettant de garder une bonne lecture de la page derrière.
+- `backdrop-blur-[3px]` : Flou léger neutralisant les distractions textuelles sans masquer le tableau de bord.
 
 > [!CAUTION]
 > **Règle absolue d'interdiction** : Il est strictement interdit d'appliquer un flou `backdrop-blur` ou une translucidité sur le fond de page (`main`, `body`) ou sur les cartes de contenu de base (`Card.tsx`). Le glassmorphism est un attribut exclusif de la couche de flottaison (*Surface Layer*).

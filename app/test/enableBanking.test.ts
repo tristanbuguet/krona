@@ -30,7 +30,7 @@ import { POST as handleSyncPost, dynamic as syncDynamic } from '../src/app/api/b
 import { dynamic as connectDynamic } from '../src/app/api/bank/connect/route';
 import { dynamic as callbackDynamic } from '../src/app/api/bank/callback/route';
 import { executeBankIngestionPipeline } from '../src/lib/bankPipeline';
-import { resolveBankRefreshQuota, formatRemainingRefreshLabel } from '../src/components/LinkedBankMenuPopover';
+import { resolveBankRefreshQuota, formatRemainingRefreshLabel } from '../src/lib/enableBanking';
 import { mergeTransactionsLossless } from '../src/lib/cloudSync';
 import { normalizeText } from '../src/lib/categorization';
 import type { Transaction, AccountInfo } from '../src/lib/types';
@@ -322,11 +322,11 @@ test('Enable Banking Pipeline : executeBankIngestionPipeline active le repli san
   // Vérifier la catégorisation standard
   const salary = result.deduplicatedNewTransactions.find((t) => t.name.includes('Salaire'));
   assert.ok(salary);
-  assert.equal(salary.type, 'Revenus & Aides');
+  assert.equal(salary.type, 'Revenus');
 
   const food = result.deduplicatedNewTransactions.find((t) => t.name.includes('Carrefour'));
   assert.ok(food);
-  assert.equal(food.type, 'Alimentation & Courses');
+  assert.equal(food.type, 'Courses');
 
   const train = result.deduplicatedNewTransactions.find((t) => t.name.toLowerCase().includes('sncf'));
   assert.ok(train);
@@ -446,7 +446,7 @@ test('Enable Banking : nettoyage des libellés carte BoursoBank Open Banking et 
 
   const upgraded = pipelineRes.allMergedTransactions.find((t) => t.id === 'eb_stale_1');
   assert.ok(upgraded);
-  assert.equal(upgraded.type, 'Restos & Fast-Food');
+  assert.equal(upgraded.type, 'Restaurants & Sorties');
   assert.equal(upgraded.account, 'BoursoBank (Sandbox)');
 });
 
@@ -815,11 +815,11 @@ test('Enable Banking Pipeline : Catégorisation IA ciblée (seules les opératio
     for (const it of items) {
       const lower = it.label.toLowerCase();
       if (lower.includes('bio c bon')) {
-        result.set(it.id, 'Alimentation & Courses');
+        result.set(it.id, 'Courses');
       } else if (lower.includes('lime riders')) {
         result.set(it.id, 'Transports');
       } else if (lower.includes('la bonne franquette')) {
-        result.set(it.id, 'Restos & Fast-Food');
+        result.set(it.id, 'Restaurants & Sorties');
       } else {
         result.set(it.id, 'Autre');
       }
@@ -852,7 +852,7 @@ test('Enable Banking Pipeline : Catégorisation IA ciblée (seules les opératio
   // C. Vérification de l'application des catégories dans deduplicatedNewTransactions :
   const coursesTx = res.deduplicatedNewTransactions.find((t) => t.id === 'eb_tx_courses');
   assert.ok(coursesTx);
-  assert.equal(coursesTx.type, 'Alimentation & Courses');
+  assert.equal(coursesTx.type, 'Courses');
 
   const transportsTx = res.deduplicatedNewTransactions.find((t) => t.id === 'eb_tx_transports');
   assert.ok(transportsTx);
@@ -860,11 +860,11 @@ test('Enable Banking Pipeline : Catégorisation IA ciblée (seules les opératio
 
   const restoTx = res.deduplicatedNewTransactions.find((t) => t.id === 'eb_tx_resto');
   assert.ok(restoTx);
-  assert.equal(restoTx.type, 'Restos & Fast-Food');
+  assert.equal(restoTx.type, 'Restaurants & Sorties');
 
   const monoprixTx = res.deduplicatedNewTransactions.find((t) => t.id === 'eb_tx_monoprix');
   assert.ok(monoprixTx);
-  assert.equal(monoprixTx.type, 'Alimentation & Courses'); // Résolu localement par Regex
+  assert.equal(monoprixTx.type, 'Courses'); // Résolu localement par Regex
 
   // D. Seul l'inconnu reste en « Autre »
   const inconnuTx = res.deduplicatedNewTransactions.find((t) => t.id === 'eb_tx_inconnu');
@@ -872,9 +872,9 @@ test('Enable Banking Pipeline : Catégorisation IA ciblée (seules les opératio
   assert.equal(inconnuTx.type, 'Autre');
 
   // E. Vérification que le dictionnaire d'apprentissage a mémorisé les commerçants catégorisés par l'IA
-  assert.equal(res.learningRules['Bio C Bon']?.categorie, 'Alimentation & Courses');
+  assert.equal(res.learningRules['Bio C Bon']?.categorie, 'Courses');
   assert.equal(res.learningRules['Lime Riders']?.categorie, 'Transports');
-  assert.equal(res.learningRules['La Bonne Franquette']?.categorie, 'Restos & Fast-Food');
+  assert.equal(res.learningRules['La Bonne Franquette']?.categorie, 'Restaurants & Sorties');
   assert.equal(res.learningRules['Marchand Inconnu Xyz99'], undefined);
 });
 
@@ -1065,7 +1065,7 @@ test('Enable Banking POST /api/bank/sync : enchaîne synchronisation BoursoBank,
 
       // Opération catégorisée et dédupliquée (toujours 1 seule opération malgré 4 appels)
       assert.equal(payload.allTransactions.length, 1);
-      assert.equal(payload.allTransactions[0].type, 'Alimentation & Courses');
+      assert.equal(payload.allTransactions[0].type, 'Courses');
 
       currentTimestamps = payload.refreshQuota.timestamps;
     }

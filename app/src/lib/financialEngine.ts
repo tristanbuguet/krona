@@ -1,0 +1,1042 @@
+import { CATEGORIES, CategoryKey, resolveCategoryKey } from "./categories";
+import {
+  formatDayGroupLabel,
+  formatDayShort,
+  formatMonthLabel,
+  formatPercent,
+  formatRelativeDayLabel,
+  formatShortMonthLabel,
+  roundPercentagesTo100,
+} from "./format";
+import type {
+  AccountFilterKey,
+  CashflowPoint,
+  CategoryUtilizationItem,
+  EnvelopeSummaryItem,
+  HomeComputedData,
+  InvestmentsComputedData,
+  MonthKey,
+  MonthOption,
+  OperationItem,
+  OperationsComputedMeta,
+  SubscriptionItem,
+} from "./financeTypes";
+import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData";
+import {
+  type AccountInfo,
+  type KronaSettings,
+  type OperationOverrideMap,
+  type Transaction,
+  isInternalTransferTransaction,
+} from "./types";
+
+function round2(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
+function normalizeMatch(value: string): string {
+  return (value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+export function isValidMonthKey(key: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
+}
+
+export function getDaysInMonth(monthKey: MonthKey): number {
+  if (!isValidMonthKey(monthKey)) return 30;
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+}
+
+export function shiftMonthKey(monthKey: MonthKey, deltaMonths: number): MonthKey {
+  if (!isValidMonthKey(monthKey)) return monthKey;
+  const [y, m] = monthKey.split("-").map(Number);
+  const d = new Date(y, m - 1 + deltaMonths, 1);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${yyyy}-${mm}`;
+}
+
+export function getAvailableMonths(
+  transactions: readonly Transaction[],
+  fallbackCurrentMonth: MonthKey
+): MonthOption[] {
+  const monthSet = new Set<string>();
+  for (const tx of transactions) {
+    const m = tx.month || (tx.date ? tx.date.slice(0, 7) : "");
+    if (isValidMonthKey(m)) {
+      monthSet.add(m);
+    }
+  }
+  if (monthSet.size === 0 && isValidMonthKey(fallbackCurrentMonth)) {
+    monthSet.add(fallbackCurrentMonth);
+  }
+
+  const sorted = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+  const latestMonth = sorted[0] ?? fallbackCurrentMonth;
+
+  return sorted.map((key) => ({
+    key,
+    label: formatMonthLabel(key),
+    pill: key === latestMonth ? "Ce mois-ci" : formatMonthLabel(key),
+    shortLabel: formatShortMonthLabel(key),
+  }));
+}
+
+export function applyOperationOverrides(
+  transactions: readonly Transaction[],
+  overrides?: OperationOverrideMap
+): Transaction[] {
+  if (!overrides || Object.keys(overrides).length === 0) {
+    return [...transactions];
+  }
+  return transactions.map((tx) => {
+    const ov = overrides[tx.id];
+    if (!ov) return tx;
+    const categoryKey = ov.categoryKey ?? tx.categoryKey ?? resolveCategoryKey(tx.type);
+    const label = CATEGORIES[categoryKey].label;
+    return {
+      ...tx,
+      name: ov.name?.trim() || tx.name,
+      categoryKey,
+      type: label,
+      isSubscription:
+        categoryKey === "abonnements" ? true : tx.isSubscription && categoryKey !== "autre",
+      updatedAt: ov.updatedAt,
+    };
+  });
+}
+
+export function isTransactionExcluded(
+  tx: Transaction,
+  exclusionRules: readonly string[]
+): boolean {
+  return isInternalTransferTransaction(tx, exclusionRules);
+}
+
+export function resolveTransactionCategoryKey(tx: Transaction): CategoryKey {
+  if (tx.categoryKey && CATEGORIES[tx.categoryKey]) {
+    return tx.categoryKey;
+  }
+  return resolveCategoryKey(tx.type);
+}
+
+export function toOperationItems(
+  transactions: readonly Transaction[],
+  monthKey: MonthKey,
+  exclusionRules: readonly string[],
+  referenceDateIso: string
+): OperationItem[] {
+  return transactions
+    .filter((tx) => (tx.month || tx.date.slice(0, 7)) === monthKey)
+    .map((tx) => {
+      const categoryKey = resolveTransactionCategoryKey(tx);
+      const accountId = tx.accountId || tx.bankAccountHash || tx.bankAccountUid || "courant";
+      const accountLabel =
+        tx.account || (accountId === "carte" ? "Carte Bourso" : "Compte courant");
+      return {
+        id: tx.id,
+        merchant: tx.name,
+        categoryKey,
+        dateIso: tx.date,
+        dateGroupLabel: formatDayGroupLabel(tx.date, referenceDateIso),
+        relativeDayLabel: formatRelativeDayLabel(tx.date, referenceDateIso),
+        month: monthKey,
+        amount: round2(tx.amount),
+        isCredit: tx.amount > 0,
+        isExcluded: isTransactionExcluded(tx, exclusionRules),
+        isSubscription: Boolean(tx.isSubscription || categoryKey === "abonnements"),
+        accountId,
+        accountLabel,
+      };
+    })
+    .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+}
+
+const FIXED_CHARGE_SYNONYMS: Record<string, string[]> = {
+  loyer: ["loyer", "bail", "foncier", "agence", "habitation"],
+  assurance: ["assurance", "axa", "maif", "macif", "allianz", "gmf", "matmut", "mutuelle"],
+  emprunt: ["emprunt", "credit", "pret", "echeance", "mensualite"],
+  internet: ["internet", "fibre", "orange", "freebox", "sfr", "bouygues"],
+  electricite: ["electricite", "edf", "engie", "totalenergies", "gaz"],
+};
+
+function isFixedChargeAlreadyPaid(
+  chargeLabel: string,
+  monthDebits: readonly Transaction[]
+): boolean {
+  const normCharge = normalizeMatch(chargeLabel);
+  if (!normCharge) return false;
+
+  const keywords = new Set<string>([normCharge]);
+  for (const token of normCharge.split(/\s+/)) {
+    if (token.length >= 3) keywords.add(token);
+  }
+  for (const [stem, aliases] of Object.entries(FIXED_CHARGE_SYNONYMS)) {
+    if (normCharge.includes(stem)) {
+      for (const alias of aliases) keywords.add(alias);
+    }
+  }
+
+  return monthDebits.some((tx) => {
+    const haystack = normalizeMatch(`${tx.name} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
+    for (const kw of keywords) {
+      if (haystack.includes(kw)) return true;
+    }
+    return false;
+  });
+}
+
+export function computeRemainingFixedCharges(
+  monthTransactions: readonly Transaction[],
+  settings: KronaSettings,
+  isCurrentMonth: boolean,
+  exclusionRules: readonly string[]
+): number {
+  if (!isCurrentMonth || settings.fixedCharges.length === 0) {
+    return 0;
+  }
+  const activeDebits = monthTransactions.filter(
+    (tx) => tx.amount < 0 && !isTransactionExcluded(tx, exclusionRules)
+  );
+
+  let remaining = 0;
+  for (const charge of settings.fixedCharges) {
+    if (charge.amount <= 0) continue;
+    if (!isFixedChargeAlreadyPaid(charge.label, activeDebits)) {
+      remaining += charge.amount;
+    }
+  }
+  return round2(remaining);
+}
+
+export interface MonthFinancialSummary {
+  monthKey: MonthKey;
+  revenus: number;
+  depenses: number;
+  cashflowNet: number;
+  remainingFixedCharges: number;
+  resteAVivre: number;
+  savingsRate: number;
+  daysInMonth: number;
+  elapsedDays: number;
+  isCurrentMonth: boolean;
+  dailyAverage: number;
+  categoryTotals: Map<CategoryKey, number>;
+}
+
+export function computeMonthSummary(
+  transactions: readonly Transaction[],
+  monthKey: MonthKey,
+  settings: KronaSettings,
+  currentMonthKey: MonthKey,
+  referenceDateIso: string,
+  accountFilter: AccountFilterKey = "all"
+): MonthFinancialSummary {
+  const daysInMonth = getDaysInMonth(monthKey);
+  const isCurrentMonth = monthKey === currentMonthKey;
+  const parsedDay = Number(referenceDateIso.slice(8, 10));
+  const elapsedDays =
+    isCurrentMonth && Number.isFinite(parsedDay) && parsedDay >= 1
+      ? Math.min(daysInMonth, parsedDay)
+      : daysInMonth;
+
+  const monthTxs = transactions.filter((tx) => {
+    const m = tx.month || (tx.date ? tx.date.slice(0, 7) : "");
+    if (m !== monthKey) return false;
+    if (accountFilter !== "all") {
+      const accId = tx.accountId || tx.bankAccountHash || tx.bankAccountUid || "courant";
+      if (accId !== accountFilter) return false;
+    }
+    return true;
+  });
+
+  let revenus = 0;
+  let depenses = 0;
+  const categoryTotals = new Map<CategoryKey, number>();
+
+  for (const tx of monthTxs) {
+    if (isTransactionExcluded(tx, settings.exclusionRules)) continue;
+    if (tx.amount > 0) {
+      revenus += tx.amount;
+    } else if (tx.amount < 0) {
+      const absAmt = Math.abs(tx.amount);
+      depenses += absAmt;
+      const catKey = resolveTransactionCategoryKey(tx);
+      if (catKey !== "revenus") {
+        categoryTotals.set(catKey, round2((categoryTotals.get(catKey) ?? 0) + absAmt));
+      }
+    }
+  }
+
+  revenus = round2(revenus);
+  depenses = round2(depenses);
+  const cashflowNet = round2(revenus - depenses);
+  const savingsRate = revenus > 0 ? Math.round(((cashflowNet / revenus) * 100) * 10) / 10 : 0;
+
+  const remainingFixedCharges = computeRemainingFixedCharges(
+    monthTxs,
+    settings,
+    isCurrentMonth,
+    settings.exclusionRules
+  );
+  const resteAVivre = round2(cashflowNet - remainingFixedCharges);
+  const dailyAverage = elapsedDays > 0 ? round2(depenses / elapsedDays) : 0;
+
+  return {
+    monthKey,
+    revenus,
+    depenses,
+    cashflowNet,
+    remainingFixedCharges,
+    resteAVivre,
+    savingsRate,
+    daysInMonth,
+    elapsedDays,
+    isCurrentMonth,
+    dailyAverage,
+    categoryTotals,
+  };
+}
+
+function formatSignedDeltaPercent(current: number, previous: number): string {
+  if (previous === 0) return "0,0 %";
+  const pct = ((current - previous) / Math.abs(previous)) * 100;
+  const sign = pct >= 0 ? "+" : "-";
+  return `${sign}${formatPercent(Math.abs(pct), 1)}`;
+}
+
+function resolveSubscriptionBrand(name: string): { brandKey: string; accentColor: string } {
+  const lower = name.toLowerCase();
+  if (lower.includes("spotify")) return { brandKey: "spotify", accentColor: "#1DB954" };
+  if (lower.includes("apple one")) return { brandKey: "apple-one", accentColor: "#f5f5f5" };
+  if (lower.includes("icloud")) return { brandKey: "icloud", accentColor: "#38bdf8" };
+  if (lower.includes("basic-fit") || lower.includes("basic fit")) {
+    return { brandKey: "basic-fit", accentColor: "#ff6908" };
+  }
+  if (lower.includes("netflix")) return { brandKey: "netflix", accentColor: "#E50914" };
+  if (lower.includes("chatgpt") || lower.includes("openai")) {
+    return { brandKey: "chatgpt", accentColor: "#10A37F" };
+  }
+  return { brandKey: lower, accentColor: CATEGORIES.abonnements.color };
+}
+
+function computeNextPaymentLabel(dateIso: string, isCurrentMonth: boolean): string {
+  const day = Number(dateIso.slice(8, 10));
+  const month = Number(dateIso.slice(5, 7));
+  const year = Number(dateIso.slice(0, 4));
+  if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year)) {
+    return dateIso;
+  }
+  if (!isCurrentMonth) {
+    return `Prélevé le ${formatDayShort(dateIso)}`;
+  }
+  const nextDate = new Date(year, month, day);
+  const nextIso = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return `Prochain paiement : ${formatDayShort(nextIso)}`;
+}
+
+function buildDailyCashflowHistogram(
+  transactions: readonly Transaction[],
+  monthKey: MonthKey,
+  exclusionRules: readonly string[]
+): { histogram: number[]; highlightStart: number; highlightEnd: number } {
+  const days = getDaysInMonth(monthKey);
+  const dailySpend = new Array<number>(days).fill(0);
+  for (const tx of transactions) {
+    if ((tx.month || tx.date.slice(0, 7)) !== monthKey) continue;
+    if (tx.amount >= 0 || isTransactionExcluded(tx, exclusionRules)) continue;
+    const d = Number(tx.date.slice(8, 10));
+    if (Number.isFinite(d) && d >= 1 && d <= days) {
+      dailySpend[d - 1] += Math.abs(tx.amount);
+    }
+  }
+  // Normalise en 36 barres visuelles cohérentes avec la hauteur du micro-graphe
+  const bars: number[] = [];
+  const totalBars = 36;
+  const maxDaySpend = Math.max(...dailySpend, 1);
+  for (let i = 0; i < totalBars; i++) {
+    const dayIdx = Math.min(days - 1, Math.floor((i / totalBars) * days));
+    const ratio = dailySpend[dayIdx] / maxDaySpend;
+    bars.push(Math.round(10 + ratio * 32));
+  }
+  return {
+    histogram: bars,
+    highlightStart: 17,
+    highlightEnd: 34,
+  };
+}
+
+function buildDotMatrixFromSeries(values: readonly number[]): {
+  dotMatrix: number[];
+  highlightStart: number;
+  highlightEnd: number;
+} {
+  const cols = 36;
+  if (values.length === 0) {
+    return {
+      dotMatrix: new Array(cols).fill(2),
+      highlightStart: 15,
+      highlightEnd: 23,
+    };
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, 1);
+  const matrix: number[] = [];
+  for (let i = 0; i < cols; i++) {
+    const srcIdx = Math.min(
+      values.length - 1,
+      Math.floor((i / Math.max(cols - 1, 1)) * (values.length - 1))
+    );
+    const norm = (values[srcIdx] - min) / span;
+    matrix.push(Math.max(1, Math.min(5, Math.round(1 + norm * 4))));
+  }
+  return {
+    dotMatrix: matrix,
+    highlightStart: 22,
+    highlightEnd: 34,
+  };
+}
+
+const EMPTY_INVESTMENTS_SEED: SeedInvestmentsMonth = {
+  positions: [],
+  dcaInvested: 0,
+  dcaHistory: [],
+  latentGainHistory: [],
+  perf30d: [],
+  evolution: {
+    "1m": { subtitle: "Valorisation et capital investi · 30 derniers jours", deltaPct: 0, points: [] },
+    "6m": { subtitle: "Valorisation et capital investi · 6 derniers mois", deltaPct: 0, points: [] },
+    "1a": { subtitle: "Valorisation et capital investi · 12 derniers mois", deltaPct: 0, points: [] },
+    max: { subtitle: "Valorisation et capital investi · Depuis l'ouverture", deltaPct: 0, points: [] },
+  },
+  homeRanges: {
+    "5j": { points: [], labels: [] },
+    "1m": { points: [], labels: [] },
+    "1a": { points: [], labels: [] },
+  },
+  newsSets: [],
+  updatedLabel: "Aucune donnée",
+};
+
+const ENVELOPE_COLORS_DEFAULT: Record<string, string> = {
+  pea: "#4566ff",
+  "trade-republic": "#a163f0",
+};
+
+const ENVELOPE_PALETTE = [
+  "#4566ff",
+  "#a163f0",
+  "#02d05c",
+  "#ff9008",
+  "#38bdf8",
+  "#f43f5e",
+  "#eab308",
+];
+
+function resolveInvestmentsMonthSeed(
+  monthKey: MonthKey,
+  investmentsByMonth: Record<MonthKey, SeedInvestmentsMonth> = SEED_INVESTMENTS_BY_MONTH
+): SeedInvestmentsMonth {
+  if (investmentsByMonth[monthKey]) {
+    return investmentsByMonth[monthKey];
+  }
+  const keys = Object.keys(investmentsByMonth).sort((a, b) => b.localeCompare(a));
+  return (keys[0] ? investmentsByMonth[keys[0]] : undefined) ?? EMPTY_INVESTMENTS_SEED;
+}
+
+export function computeInvestmentsData({
+  selectedMonth,
+  settings,
+  investmentsByMonth = SEED_INVESTMENTS_BY_MONTH,
+}: {
+  selectedMonth: MonthKey;
+  settings: KronaSettings;
+  investmentsByMonth?: Record<MonthKey, SeedInvestmentsMonth>;
+}): InvestmentsComputedData {
+  const seed = resolveInvestmentsMonthSeed(selectedMonth, investmentsByMonth);
+  const positions = seed.positions;
+
+  const patrimoineValue = round2(positions.reduce((sum, p) => sum + p.value, 0));
+  const capitalValue = round2(positions.reduce((sum, p) => sum + p.invested, 0));
+  const latentValue = round2(patrimoineValue - capitalValue);
+  const latentPct =
+    capitalValue > 0 ? Math.round(((latentValue / capitalValue) * 100) * 10) / 10 : 0;
+
+  // Regroupement dynamique par enveloppe (compatible avec tout futur courtier / API)
+  const envelopeMap = new Map<string, { label: string; amount: number }>();
+  for (const pos of positions) {
+    const envId = pos.envelope || "autre";
+    const envLabel = pos.envelopeLabel || pos.envelope || "Autre";
+    const prev = envelopeMap.get(envId);
+    if (prev) {
+      prev.amount = round2(prev.amount + pos.value);
+    } else {
+      envelopeMap.set(envId, { label: envLabel, amount: round2(pos.value) });
+    }
+  }
+  const envelopeEntries = Array.from(envelopeMap.entries()).sort(
+    (a, b) => b[1].amount - a[1].amount
+  );
+  const envelopeShares = roundPercentagesTo100(
+    envelopeEntries.map(([, e]) => e.amount),
+    0
+  );
+  const envelopes: EnvelopeSummaryItem[] = envelopeEntries.map(([id, entry], idx) => ({
+    id,
+    label: entry.label,
+    amount: entry.amount,
+    sharePct: envelopeShares[idx] ?? 0,
+    color: ENVELOPE_COLORS_DEFAULT[id] ?? ENVELOPE_PALETTE[idx % ENVELOPE_PALETTE.length],
+  }));
+  const envelopeOptions = [
+    { key: "all", label: "Tous" },
+    ...envelopeEntries.map(([id, entry]) => ({
+      key: id,
+      label: entry.label,
+    })),
+  ];
+
+  const perfPoints = seed.perf30d;
+  const perfStart = perfPoints[0]?.value ?? patrimoineValue;
+  const perfEnd = perfPoints[perfPoints.length - 1]?.value ?? patrimoineValue;
+  const perfAmountDelta = round2(perfEnd - perfStart);
+  const perfPct =
+    perfStart > 0 ? Math.round(((perfAmountDelta / perfStart) * 100) * 10) / 10 : 0;
+
+  const yearlyDeltaPct = seed.evolution["1a"]?.deltaPct ?? 0;
+  const yearlyDelta = `${yearlyDeltaPct >= 0 ? "+" : "-"}${formatPercent(Math.abs(yearlyDeltaPct), 1)}`;
+
+  const investedSeries = seed.evolution["1a"]?.points.map((p) => p.invested) ?? [];
+  const capitalDots =
+    positions.length === 0 && investedSeries.length === 0
+      ? { dotMatrix: [], highlightStart: 0, highlightEnd: 0 }
+      : buildDotMatrixFromSeries(
+          investedSeries.length > 0 ? investedSeries : [capitalValue]
+        );
+
+  const dcaHistory = seed.dcaHistory.map((item, idx) =>
+    idx === seed.dcaHistory.length - 1
+      ? { ...item, planned: settings.monthlyDcaGoal }
+      : item
+  );
+
+  return {
+    key: selectedMonth,
+    monthLabel: formatMonthLabel(selectedMonth),
+    patrimoineInvesti: {
+      value: patrimoineValue,
+      yearlyDelta,
+    },
+    plusValueLatente: {
+      value: latentValue,
+      percent: latentPct,
+      history: seed.latentGainHistory,
+    },
+    capitalInvesti: {
+      value: capitalValue,
+      monthsCount: positions.length > 0 ? 34 : 0,
+      ...capitalDots,
+    },
+    performance30j: {
+      percent: perfPct,
+      amountDelta: perfAmountDelta,
+      sparkline: perfPoints,
+    },
+    evolution: seed.evolution,
+    positions,
+    envelopes,
+    envelopeOptions,
+    dca: {
+      monthLabel: formatMonthLabel(selectedMonth),
+      planned: settings.monthlyDcaGoal,
+      invested: seed.dcaInvested,
+      history: dcaHistory,
+    },
+    newsSets: seed.newsSets,
+    updatedLabel: seed.updatedLabel,
+  };
+}
+
+export function computeOperationsMeta({
+  transactions,
+  settings,
+  selectedMonth,
+  currentMonthKey,
+  referenceDateIso,
+}: {
+  transactions: readonly Transaction[];
+  settings: KronaSettings;
+  selectedMonth: MonthKey;
+  currentMonthKey: MonthKey;
+  referenceDateIso: string;
+}): OperationsComputedMeta {
+  const current = computeMonthSummary(
+    transactions,
+    selectedMonth,
+    settings,
+    currentMonthKey,
+    referenceDateIso
+  );
+  const prevKey = shiftMonthKey(selectedMonth, -1);
+  const prev = computeMonthSummary(
+    transactions,
+    prevKey,
+    settings,
+    currentMonthKey,
+    referenceDateIso
+  );
+
+  const monthDebits = transactions.filter(
+    (tx) =>
+      (tx.month || tx.date.slice(0, 7)) === selectedMonth &&
+      tx.amount < 0 &&
+      !isTransactionExcluded(tx, settings.exclusionRules)
+  );
+
+  const shortM = formatShortMonthLabel(selectedMonth).toLowerCase();
+  const sBounds = [
+    { label: "S1", start: 1, end: 7 },
+    { label: "S2", start: 8, end: 14 },
+    { label: "S3", start: 15, end: 21 },
+    { label: "S4", start: 22, end: current.daysInMonth },
+  ];
+
+  const weeklyExpenses = sBounds.map((b) => {
+    const amount = monthDebits.reduce((sum, tx) => {
+      const day = Number(tx.date.slice(8, 10));
+      return day >= b.start && day <= b.end ? sum + Math.abs(tx.amount) : sum;
+    }, 0);
+    return {
+      label: b.label,
+      rangeLabel: `${b.start} – ${b.end} ${shortM}`,
+      amount: round2(amount),
+    };
+  });
+
+  const hasTransactions = transactions.length > 0;
+
+  const dailyBuckets = new Map<number, number>();
+  for (let d = 1; d <= current.elapsedDays; d++) {
+    dailyBuckets.set(d, 0);
+  }
+  for (const tx of monthDebits) {
+    const d = Number(tx.date.slice(8, 10));
+    if (d >= 1 && d <= current.elapsedDays) {
+      dailyBuckets.set(d, round2((dailyBuckets.get(d) ?? 0) + Math.abs(tx.amount)));
+    }
+  }
+  const dailySpendSeries = hasTransactions
+    ? Array.from(dailyBuckets.entries()).map(([day, amount]) => ({
+        day,
+        dateIso: `${selectedMonth}-${String(day).padStart(2, "0")}`,
+        amount,
+      }))
+    : [];
+
+  const cashflowHistory: Array<{ monthKey: MonthKey; label: string; net: number }> = [];
+  if (hasTransactions) {
+    for (let offset = -5; offset <= 0; offset++) {
+      const mk = shiftMonthKey(selectedMonth, offset);
+      const sum = computeMonthSummary(
+        transactions,
+        mk,
+        settings,
+        currentMonthKey,
+        referenceDateIso
+      );
+      cashflowHistory.push({
+        monthKey: mk,
+        label: formatShortMonthLabel(mk),
+        net: round2(sum.cashflowNet),
+      });
+    }
+  }
+
+  return {
+    daysInMonth: current.daysInMonth,
+    elapsedDays: current.elapsedDays,
+    isCurrentMonth: current.isCurrentMonth,
+    revenusDelta: formatSignedDeltaPercent(current.revenus, prev.revenus),
+    depensesDelta: formatSignedDeltaPercent(current.depenses, prev.depenses),
+    dailyDelta: formatSignedDeltaPercent(current.dailyAverage, prev.dailyAverage),
+    cashflowDelta: formatSignedDeltaPercent(current.cashflowNet, prev.cashflowNet),
+    weeklyExpenses: hasTransactions ? weeklyExpenses : [],
+    dailySpendSeries,
+    cashflowHistory,
+  };
+}
+
+export function computeHomeData({
+  transactions,
+  accounts,
+  investmentsByMonth = SEED_INVESTMENTS_BY_MONTH,
+  settings,
+  selectedMonth,
+  currentMonthKey,
+  referenceDateIso,
+}: {
+  transactions: readonly Transaction[];
+  accounts: readonly AccountInfo[];
+  investmentsByMonth?: Record<MonthKey, SeedInvestmentsMonth>;
+  settings: KronaSettings;
+  selectedMonth: MonthKey;
+  currentMonthKey: MonthKey;
+  referenceDateIso: string;
+}): HomeComputedData {
+  const current = computeMonthSummary(
+    transactions,
+    selectedMonth,
+    settings,
+    currentMonthKey,
+    referenceDateIso
+  );
+  const prevKey = shiftMonthKey(selectedMonth, -1);
+  const prev = computeMonthSummary(
+    transactions,
+    prevKey,
+    settings,
+    currentMonthKey,
+    referenceDateIso
+  );
+
+  const investmentsData = computeInvestmentsData({
+    selectedMonth,
+    settings,
+    investmentsByMonth,
+  });
+
+  // Liquidités totales depuis les comptes actifs, ajustées par les flux nets entre selectedMonth et currentMonthKey
+  const baseLiquidities = accounts.reduce(
+    (sum, acc) => sum + (Number.isFinite(acc.initialBalance) ? acc.initialBalance! : 0),
+    0
+  );
+  let liquiditiesAdjustment = 0;
+  if (selectedMonth < currentMonthKey) {
+    let cursor = shiftMonthKey(selectedMonth, 1);
+    let safety = 0;
+    while (cursor <= currentMonthKey && safety < 24) {
+      const mSummary = computeMonthSummary(
+        transactions,
+        cursor,
+        settings,
+        currentMonthKey,
+        referenceDateIso
+      );
+      liquiditiesAdjustment += mSummary.cashflowNet;
+      cursor = shiftMonthKey(cursor, 1);
+      safety++;
+    }
+  }
+  const monthLiquidities = round2(baseLiquidities - liquiditiesAdjustment);
+  const patrimoineNetValue = round2(monthLiquidities + investmentsData.patrimoineInvesti.value);
+
+  const prevInvestments = computeInvestmentsData({
+    selectedMonth: prevKey,
+    settings,
+    investmentsByMonth,
+  });
+  const prevLiquidities = round2(monthLiquidities - current.cashflowNet);
+  const prevPatrimoineNet = round2(prevLiquidities + prevInvestments.patrimoineInvesti.value);
+
+  // Séries Cashflow 6m & 1y dérivées des mêmes transactions
+  const buildCashflowSeries = (monthsCount: number): CashflowPoint[] => {
+    const pts: CashflowPoint[] = [];
+    for (let i = -(monthsCount - 1); i <= 0; i++) {
+      const mk = shiftMonthKey(selectedMonth, i);
+      const s = computeMonthSummary(
+        transactions,
+        mk,
+        settings,
+        currentMonthKey,
+        referenceDateIso
+      );
+      pts.push({
+        monthKey: mk,
+        month: formatShortMonthLabel(mk),
+        fullLabel: formatMonthLabel(mk),
+        revenus: s.revenus,
+        depenses: s.depenses,
+        net: s.cashflowNet,
+      });
+    }
+    return pts;
+  };
+
+  const hasTransactions = transactions.length > 0;
+
+  const series1y = hasTransactions ? buildCashflowSeries(12) : [];
+  const series6m = hasTransactions ? series1y.slice(-6) : [];
+  const savingsSparkline = hasTransactions
+    ? series1y.slice(-10).map((p) =>
+        p.revenus > 0 ? Math.round(((p.net / p.revenus) * 100) * 10) / 10 : 0
+      )
+    : [];
+
+  // Segments de dépenses (toutes les catégories dépensières du mois, somme = 100 %)
+  const sortedCatEntries = Array.from(current.categoryTotals.entries())
+    .filter(([, spent]) => spent > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const segmentRoundedPcts = roundPercentagesTo100(
+    sortedCatEntries.map(([, spent]) => spent),
+    0
+  );
+  const depenseSegments = sortedCatEntries.map(([catKey, spent], idx) => ({
+    id: catKey,
+    label: CATEGORIES[catKey].label,
+    spent,
+    sharePct: segmentRoundedPcts[idx] ?? 0,
+    color: CATEGORIES[catKey].color,
+  }));
+
+  // Options de comptes et Top 4 catégories par compte (part des dépenses du compte sélectionné, somme sur tout le compte = 100%)
+  const accountOptions = [
+    { key: "all", label: "Tous les comptes" },
+    ...accounts.map((acc) => ({
+      key: acc.id,
+      label: acc.name,
+    })),
+  ];
+
+  const categoriesByAccount: Record<AccountFilterKey, CategoryUtilizationItem[]> = {};
+  for (const opt of accountOptions) {
+    const curAccSummary = computeMonthSummary(
+      transactions,
+      selectedMonth,
+      settings,
+      currentMonthKey,
+      referenceDateIso,
+      opt.key
+    );
+    const prevAccSummary = computeMonthSummary(
+      transactions,
+      prevKey,
+      settings,
+      currentMonthKey,
+      referenceDateIso,
+      opt.key
+    );
+
+    const allCatsSorted = Array.from(curAccSummary.categoryTotals.entries())
+      .filter(([, spent]) => spent > 0)
+      .sort((a, b) => b[1] - a[1]);
+
+    const roundedShares = roundPercentagesTo100(
+      allCatsSorted.map(([, spent]) => spent),
+      0
+    );
+
+    // Trouver la catégorie du Top 4 avec la plus forte hausse M-1 significative pour afficher le badge discret
+    const top4 = allCatsSorted.slice(0, 4);
+    let topGrowingKey: CategoryKey | null = null;
+    let topGrowthPct = 4; // seuil minimum +5% pour éviter le bruit
+    for (const [key, spent] of top4) {
+      const prevSpent = prevAccSummary.categoryTotals.get(key) ?? 0;
+      if (prevSpent > 0) {
+        const growth = Math.round(((spent - prevSpent) / prevSpent) * 100);
+        if (growth > topGrowthPct) {
+          topGrowthPct = growth;
+          topGrowingKey = key;
+        }
+      }
+    }
+
+    categoriesByAccount[opt.key] = top4.map(([key, spent], idx) => {
+      const meta = CATEGORIES[key];
+      return {
+        id: key,
+        label: meta.label,
+        percentage: roundedShares[idx] ?? 0,
+        spent,
+        color: meta.color,
+        textColor: meta.textColor,
+        trendDelta:
+          key === topGrowingKey && topGrowthPct > 0 ? `${topGrowthPct} %` : undefined,
+      };
+    });
+  }
+
+  // Abonnements détectés dans les opérations du mois (+ abonnements récurrents à venir issus du mois précédent)
+  const subTxList = transactions.filter((tx) => {
+    if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
+    if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
+    return Boolean(tx.isSubscription);
+  });
+
+  const subByName = new Map<string, SubscriptionItem>();
+  for (const tx of subTxList) {
+    const normKey = normalizeMatch(tx.name);
+    if (!subByName.has(normKey)) {
+      const { brandKey, accentColor } = resolveSubscriptionBrand(tx.name);
+      const billingDay = Math.max(1, Math.min(current.daysInMonth, Number(tx.date.slice(8, 10)) || 1));
+      subByName.set(normKey, {
+        id: tx.id,
+        brandKey,
+        name: tx.name,
+        nextPayment: computeNextPaymentLabel(tx.date, current.isCurrentMonth),
+        billingDay,
+        amount: round2(Math.abs(tx.amount)),
+        accentColor,
+      });
+    }
+  }
+
+  if (current.isCurrentMonth) {
+    const prevSubTxList = transactions.filter((tx) => {
+      if ((tx.month || tx.date.slice(0, 7)) !== prevKey) return false;
+      if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
+      return Boolean(tx.isSubscription);
+    });
+    for (const tx of prevSubTxList) {
+      const normKey = normalizeMatch(tx.name);
+      if (subByName.has(normKey)) continue;
+      const billingDay = Math.max(1, Math.min(current.daysInMonth, Number(tx.date.slice(8, 10)) || 1));
+      if (billingDay <= current.elapsedDays) continue;
+      const { brandKey, accentColor } = resolveSubscriptionBrand(tx.name);
+      const upcomingDateIso = `${selectedMonth}-${String(billingDay).padStart(2, "0")}`;
+      subByName.set(normKey, {
+        id: `upcoming-${selectedMonth}-${tx.id}`,
+        brandKey,
+        name: tx.name,
+        nextPayment: `Prochain paiement : ${formatDayShort(upcomingDateIso)}`,
+        billingDay,
+        amount: round2(Math.abs(tx.amount)),
+        accentColor,
+      });
+    }
+  }
+
+  const subItems = Array.from(subByName.values()).sort((a, b) => a.billingDay - b.billingDay);
+  const subTotal = round2(subItems.reduce((sum, s) => sum + s.amount, 0));
+
+  // 4 dernières opérations non exclues du mois
+  const latestOps = toOperationItems(
+    transactions,
+    selectedMonth,
+    settings.exclusionRules,
+    referenceDateIso
+  )
+    .filter((op) => !op.isExcluded)
+    .slice(0, 4)
+    .map((op) => {
+      const meta = CATEGORIES[op.categoryKey];
+      return {
+        id: op.id,
+        merchant: op.merchant,
+        category: `${meta.label} · ${op.relativeDayLabel}`,
+        categoryKey: op.categoryKey,
+        date: formatDayShort(op.dateIso),
+        amount: op.amount,
+        isCredit: op.isCredit,
+        accentColor: meta.color,
+      };
+    });
+
+  // Widget Investissement synchronisé sur la même source que /investments
+  const invSeed = resolveInvestmentsMonthSeed(selectedMonth, investmentsByMonth);
+  const buildHomeInvSeries = (
+    points: readonly number[],
+    labels: readonly string[],
+    suffix: string
+  ) => {
+    const start = points[0] ?? investmentsData.patrimoineInvesti.value;
+    const end = points[points.length - 1] ?? investmentsData.patrimoineInvesti.value;
+    const pct = start > 0 ? Math.round(((end - start) / start) * 1000) / 10 : 0;
+    return {
+      deltaLabel: `${pct >= 0 ? "+" : "-"}${formatPercent(Math.abs(pct), 1)} ${suffix}`,
+      isPositive: pct >= 0,
+      points: [...points],
+      labels: [...labels],
+    };
+  };
+
+  const ratioPercent =
+    current.revenus > 0 ? Math.round((current.depenses / current.revenus) * 100) : 0;
+
+  const patrimoineDots =
+    !hasTransactions && accounts.length === 0 && investmentsData.patrimoineInvesti.value === 0
+      ? { dotMatrix: [], highlightStart: 0, highlightEnd: 0 }
+      : buildDotMatrixFromSeries(
+          (series1y.length > 0 ? series1y : [{ net: 0 }]).map(
+            (p) => p.net + investmentsData.patrimoineInvesti.value
+          )
+        );
+  const resteHistogram = hasTransactions
+    ? buildDailyCashflowHistogram(transactions, selectedMonth, settings.exclusionRules)
+    : { histogram: [], highlightStart: 0, highlightEnd: 0 };
+
+  return {
+    key: selectedMonth,
+    monthLabel: formatMonthLabel(selectedMonth),
+    patrimoineNet: {
+      value: patrimoineNetValue,
+      delta: formatSignedDeltaPercent(patrimoineNetValue, prevPatrimoineNet),
+      subtitle: "Liquidités + investissements",
+      ...patrimoineDots,
+    },
+    resteAVivre: {
+      value: current.resteAVivre,
+      remainingFixedCharges: current.remainingFixedCharges,
+      delta: formatSignedDeltaPercent(current.resteAVivre, prev.resteAVivre),
+      deltaContext:
+        current.remainingFixedCharges > 0
+          ? `après ${Math.round(current.remainingFixedCharges)} € de charges à venir`
+          : "sur un mois",
+      ...resteHistogram,
+    },
+    depense: {
+      value: current.depenses,
+      ratioPercent,
+      subtitle: "des revenus dépensés",
+      segments: depenseSegments,
+    },
+    tauxEpargne: {
+      value: current.savingsRate,
+      subtitle: "des revenus épargnés",
+      sparkline: savingsSparkline,
+    },
+    cashflowHeadline: {
+      net: current.cashflowNet,
+      revenus: current.revenus,
+      depenses: current.depenses,
+    },
+    cashflowSeries: {
+      "6m": series6m,
+      "1y": series1y,
+    },
+    accountOptions,
+    categoriesByAccount,
+    abonnements: {
+      totalMonthly: subTotal,
+      daysInMonth: current.daysInMonth,
+      currentDay: current.isCurrentMonth ? current.elapsedDays : null,
+      items: subItems,
+    },
+    dernieresOperations: latestOps,
+    investissement: {
+      totalValue: investmentsData.patrimoineInvesti.value,
+      ranges: {
+        "5j": buildHomeInvSeries(
+          invSeed.homeRanges["5j"].points,
+          invSeed.homeRanges["5j"].labels,
+          "sur 5 jours"
+        ),
+        "1m": buildHomeInvSeries(
+          invSeed.homeRanges["1m"].points,
+          invSeed.homeRanges["1m"].labels,
+          "sur 1 mois"
+        ),
+        "1a": buildHomeInvSeries(
+          invSeed.homeRanges["1a"].points,
+          invSeed.homeRanges["1a"].labels,
+          "sur 1 an"
+        ),
+      },
+    },
+  };
+}

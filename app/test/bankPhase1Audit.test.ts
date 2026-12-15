@@ -260,22 +260,22 @@ test("Phase 1 — Purge automatique des anciennes opérations CSV dans executeBa
 });
 
 test("Phase 1 — Mapping déterministe ISO 18245 MCC sans appel IA", async () => {
-  assert.equal(mapMccToCategory("5411", -50)?.category, "Alimentation & Courses");
-  assert.equal(mapMccToCategory("5812", -35)?.category, "Restos & Fast-Food");
-  assert.equal(mapMccToCategory("5912", -18)?.category, "Santé & Soins");
+  assert.equal(mapMccToCategory("5411", -50)?.category, "Courses");
+  assert.equal(mapMccToCategory("5812", -35)?.category, "Restaurants & Sorties");
+  assert.equal(mapMccToCategory("5912", -18)?.category, "Santé");
   assert.equal(mapMccToCategory("4111", -2.5)?.category, "Transports");
 
   assert.equal(
     categorizeLocally({ label: "Marchand Alpha", rawLabel: "CB ALPHA", amount: -45, mcc: "5411" }).category,
-    "Alimentation & Courses"
+    "Courses"
   );
   assert.equal(
     categorizeLocally({ label: "Marchand Beta", rawLabel: "CB BETA", amount: -28, mcc: "5812" }).category,
-    "Restos & Fast-Food"
+    "Restaurants & Sorties"
   );
   assert.equal(
     categorizeLocally({ label: "Officine Gamma", rawLabel: "CB GAMMA", amount: -16, mcc: "5912" }).category,
-    "Santé & Soins"
+    "Santé"
   );
   assert.equal(
     categorizeLocally({ label: "Station Delta", rawLabel: "CB DELTA", amount: -12, mcc: "4111" }).category,
@@ -301,16 +301,16 @@ test("Phase 1 — Mapping déterministe ISO 18245 MCC sans appel IA", async () =
   });
 
   assert.equal(aiCalls, 0);
-  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5411")?.type, "Alimentation & Courses");
-  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5812")?.type, "Restos & Fast-Food");
-  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5912")?.type, "Santé & Soins");
+  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5411")?.type, "Courses");
+  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5812")?.type, "Restaurants & Sorties");
+  assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_5912")?.type, "Santé");
   assert.equal(pipelineRes.allMergedTransactions.find((t) => t.id === "eb_mcc_4111")?.type, "Transports");
 });
 
 test("Phase 1 — Isolation par sens (débit/crédit) des règles apprises : Galeries Lafayette débit ne corrompt pas le salaire crédit", () => {
   const rules: LearningRuleMap = {
     "Galeries Lafayette": {
-      categorie: "Shopping & Mode",
+      categorie: "Shopping",
       isSubscription: false,
       source: "user_manual",
       direction: "debit",
@@ -323,7 +323,7 @@ test("Phase 1 — Isolation par sens (débit/crédit) des règles apprises : Gal
     amount: -89.9,
     cache: rules,
   });
-  assert.equal(debitRes.category, "Shopping & Mode");
+  assert.equal(debitRes.category, "Shopping");
 
   const salaryCreditRes = categorizeLocally({
     label: "Galeries Lafayette",
@@ -331,7 +331,7 @@ test("Phase 1 — Isolation par sens (débit/crédit) des règles apprises : Gal
     amount: 1318.45,
     cache: rules,
   });
-  assert.equal(salaryCreditRes.category, "Revenus & Aides");
+  assert.equal(salaryCreditRes.category, "Revenus");
 });
 
 test("Phase 1 — Comptes live Enable Banking : Courant + Livret A + Livret Bourso+ réconciliés avec solde en direct", () => {
@@ -393,7 +393,7 @@ test("Phase 1 — Comptes live Enable Banking : Courant + Livret A + Livret Bour
   assert.ok(byUid.get("acc-bourso-plus")?.name.includes("Bourso+"));
 });
 
-test("Phase 1 — Règles comptables strictes : CPAM/Ameli réduit Santé & Soins, et VIR SEPA générique d'un ami != salaire", () => {
+test("Phase 1 — Règles comptables strictes : CPAM/Ameli réduit Santé, et VIR SEPA générique d'un ami != salaire", () => {
   const cpamTx: Transaction = {
     id: "eb_cpam_35",
     date: "2026-11-10",
@@ -401,7 +401,7 @@ test("Phase 1 — Règles comptables strictes : CPAM/Ameli réduit Santé & Soin
     name: "Cpam Ameli",
     rawName: "VIR SEPA REMBOURSEMENT CPAM AMELI PARIS",
     amount: 35,
-    type: "Santé & Soins",
+    type: "Santé",
     source: "bank",
   };
   assert.equal(isAidTransaction(cpamTx), false);
@@ -410,7 +410,7 @@ test("Phase 1 — Règles comptables strictes : CPAM/Ameli réduit Santé & Soin
     rawLabel: cpamTx.rawName,
     amount: cpamTx.amount,
   });
-  assert.equal(cpamCat.category, "Santé & Soins");
+  assert.equal(cpamCat.category, "Santé");
 
   const friendVirTx: Transaction = {
     id: "eb_friend_vir_50",

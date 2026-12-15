@@ -1,7 +1,19 @@
+import {
+  CategoryKey,
+  OFFICIAL_CATEGORIES,
+  OfficialCategory,
+  getCategoryLabel,
+  resolveCategoryKey,
+} from "./categories";
+import type { KronaSettings } from "./settings";
+
+export { OFFICIAL_CATEGORIES, type OfficialCategory, type CategoryKey, getCategoryLabel, resolveCategoryKey };
+
 export type Transaction = {
   id: string;
   name: string;
   type: string;
+  categoryKey?: CategoryKey;
   amount: number;
   date: string;
   month: string;
@@ -10,6 +22,7 @@ export type Transaction = {
   isInternalTransfer?: boolean;
   excludeFromSpending?: boolean;
   excludeFromIncome?: boolean;
+  accountId?: string;
   account?: "BoursoBank" | "Crédit Agricole" | "Caisse d'Épargne" | "LCL" | string;
   rawName?: string;
   /** Libellé brut d'origine fourni par la banque (intitulé complet, remittance, nom du tiers, code MCC). */
@@ -41,6 +54,7 @@ export interface RawTransaction {
   amount: number;
   rawLabel?: string;
   account?: string;
+  accountId?: string;
   month?: string;
   source?: "csv" | "bank" | "manual";
   bankAccountUid?: string;
@@ -87,6 +101,14 @@ export interface LearningRuleItem {
 }
 
 export type LearningRuleMap = Record<string, LearningRuleItem>;
+
+export type OperationOverrideItem = {
+  name?: string;
+  categoryKey?: CategoryKey;
+  updatedAt: string;
+};
+
+export type OperationOverrideMap = Record<string, OperationOverrideItem>;
 
 export type BankSessionInfo = {
   sessionId: string;
@@ -135,32 +157,22 @@ export type AccountInfo = {
   isLiveBalance?: boolean;
 };
 
-export const OFFICIAL_CATEGORIES = [
-  "Alimentation & Courses",
-  "Restos & Fast-Food",
-  "Sorties & Soirées",
-  "Shopping & Mode",
-  "Transports",
-  "Abonnements & Forfaits",
-  "Santé & Soins",
-  "Logement & Maison",
-  "Virements proches & Remboursements",
-  "Revenus & Aides",
-  "Épargne & Trésorerie",
-  "Virement interne",
-  "Autre"
-] as const;
+export type { KronaSettings };
 
-export const INTERNAL_TRANSFER_CATEGORY = "Virement interne";
-export const REGULARISATION_CATEGORY = "Virement interne";
+export const INTERNAL_TRANSFER_CATEGORY = "Autre";
+export const REGULARISATION_CATEGORY = "Autre";
 
-export const isRegularisationCategory = (category?: string): boolean => {
-  if (!category) return false;
-  const c = category
+function normalizeForMatch(value?: string | null): string {
+  return (value || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
+}
+
+export const isRegularisationCategory = (category?: string): boolean => {
+  if (!category) return false;
+  const c = normalizeForMatch(category);
   return (
     c === "regularisation" ||
     c === "regularisations" ||
@@ -191,9 +203,7 @@ export const isRegularisationTransaction = (
   }
 ): boolean => {
   if (isRegularisationCategory(tx.type)) return true;
-  const nam = (tx.name || "").toLowerCase();
-  const raw = (tx.rawName || "").toLowerCase();
-  const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
   return Boolean(
     combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i) ||
     combined.includes("regularisation") ||
@@ -207,11 +217,7 @@ export const isRegularisationTransaction = (
 export const isInternalTransferCategory = (category?: string): boolean => {
   if (!category) return false;
   if (isRegularisationCategory(category)) return true;
-  const c = category
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
+  const c = normalizeForMatch(category);
   return (
     c === "virement interne" ||
     c === "virements internes" ||
@@ -229,25 +235,54 @@ export const isInternalTransferCategory = (category?: string): boolean => {
   );
 };
 
+/**
+ * Vérifie si une opération correspond à une règle d'exclusion utilisateur (Paramètres > Banque)
+ * ou à un mouvement interne / régularisation.
+ */
+export const matchesExclusionRules = (
+  tx: {
+    name?: string;
+    rawName?: string;
+    rawLabel?: string;
+    counterpartyName?: string;
+    type?: string;
+  },
+  exclusionRules?: readonly string[]
+): boolean => {
+  if (!Array.isArray(exclusionRules) || exclusionRules.length === 0) return false;
+  const haystack = normalizeForMatch(
+    `${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""} ${tx.counterpartyName || ""} ${tx.type || ""}`
+  );
+  if (!haystack) return false;
+
+  return exclusionRules.some((rule) => {
+    const normRule = normalizeForMatch(rule);
+    return normRule.length > 0 && haystack.includes(normRule);
+  });
+};
+
 export const isInternalTransferTransaction = (
   tx: {
     name?: string;
     type?: string;
     rawName?: string;
+    rawLabel?: string;
+    counterpartyName?: string;
     isInternalTransfer?: boolean;
     excludeFromSpending?: boolean;
     excludeFromIncome?: boolean;
-  }
+  },
+  exclusionRules?: readonly string[]
 ): boolean => {
   if (Boolean(tx.isInternalTransfer || tx.excludeFromSpending || tx.excludeFromIncome)) return true;
   if (isInternalTransferCategory(tx.type)) return true;
   if (isRegularisationCategory(tx.type)) return true;
   if (isRegularisationTransaction(tx)) return true;
+  if (matchesExclusionRules(tx, exclusionRules)) return true;
 
-  // Détection exhaustive par mot-clé pour parer aux données non enrichies
-  const nam = (tx.name || "").toLowerCase();
-  const raw = (tx.rawName || "").toLowerCase();
-  const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // Détection par mots-clés internes uniquement si aucune liste explicite vide n'a été fournie,
+  // ou en garde-fou sur libellés bancaires bruts non enrichis
+  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
 
   return Boolean(
     combined.includes("livret") ||
@@ -266,10 +301,10 @@ export const isInternalTransferTransaction = (
 
 export const isSubscriptionCategory = (category?: string): boolean => {
   if (!category) return false;
-  const c = category.toLowerCase().trim();
+  const c = normalizeForMatch(category);
   return (
-    c === "abonnements & forfaits" ||
     c === "abonnements" ||
+    c === "abonnements & forfaits" ||
     c === "subscriptions" ||
     c === "forfaits" ||
     c.startsWith("abonnement") ||
@@ -279,83 +314,44 @@ export const isSubscriptionCategory = (category?: string): boolean => {
 
 export const isSalaryTransaction = (
   tx: { name: string; amount: number; type?: string; rawName?: string; isInternalTransfer?: boolean; excludeFromSpending?: boolean; excludeFromIncome?: boolean },
-  referenceSalary = 0
+  referenceSalary = 0,
+  exclusionRules?: readonly string[]
 ): boolean => {
-  if (tx.amount <= 0 || isInternalTransferTransaction(tx) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
-  if (tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements") return false;
-  const nam = (tx.name || "").toLowerCase();
-  const raw = (tx.rawName || "").toLowerCase();
-  const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
+  const key = resolveCategoryKey(tx.type);
+  if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
 
-  // Les régularisations ne sont jamais des salaires
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
-
-  // Les aides sociales, remboursements de santé, reventes ou transferts entre proches ne sont jamais des salaires
   if (combined.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)) return false;
   if (combined.match(/remboursement|avoir|lydia|wero|paylib|leboncoin|vinted|cpam|ameli|mutuelle|assurance/i)) return false;
 
-  // 1. Mots-clés sémantiques de rémunération (jamais générique "virement sepa" seul)
   const matchesKeyword = Boolean(
-    combined.match(/salaire|paie|paye|remuneration|rémunération|appointement|appointements|galeries|employeur|traitement\s+net/i)
+    combined.match(/salaire|paie|paye|remuneration|appointement|appointements|galeries|employeur|traitement\s+net/i)
   );
 
-  // 2. Montant créditeur significatif en Revenus & Aides (>= 500 € ou >= 50% du salaire de référence)
   const isSignificantIncome =
-    tx.type === "Revenus & Aides" &&
+    key === "revenus" &&
     (tx.amount >= 500 || (referenceSalary > 0 && tx.amount >= referenceSalary * 0.5));
 
   return matchesKeyword || isSignificantIncome;
 };
 
 export const isAidTransaction = (
-  tx: { name: string; amount: number; type?: string; rawName?: string; isInternalTransfer?: boolean; excludeFromSpending?: boolean; excludeFromIncome?: boolean }
+  tx: { name: string; amount: number; type?: string; rawName?: string; isInternalTransfer?: boolean; excludeFromSpending?: boolean; excludeFromIncome?: boolean },
+  exclusionRules?: readonly string[]
 ): boolean => {
-  if (tx.amount <= 0 || isInternalTransferTransaction(tx) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
-  if (tx.type === "Santé & Soins" || tx.type === "Virements proches & Remboursements") return false;
-  const nam = (tx.name || "").toLowerCase();
-  const raw = (tx.rawName || "").toLowerCase();
-  const combined = `${nam} ${raw}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
+  const key = resolveCategoryKey(tx.type);
+  if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
 
-  // Les régularisations et remboursements santé (CPAM/Ameli) ne sont jamais des aides
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
   if (combined.match(/\b(cpam|ameli|mutuelle|remboursement)\b/i)) return false;
 
   return Boolean(
     combined.match(/\b(caf|crous|france travail|pole emploi|aide|allocation|apl|bourse)\b/i)
   );
-};
-
-export const CATEGORY_COLORS: Record<string, { ring: string; fill: string; dot: string; bgSoft: string; textSoft: string }> = {
-  "Transports": { ring: "#3B82F6", fill: "bg-blue-500", dot: "bg-blue-500", bgSoft: "bg-blue-500/10", textSoft: "text-blue-500" },
-  "Restos & Fast-Food": { ring: "#F97316", fill: "bg-orange-500", dot: "bg-orange-500", bgSoft: "bg-orange-500/10", textSoft: "text-orange-500" },
-  "Alimentation & Courses": { ring: "#10B981", fill: "bg-emerald-500", dot: "bg-emerald-500", bgSoft: "bg-emerald-500/10", textSoft: "text-emerald-500" },
-  "Shopping & Mode": { ring: "#EC4899", fill: "bg-pink-500", dot: "bg-pink-500", bgSoft: "bg-pink-500/10", textSoft: "text-pink-500" },
-  "Abonnements & Forfaits": { ring: "#8B5CF6", fill: "bg-purple-500", dot: "bg-purple-500", bgSoft: "bg-purple-500/10", textSoft: "text-purple-500" },
-  "Santé & Soins": { ring: "#EF4444", fill: "bg-rose-500", dot: "bg-rose-500", bgSoft: "bg-rose-500/10", textSoft: "text-rose-500" },
-  "Sorties & Soirées": { ring: "#06B6D4", fill: "bg-cyan-500", dot: "bg-cyan-500", bgSoft: "bg-cyan-500/10", textSoft: "text-cyan-500" },
-  "Logement & Maison": { ring: "#EAB308", fill: "bg-yellow-500", dot: "bg-yellow-500", bgSoft: "bg-yellow-500/10", textSoft: "text-yellow-500" },
-  "Virements proches & Remboursements": { ring: "#8B5CF6", fill: "bg-purple-500", dot: "bg-purple-500", bgSoft: "bg-purple-500/10", textSoft: "text-purple-500" },
-  "Revenus & Aides": { ring: "#10B981", fill: "bg-emerald-500", dot: "bg-emerald-500", bgSoft: "bg-emerald-500/10", textSoft: "text-emerald-500" },
-  "Épargne & Trésorerie": { ring: "#3B82F6", fill: "bg-blue-500", dot: "bg-blue-500", bgSoft: "bg-blue-500/10", textSoft: "text-blue-500" },
-  "Virement interne": { ring: "#64748B", fill: "bg-slate-500", dot: "bg-slate-500", bgSoft: "bg-slate-500/10", textSoft: "text-slate-500" },
-  "Autre": { ring: "#71717A", fill: "bg-zinc-500", dot: "bg-zinc-500", bgSoft: "bg-zinc-500/10", textSoft: "text-zinc-500" },
-};
-
-export const formatMonthLabel = (yyyyMM: string) => {
-  if (!yyyyMM || yyyyMM === "Tout" || yyyyMM === "all") return "Aucun relevé";
-  if (yyyyMM === "demo-month") return "Octobre 2026";
-  const [yyyy, mm] = yyyyMM.split("-");
-  if (!yyyy || !mm) return yyyyMM;
-  const date = new Date(parseInt(yyyy), parseInt(mm) - 1);
-  return date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).replace(/^\w/, c => c.toUpperCase());
-};
-
-export const formatAmount = (val: number, showSign = true) => {
-  const formatted = Math.abs(val).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (!showSign) return `${formatted} €`;
-  if (val > 0) return `+${formatted} €`;
-  if (val < 0) return `-${formatted} €`;
-  return `0,00 €`;
 };
 
 // Liste initiale vide : aucune transaction de démonstration codée en dur

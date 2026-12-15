@@ -5,21 +5,19 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { GET as handleSyncGet, POST as handleSyncPost } from "../src/app/api/sync/route";
 
-test("Phase 2 — Suppression complète de Google OAuth et passage en mode personnel dédié", async () => {
+test("Mode personnel dédié : aucun résidu Google OAuth dans l'application active", async () => {
   const srcDir = path.join(process.cwd(), "src");
 
-  // 1. La route API /api/auth/google doit être supprimée
   assert.equal(
     fs.existsSync(path.join(srcDir, "app", "api", "auth", "google", "route.ts")),
     false
   );
 
-  // 2. Aucun résidu Google OAuth / GSI dans les composants et routes modifiés
   const checkedFiles = [
-    path.join(srcDir, "components", "AuthProvider.tsx"),
-    path.join(srcDir, "components", "AccountPopover.tsx"),
-    path.join(srcDir, "components", "Sidebar.tsx"),
-    path.join(srcDir, "components", "Dashboard.tsx"),
+    path.join(srcDir, "components", "FinanceProvider.tsx"),
+    path.join(srcDir, "components", "SettingsProvider.tsx"),
+    path.join(srcDir, "components", "wireframe", "TopNavbar.tsx"),
+    path.join(srcDir, "components", "SettingsModal.tsx"),
     path.join(srcDir, "app", "api", "sync", "route.ts"),
     path.join(srcDir, "app", "api", "bank", "callback", "route.ts"),
   ];
@@ -45,16 +43,12 @@ test("Phase 2 — Suppression complète de Google OAuth et passage en mode perso
     }
   }
 
-  // 3. Vérification de l'identifiant personnel unique dans AuthProvider.tsx
-  const authProviderSrc = fs.readFileSync(
-    path.join(srcDir, "components", "AuthProvider.tsx"),
+  const financeProviderSrc = fs.readFileSync(
+    path.join(srcDir, "components", "FinanceProvider.tsx"),
     "utf-8"
   );
-  assert.match(authProviderSrc, /export const PERSONAL_USER_ID = "personal_tristan"/);
-  assert.match(authProviderSrc, /isAuthenticated:\s*true/);
-  assert.match(authProviderSrc, /localStorage\.removeItem\("krona_google_user_v1"\)/);
+  assert.match(financeProviderSrc, /const DEFAULT_USER_ID = "personal_tristan"/);
 
-  // 4. Vérification de la réponse 401 de /api/sync sans mention à Google
   const getRes = await handleSyncGet(new NextRequest("http://localhost:3000/api/sync"));
   assert.equal(getRes.status, 401);
   const getJson = (await getRes.json()) as { error?: string };

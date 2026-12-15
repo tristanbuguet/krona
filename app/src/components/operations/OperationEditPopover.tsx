@@ -1,0 +1,322 @@
+"use client";
+
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ALL_CATEGORY_KEYS,
+  CATEGORIES,
+  CategoryKey,
+  EXPENSE_CATEGORY_KEYS,
+} from "@/lib/categories";
+import type { OperationItem } from "@/lib/financeTypes";
+import { CloseButton } from "@/components/ui/CloseButton";
+import {
+  MODAL_BUTTON_PRIMARY_CLASS,
+  MODAL_BUTTON_SECONDARY_CLASS,
+} from "@/components/ui/Modal";
+import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
+import { CHART_DURATION, CHART_EASE, POPOVER_TRANSITION } from "@/lib/chartMotion";
+
+interface OperationEditPopoverProps {
+  operation: OperationItem | null;
+  anchorEl: HTMLElement | null;
+  onClose: () => void;
+  onSave: (
+    id: string,
+    updates: { merchant: string; categoryKey: CategoryKey }
+  ) => void;
+}
+
+interface PopoverCoords {
+  top: number;
+  left: number;
+  width: number;
+  placement: "top" | "bottom";
+  shouldGlide: boolean;
+}
+
+const POPOVER_WIDTH = 256;
+const VIEWPORT_PADDING = 12;
+const ANCHOR_GAP = 8;
+
+export function OperationEditPopover({
+  operation,
+  anchorEl,
+  onClose,
+  onSave,
+}: OperationEditPopoverProps) {
+  const [merchant, setMerchant] = useState("");
+  const [categoryKey, setCategoryKey] = useState<CategoryKey>("courses");
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const hasOpenedRef = useRef(false);
+
+  useEffect(() => {
+    if (operation) {
+      setMerchant(operation.merchant);
+      setCategoryKey(operation.categoryKey);
+    } else {
+      hasOpenedRef.current = false;
+      setCoords(null);
+    }
+  }, [operation]);
+
+  const computeCoords = useCallback(
+    (allowGlide: boolean) => {
+      if (!anchorEl || !operation) return;
+      const anchorRect = anchorEl.getBoundingClientRect();
+      const width = Math.min(
+        POPOVER_WIDTH,
+        window.innerWidth - VIEWPORT_PADDING * 2
+      );
+
+      const measuredH = popoverRef.current?.offsetHeight;
+      const popoverH = measuredH && measuredH > 40 ? measuredH : 238;
+
+      const spaceBelow = window.innerHeight - anchorRect.bottom - VIEWPORT_PADDING;
+      const spaceAbove = anchorRect.top - VIEWPORT_PADDING;
+
+      let placement: "top" | "bottom";
+      let top: number;
+
+      if (spaceBelow >= popoverH + ANCHOR_GAP || spaceBelow >= spaceAbove) {
+        placement = "bottom";
+        const maxTop = Math.max(
+          VIEWPORT_PADDING,
+          window.innerHeight - popoverH - VIEWPORT_PADDING
+        );
+        top = Math.min(anchorRect.bottom + ANCHOR_GAP, maxTop);
+      } else {
+        placement = "top";
+        top = Math.max(
+          VIEWPORT_PADDING,
+          anchorRect.top - popoverH - ANCHOR_GAP
+        );
+      }
+
+      const idealLeft = anchorRect.left + (anchorRect.width - width) / 2;
+      const maxLeft = Math.max(
+        VIEWPORT_PADDING,
+        window.innerWidth - width - VIEWPORT_PADDING
+      );
+      const left = Math.max(VIEWPORT_PADDING, Math.min(idealLeft, maxLeft));
+
+      setCoords({
+        top: Math.round(top),
+        left: Math.round(left),
+        width: Math.round(width),
+        placement,
+        shouldGlide: allowGlide,
+      });
+    },
+    [anchorEl, operation]
+  );
+
+  useLayoutEffect(() => {
+    if (!operation || !anchorEl) return;
+
+    const alreadyOpen = hasOpenedRef.current;
+    computeCoords(alreadyOpen);
+    hasOpenedRef.current = true;
+
+    const raf = requestAnimationFrame(() => computeCoords(alreadyOpen));
+
+    const handleReposition = () => computeCoords(false);
+    const scrollContainer = anchorEl.closest(".overflow-y-auto");
+    window.addEventListener("resize", handleReposition);
+    scrollContainer?.addEventListener("scroll", handleReposition, {
+      passive: true,
+    });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", handleReposition);
+      scrollContainer?.removeEventListener("scroll", handleReposition);
+    };
+  }, [operation, anchorEl, computeCoords]);
+
+  useEffect(() => {
+    if (!operation) return;
+
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
+      const target = event.target as HTMLElement | null;
+      if (
+        popoverRef.current &&
+        target &&
+        !popoverRef.current.contains(target) &&
+        !target.closest("[data-operation-row]")
+      ) {
+        onClose();
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    }
+
+    // 10ms desensitization so the opening row click does not immediately close it
+    const timer = window.setTimeout(() => {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }, 10);
+
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [operation, onClose]);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!operation) return;
+    const trimmed = merchant.trim();
+    if (!trimmed) return;
+    onSave(operation.id, { merchant: trimmed, categoryKey });
+    onClose();
+  }
+
+  return (
+    <AnimatePresence>
+      {operation && anchorEl && (
+        <motion.div
+          key="operation-edit-popover"
+          ref={popoverRef}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="operation-edit-title"
+          initial={{
+            opacity: 0,
+            y: -6,
+            scale: 0.96,
+          }}
+          animate={{
+            opacity: coords ? 1 : 0,
+            y: 0,
+            scale: 1,
+            top: coords ? coords.top : 0,
+            left: coords ? coords.left : 0,
+          }}
+          exit={{
+            opacity: 0,
+            y: -6,
+            scale: 0.96,
+          }}
+          transition={{
+            opacity: POPOVER_TRANSITION,
+            y: POPOVER_TRANSITION,
+            scale: POPOVER_TRANSITION,
+            top: coords?.shouldGlide
+              ? { duration: CHART_DURATION, ease: CHART_EASE }
+              : { duration: 0 },
+            left: coords?.shouldGlide
+              ? { duration: CHART_DURATION, ease: CHART_EASE }
+              : { duration: 0 },
+          }}
+          style={{
+            width: coords ? `${coords.width}px` : `${POPOVER_WIDTH}px`,
+            transformOrigin:
+              coords?.placement === "top" ? "bottom center" : "top center",
+          }}
+          className="fixed z-50 rounded-[16px] border border-[#323236] bg-[#161618]/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="operation-edit-title"
+              className="text-[13.5px] font-semibold tracking-tight text-[#f5f5f5]"
+            >
+              Modifier l&apos;opération
+            </h2>
+            <CloseButton onClick={onClose} />
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-2.5 flex flex-col gap-2.5">
+            {/* Merchant name input (no label) */}
+            <input
+              type="text"
+              value={merchant}
+              onChange={(e) => setMerchant(e.target.value)}
+              autoFocus
+              aria-label="Nom de l'opération"
+              placeholder="Nom de l'opération"
+              className="w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-2.5 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
+            />
+
+            {/* Compact 5-col category grid (9 expenses / 10 total) */}
+            <div
+              role="radiogroup"
+              aria-label="Catégorie"
+              className="grid grid-cols-5 gap-1.5"
+            >
+              {((operation.isCredit || operation.amount > 0)
+                ? ALL_CATEGORY_KEYS
+                : EXPENSE_CATEGORY_KEYS
+              ).map((key) => {
+                const meta = CATEGORIES[key];
+                const isSelected = categoryKey === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-label={meta.label}
+                    title={meta.label}
+                    onClick={() => setCategoryKey(key)}
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: `${meta.color}24`,
+                          }
+                        : undefined
+                    }
+                    className={`flex aspect-square items-center justify-center rounded-lg transition-all duration-150 active:scale-[0.95] cursor-pointer ${
+                      isSelected
+                        ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                        : "bg-[#1c1c1e] hover:bg-[#242428]"
+                    }`}
+                  >
+                    <CategoryBadgeIcon
+                      categoryKey={key}
+                      color={meta.color}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Actions */}
+            <div className="mt-0.5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className={`${MODAL_BUTTON_SECONDARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={merchant.trim().length === 0}
+                className={`${MODAL_BUTTON_PRIMARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+              >
+                Enregistrer
+              </button>
+            </div>
+          </form>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

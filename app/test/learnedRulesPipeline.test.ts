@@ -25,7 +25,7 @@ test("Règle apprise : une règle apprise sur 'Franprix 5045' s'applique à une 
   // 1. Règle mémorisée initialement pour 'Franprix 5045'
   const rules: LearningRuleMap = {
     "Franprix 5045": {
-      categorie: "Alimentation & Courses",
+      categorie: "Courses",
       isSubscription: false,
       isInternalTransfer: false,
       source: "user_manual",
@@ -36,7 +36,7 @@ test("Règle apprise : une règle apprise sur 'Franprix 5045' s'applique à une 
   // 2. Vérification unitaire du moteur de résolution locale
   const directMatch = findLearnedRule("Franprix 5046", "Franprix 5046", rules);
   assert.ok(directMatch, "findLearnedRule doit faire correspondre 'Franprix 5046' à la règle 'Franprix 5045'");
-  assert.equal(directMatch.categorie, "Alimentation & Courses");
+  assert.equal(directMatch.categorie, "Courses");
 
   const localRes = categorizeLocally({
     label: "Franprix 5046",
@@ -44,7 +44,7 @@ test("Règle apprise : une règle apprise sur 'Franprix 5045' s'applique à une 
     amount: -18.25,
     cache: rules,
   });
-  assert.equal(localRes.category, "Alimentation & Courses");
+  assert.equal(localRes.category, "Courses");
   assert.equal(localRes.isSubscription, false);
 
   // 3. Exécution dans le pipeline bancaire avec espion IA
@@ -77,7 +77,7 @@ test("Règle apprise : une règle apprise sur 'Franprix 5045' s'applique à une 
   // L'opération a été catégorisée selon la règle apprise
   const tx = pipelineResult.allMergedTransactions.find((t) => t.id === "eb_tx_franprix_5046");
   assert.ok(tx, "La transaction doit être présente dans le résultat du pipeline");
-  assert.equal(tx.type, "Alimentation & Courses");
+  assert.equal(tx.type, "Courses");
   assert.equal(tx.name, "Franprix");
 });
 
@@ -86,7 +86,7 @@ test("Priorité stricte : la règle apprise prime sur les règles locales par d�
   // Si l'utilisateur l'a personnalisé en 'Logement & Maison' (ex. achats déco)
   const customRules: LearningRuleMap = {
     Monoprix: {
-      categorie: "Logement & Maison",
+      categorie: "Logement",
       source: "user_manual",
       updatedAt: "2026-11-06T12:00:00.000Z",
     },
@@ -99,13 +99,13 @@ test("Priorité stricte : la règle apprise prime sur les règles locales par d�
     cache: customRules,
   });
 
-  assert.equal(res.category, "Logement & Maison", "La règle utilisateur prime sur la règle par défaut");
+  assert.equal(res.category, "Logement", "La règle utilisateur prime sur la règle par défaut");
 });
 
 test("Protection contre la pollution : l'inférence IA n'écrase pas une règle définie par l'utilisateur", async () => {
   const userRules: LearningRuleMap = {
     "Mon Commerçant": {
-      categorie: "Shopping & Mode",
+      categorie: "Shopping",
       source: "user_manual",
       updatedAt: "2026-11-06T08:00:00.000Z",
     },
@@ -127,6 +127,6 @@ test("Protection contre la pollution : l'inférence IA n'écrase pas une règle 
     aiCategorizer: mockAi,
   });
 
-  assert.equal(result.learningRules["Mon Commerçant"]?.categorie, "Shopping & Mode");
+  assert.equal(result.learningRules["Mon Commerçant"]?.categorie, "Shopping");
   assert.equal(result.learningRules["Mon Commerçant"]?.source, "user_manual");
 });

@@ -360,9 +360,9 @@ test('/api/categorize : fallback gracieux en 200 même si Gemini échoue ou time
   const json = await response.json();
   assert.ok(Array.isArray(json.results));
   assert.equal(json.results.length, 2);
-  // Monoprix catégorisé en Alimentation & Courses par le fallback
+  // Monoprix catégorisé en Courses par le fallback
   const monoprix = json.results.find((r: { id: string; category: string }) => r.id === '1');
-  assert.equal(monoprix?.category, 'Alimentation & Courses');
+  assert.equal(monoprix?.category, 'Courses');
 });
 
 test('Déduplication : cas BOOK/PDNG (rejet des opérations en attente entrantes et mise à niveau des existantes)', () => {
@@ -501,7 +501,7 @@ test('Catégorisation avec service IA simulé : respect des étapes, libellé ne
     const resultMap = new Map<string, string>();
     for (const item of items) {
       if (item.label.toLowerCase().includes('marais')) {
-        resultMap.set(item.id, 'Shopping & Mode');
+        resultMap.set(item.id, 'Shopping');
       }
     }
     return resultMap;
@@ -563,13 +563,13 @@ test('Catégorisation avec service IA simulé : respect des étapes, libellé ne
   const marais = result.allMergedTransactions.find((t) => t.id === 'eb_marais_1');
   const pharmacie = result.allMergedTransactions.find((t) => t.id === 'eb_pharmacie_1');
 
-  assert.equal(carrefour?.type, 'Alimentation & Courses');
-  assert.equal(marais?.type, 'Shopping & Mode');
-  assert.equal(pharmacie?.type, 'Santé & Soins');
+  assert.equal(carrefour?.type, 'Courses');
+  assert.equal(marais?.type, 'Shopping');
+  assert.equal(pharmacie?.type, 'Santé');
 
   // Le dictionnaire d'apprentissage mémorise la décision de l'IA
   assert.ok(result.learningRules[marais!.name] !== undefined);
-  assert.equal(result.learningRules[marais!.name].categorie, 'Shopping & Mode');
+  assert.equal(result.learningRules[marais!.name].categorie, 'Shopping');
 });
 
 test('Catégorisation IA : résilience aux pannes de l\'IA (import en "Autre" sans blocage)', async () => {
@@ -735,7 +735,7 @@ test('Catégorisation IA par lots : traitement exhaustif (> 30 opérations), tra
       // Les 60 premières reçoivent une catégorie déduite du libellé brut / MCC 5411
       const num = parseInt(item.id.replace('eb_batch_tx_', ''), 10);
       if (num <= 60) {
-        map.set(item.id, 'Alimentation & Courses');
+        map.set(item.id, 'Courses');
       } else {
         // Les 5 dernières restent en "Autre" (non résolues)
         map.set(item.id, 'Autre');
@@ -771,8 +771,8 @@ test('Catégorisation IA par lots : traitement exhaustif (> 30 opérations), tra
   assert.equal(receivedBatches[3].length, 5);
 
   // C. Résolution des catégories :
-  // Exactement 60 opérations résolues en "Alimentation & Courses"
-  const resolved = result.allMergedTransactions.filter((t) => t.type === 'Alimentation & Courses');
+  // Exactement 60 opérations résolues en "Courses"
+  const resolved = result.allMergedTransactions.filter((t) => t.type === 'Courses');
   assert.equal(resolved.length, 60);
 
   // Seules les 5 opérations non résolues restent en "Autre"

@@ -1,0 +1,229 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { formatEuro } from "@/lib/format";
+import type { InvestmentsComputedData } from "@/lib/financeTypes";
+import { CHART_TRANSITION } from "@/lib/chartMotion";
+import { useSettings } from "@/components/SettingsProvider";
+import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
+
+interface DcaMonthlyCardProps {
+  data: InvestmentsComputedData;
+}
+
+export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
+  const { settings } = useSettings();
+  const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
+
+  const { dca } = data;
+  const plannedTarget = settings.monthlyDcaGoal;
+  const remaining = Math.max(0, plannedTarget - dca.invested);
+  const progressPct =
+    plannedTarget > 0
+      ? Math.min(100, Math.round((dca.invested / plannedTarget) * 100))
+      : dca.invested > 0
+        ? 100
+        : 0;
+  const isComplete = remaining === 0;
+
+  const historyItems = dca.history.map((item, idx) =>
+    idx === dca.history.length - 1 ? { ...item, planned: plannedTarget } : item
+  );
+
+  const hoveredMonth =
+    hoveredMonthIdx !== null ? historyItems[hoveredMonthIdx] ?? null : null;
+
+  return (
+    <article
+      onMouseLeave={() => setHoveredMonthIdx(null)}
+      className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          Suivi DCA mensuel
+        </h2>
+        <span
+          className={`inline-flex items-center gap-1.5 text-[13px] font-medium tabular-nums ${
+            isComplete ? "text-[#02d05c]" : "text-[#a0a0a2]"
+          }`}
+        >
+          <span>{progressPct} % réalisé</span>
+          <MiniProgressRing
+            percentage={progressPct}
+            color={isComplete ? "#02d05c" : "#4566ff"}
+            size={13}
+          />
+        </span>
+      </div>
+
+      {/* Headline & inline hover subtitle */}
+      <div className="space-y-2">
+        <div className="flex items-baseline gap-2">
+          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+            {formatEuro(hoveredMonth ? hoveredMonth.invested : dca.invested)}
+          </p>
+          <span className="text-[14px] text-[#a0a0a2] tabular-nums">
+            / {formatEuro(hoveredMonth ? hoveredMonth.planned : plannedTarget)}{" "}
+            prévus
+          </span>
+        </div>
+
+        <div className="relative h-5 overflow-hidden">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {hoveredMonth ? (
+              <motion.p
+                key={hoveredMonth.month}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: "easeOut" }}
+                className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
+              >
+                <strong className="font-medium text-[#f5f5f5]">
+                  {hoveredMonth.fullLabel}
+                </strong>{" "}
+                ·{" "}
+                {hoveredMonth.invested >= hoveredMonth.planned
+                  ? "Objectif atteint à 100 %"
+                  : `${formatEuro(hoveredMonth.planned - hoveredMonth.invested)} non investis`}
+              </motion.p>
+            ) : (
+              <motion.p
+                key="default-dca"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: "easeOut" }}
+                className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
+              >
+                {isComplete
+                  ? `Versement de ${dca.monthLabel.toLowerCase()} complet`
+                  : `Reste ${formatEuro(remaining)} à investir ce mois-ci`}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Main horizontal DCA progress bar with diagonal hatch for remaining amount */}
+      <div className="space-y-2">
+        <div
+          role="progressbar"
+          aria-valuenow={progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progression du DCA mensuel"
+          className="relative flex h-[16px] w-full items-center overflow-hidden rounded-[6px]"
+        >
+          <div
+            aria-hidden="true"
+            className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
+          />
+          <motion.div
+            key={data.key}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={CHART_TRANSITION}
+            style={{ width: `${progressPct}%` }}
+            className={`relative z-10 h-full origin-left rounded-[6px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isComplete ? "bg-[#02d05c]" : "bg-[#4566ff]"
+            }`}
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-[12px] text-[#8e8e92] tabular-nums">
+          <span>
+            Réalisé{" "}
+            <strong className="font-medium text-[#d4d4d8]">
+              {formatEuro(dca.invested)}
+            </strong>
+          </span>
+          <span>
+            Restant{" "}
+            <strong className="font-medium text-[#d4d4d8]">
+              {formatEuro(remaining)}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Compact 5-month DCA history */}
+      <div className="space-y-2 pt-1">
+        <div className="flex items-center justify-between text-[12px] text-[#858589]">
+          <span>Historique des derniers mois</span>
+          <span className="tabular-nums">Cible {formatEuro(plannedTarget)}</span>
+        </div>
+
+        {historyItems.length === 0 ? (
+          <div className="flex h-12 items-center justify-center rounded-[8px] border border-dashed border-[#2b2b2d] text-[12px] text-[#858589]">
+            Aucun historique DCA disponible.
+          </div>
+        ) : (
+        <div
+          className="grid gap-2.5"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(historyItems.length, 1)}, minmax(0, 1fr))`,
+          }}
+        >
+          {historyItems.map((item, idx) => {
+            const pct =
+              item.planned > 0
+                ? Math.min(100, Math.round((item.invested / item.planned) * 100))
+                : item.invested > 0
+                  ? 100
+                  : 0;
+            const itemComplete = item.invested >= item.planned;
+            const isHovered = hoveredMonthIdx === idx;
+            const isCurrent = idx === historyItems.length - 1;
+
+            return (
+              <div
+                key={item.month}
+                onMouseEnter={() => setHoveredMonthIdx(idx)}
+                className="flex cursor-pointer flex-col items-center gap-1.5"
+              >
+                <div className="relative flex h-12 w-full items-end overflow-hidden rounded-[6px]">
+                  <div
+                    aria-hidden="true"
+                    className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
+                  />
+                  <motion.div
+                    key={`${data.key}-${item.month}`}
+                    initial={{ height: "0%" }}
+                    animate={{ height: `${Math.max(16, pct)}%` }}
+                    transition={CHART_TRANSITION}
+                    className={`relative z-10 w-full rounded-[5px] transition-[filter,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isHovered
+                        ? "brightness-115"
+                        : hoveredMonthIdx !== null
+                          ? "opacity-65"
+                          : ""
+                    } ${
+                      itemComplete
+                        ? "bg-[#02d05c]"
+                        : isCurrent
+                          ? "bg-[#4566ff]"
+                          : "bg-[#6b8aff]"
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`text-[11px] tabular-nums transition-colors duration-150 ${
+                    isHovered || isCurrent
+                      ? "font-medium text-[#f5f5f5]"
+                      : "text-[#858589]"
+                  }`}
+                >
+                  {item.month}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        )}
+      </div>
+    </article>
+  );
+}

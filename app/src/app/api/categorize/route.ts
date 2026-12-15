@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LearningRuleMap } from "@/lib/types";
+import { resolveCategoryKey } from "@/lib/categories";
 import { categorizeLocally } from "@/lib/categorization";
 import { AiOrphanItem, enrichOrphansWithGemini } from "@/lib/bankPipeline";
 
@@ -20,7 +21,7 @@ function localFallbackCategorize(
       cache: learningRules,
     });
     const cat =
-      typeof item.amount === "number" && item.amount < 0 && res.category === "Revenus & Aides"
+      typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(res.category) === "revenus"
         ? "Autre"
         : res.category || "Autre";
     return {
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
     const finalResults: Array<{ id: string; category: string }> = items.map((item) => {
       const aiCat = resolvedMap.get(item.id);
       if (aiCat && aiCat !== "Autre") {
-        if (typeof item.amount === "number" && item.amount < 0 && aiCat === "Revenus & Aides") {
+        if (typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(aiCat) === "revenus") {
           return { id: item.id, category: "Autre" };
         }
         return { id: item.id, category: aiCat };
@@ -128,7 +129,7 @@ export async function POST(req: NextRequest) {
         cache: rawRules,
       });
       const cat =
-        typeof item.amount === "number" && item.amount < 0 && local.category === "Revenus & Aides"
+        typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(local.category) === "revenus"
           ? "Autre"
           : local.category || "Autre";
       return {

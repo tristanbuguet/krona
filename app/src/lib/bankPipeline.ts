@@ -1,6 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
 import { categorizeLocally, normalizeText, cleanMerchantName } from "./categorization";
 import {
+  CATEGORIES,
+  OFFICIAL_CATEGORIES,
+  getCategoryLabel,
+  resolveCategoryKey,
+} from "./categories";
+import {
   AccountInfo,
   BankSessionInfo,
   RawTransaction,
@@ -35,51 +41,12 @@ export { sanitizeAndDeduplicateTransactions, isStrictRecurringSubscription, pick
 
 export function normalizeAiCategory(aiCategory: string): string {
   const cleaned = (aiCategory || "").trim();
-  const validCategories = [
-    "Alimentation & Courses",
-    "Restos & Fast-Food",
-    "Sorties & Soirées",
-    "Shopping & Mode",
-    "Transports",
-    "Abonnements & Forfaits",
-    "Santé & Soins",
-    "Logement & Maison",
-    "Virements proches & Remboursements",
-    "Revenus & Aides",
-    "Épargne & Trésorerie",
-    "Virement interne",
-    "Autre",
-  ];
-
-  const exactMatch = validCategories.find(
+  const exactMatch = OFFICIAL_CATEGORIES.find(
     (c) => c.toLowerCase() === cleaned.toLowerCase()
   );
   if (exactMatch) return exactMatch;
 
-  const lower = cleaned.toLowerCase();
-  if (lower.includes("virement interne") || lower.includes("interne") || lower.includes("regul"))
-    return "Virement interne";
-  if (lower.includes("aliment") || lower.includes("course") || lower.includes("superm"))
-    return "Alimentation & Courses";
-  if (lower.includes("resto") || lower.includes("fast") || lower.includes("snack") || lower.includes("cafe"))
-    return "Restos & Fast-Food";
-  if (lower.includes("sorti") || lower.includes("soire") || lower.includes("loisir") || lower.includes("cinem"))
-    return "Sorties & Soirées";
-  if (lower.includes("shop") || lower.includes("mode") || lower.includes("vetem") || lower.includes("achat"))
-    return "Shopping & Mode";
-  if (lower.includes("transport") || lower.includes("train") || lower.includes("uber") || lower.includes("peage"))
-    return "Transports";
-  if (lower.includes("abon") || lower.includes("forfait")) return "Abonnements & Forfaits";
-  if (lower.includes("sant") || lower.includes("soin") || lower.includes("pharm"))
-    return "Santé & Soins";
-  if (lower.includes("logem") || lower.includes("maison") || lower.includes("loyer"))
-    return "Logement & Maison";
-  if (lower.includes("vir") || lower.includes("rembours") || lower.includes("lydia"))
-    return "Virements proches & Remboursements";
-  if (lower.includes("revenu") || lower.includes("salair") || lower.includes("aide") || lower.includes("caf"))
-    return "Revenus & Aides";
-  if (lower.includes("epargn") || lower.includes("tresor")) return "Épargne & Trésorerie";
-  return "Autre";
+  return getCategoryLabel(cleaned);
 }
 
 export const AI_BATCH_SIZE = 30;
@@ -117,40 +84,25 @@ Tu es un moteur FinTech expert de catégorisation bancaire française.
 Pour chaque opération bancaire ci-dessous, déduis la catégorie exacte et pertinente à partir de son libellé brut d'origine (enseigne, type de paiement, informations de remittance, nom du tiers, code de transaction ou MCC), du sens (DEBIT / CREDIT) et du nom nettoyé en complément.
 Tu dois n'utiliser "Autre" qu'en DERNIER RECOURS absolu.
 Tu DOIS obligatoirement renvoyer une catégorie pour CHAQUE opération reçue, choisie STRICTEMENT parmi cette liste FINIE et exacte (et AUCUNE autre) :
-- Alimentation & Courses
-- Restos & Fast-Food
-- Sorties & Soirées
-- Shopping & Mode
-- Transports
-- Abonnements & Forfaits
-- Santé & Soins
-- Logement & Maison
-- Virements proches & Remboursements
-- Revenus & Aides
-- Épargne & Trésorerie
-- Virement interne
-- Autre
+${OFFICIAL_CATEGORIES.map((c) => `- ${c}`).join("\n")}
 ${fewShotSection}
 Règles comptables impératives (sens DEBIT / CREDIT) :
-- Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus & Aides".
-- Les remboursements de santé (CPAM, Ameli, Sécurité sociale, mutuelle) doivent être classés en "Santé & Soins" (jamais en "Revenus & Aides").
-- Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches, ventes Leboncoin/Vinted ou remboursements e-commerce en CREDIT doivent être classés en "Virements proches & Remboursements" (jamais en "Revenus & Aides").
-- Seuls les salaires employeur, primes/paies, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus & Aides".
+- Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus".
+- Les remboursements de santé (CPAM, Ameli, Sécurité sociale, mutuelle) doivent être classés en "Santé" (jamais en "Revenus").
+- Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches, ventes Leboncoin/Vinted ou remboursements e-commerce en CREDIT doivent être classés en "Autre" (jamais en "Revenus").
+- Seuls les salaires employeur, primes/paies, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus".
 
 Règles d'association expertes :
-- Supermarchés, hypermarchés, épiceries, supérettes, Picard, Monoprix, Coccinelle, U Express, Franprix, Carrefour, Leclerc, Lidl, Auchan, Intermarché, boulangeries -> "Alimentation & Courses"
-- Restaurants, fast-foods, snacks, brasseries, cafés, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks, Vicco, Goodnews, sandwicheries -> "Restos & Fast-Food"
-- Cinémas, soirées, loisirs, clubs, billetterie, Shotgun, concerts, musées, théâtres, parcs, escape game -> "Sorties & Soirées"
-- Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping & Mode"
+- Supermarchés, hypermarchés, épiceries, supérettes, Picard, Monoprix, Coccinelle, U Express, Franprix, Carrefour, Leclerc, Lidl, Auchan, Intermarché, boulangeries -> "Courses"
+- Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks -> "Restaurants & Sorties"
+- Cinémas, théâtres, spectacles, billetterie, Shotgun, concerts, musées, parcs, escape game, activités de loisirs -> "Loisirs"
+- Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping"
 - Train, RATP, métro, SNCF, Navigo, Imagine R, TER, TGV, avion, péages, parkings, carburant, stations Total/BP/Shell, Uber, Bolt, taxi, trottinettes -> "Transports"
-- Salle de sport, Basic-Fit, Fitness Park, abonnements récurrents streaming/musique, Netflix, Spotify, Disney+, Deezer, Uber One, forfaits mobiles/box, Bouygues, Orange, Free, SFR -> "Abonnements & Forfaits"
-- Médecins, pharmacie, spécialistes, dentiste, optique, hôpital, laboratoires, Doctolib, Livi, Kry, soins médicaux, CPAM, Ameli, mutuelle -> "Santé & Soins"
-- Loyer, électricité, EDF, Engie, TotalEnergies, gaz, eau, charges de copropriété, syndic, bricolage, Leroy Merlin, Castorama, Ikea, meubles, quincaillerie -> "Logement & Maison"
-- Virements entre particuliers, Lydia, Wero, PayPal entre amis, Leboncoin, Vinted, remboursements commerçants -> "Virements proches & Remboursements"
-- Salaires (virements employeur), allocations CAF, Pôle Emploi/France Travail, CROUS, aides de l'État, intérêts livrets -> "Revenus & Aides"
-- Livrets d'épargne (Livret A, Livret Bourso+, LDDS), plans épargne (PEL/PEA/assurance-vie), versements d'épargne -> "Épargne & Trésorerie"
-- Virements internes de compte à compte du même titulaire, régularisations techniques, ajustements internes -> "Virement interne"
-- N'attribue "Autre" qu'en cas d'impossibilité totale de déduire l'activité.
+- Salle de sport, Basic-Fit, Fitness Park, abonnements récurrents streaming/musique, Netflix, Spotify, Disney+, Deezer, Uber One, forfaits mobiles/box, Bouygues, Orange, Free, SFR -> "Abonnements"
+- Médecins, pharmacie, spécialistes, dentiste, optique, hôpital, laboratoires, Doctolib, Livi, Kry, soins médicaux, CPAM, Ameli, mutuelle -> "Santé"
+- Loyer, électricité, EDF, Engie, TotalEnergies, gaz, eau, charges de copropriété, syndic, bricolage, Leroy Merlin, Castorama, Ikea, meubles -> "Logement"
+- Salaires (virements employeur), allocations CAF, Pôle Emploi/France Travail, CROUS, aides de l'État, intérêts livrets -> "Revenus"
+- Virements entre particuliers, virements internes, épargne ou opérations impossibles à déduire -> "Autre"
 
 Opérations à catégoriser (avec ID, libellé brut d'origine, MCC, tiers, montant et sens) :
 ${JSON.stringify(operationsPayload, null, 2)}
@@ -338,7 +290,7 @@ ${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
         cache: learningRules,
       });
       if (local.category && local.category !== "Autre") {
-        if ((item.amount ?? 0) < 0 && local.category === "Revenus & Aides") continue;
+        if ((item.amount ?? 0) < 0 && resolveCategoryKey(local.category) === "revenus") continue;
         resultMap.set(item.id, local.category);
       }
     }
@@ -358,7 +310,7 @@ ${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
     const batchMap = await processSingleBatchWithRetry(ai, batch, fewShotSection);
     for (const [id, cat] of batchMap.entries()) {
       const srcItem = batch.find((b) => b.id === id);
-      if (srcItem && typeof srcItem.amount === "number" && srcItem.amount < 0 && cat === "Revenus & Aides") {
+      if (srcItem && typeof srcItem.amount === "number" && srcItem.amount < 0 && resolveCategoryKey(cat) === "revenus") {
         continue;
       }
       resultMap.set(id, cat);
@@ -377,7 +329,7 @@ ${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
         cache: learningRules,
       });
       if (local.category && local.category !== "Autre") {
-        if ((item.amount ?? 0) < 0 && local.category === "Revenus & Aides") continue;
+        if ((item.amount ?? 0) < 0 && resolveCategoryKey(local.category) === "revenus") continue;
         resultMap.set(item.id, local.category);
       }
     }
@@ -434,12 +386,18 @@ export interface BankPipelineResult {
 
 function applyCategoryToTransaction(tx: Transaction, newCat: string, nowIso: string): Transaction {
   const isRegul = isRegularisationCategory(newCat);
-  const isInternal = isInternalTransferCategory(newCat) || isRegul;
-  const isSub = !isInternal && isSubscriptionCategory(newCat);
+  const isInternal =
+    isInternalTransferCategory(newCat) ||
+    isRegul ||
+    Boolean(tx.isInternalTransfer && resolveCategoryKey(newCat) === "autre");
+  const resolvedKey = isInternal ? "autre" : resolveCategoryKey(newCat);
+  const resolvedLabel = CATEGORIES[resolvedKey].label;
+  const isSub = !isInternal && isSubscriptionCategory(resolvedLabel);
 
   return {
     ...tx,
-    type: newCat,
+    type: resolvedLabel,
+    categoryKey: resolvedKey,
     isSubscription: isSub,
     isRecurring: isSub,
     isInternalTransfer: isInternal,
@@ -504,10 +462,11 @@ export async function executeBankIngestionPipeline({
       cache: rulesCopy,
     });
 
-    const resolvedCat =
-      raw.amount < 0 && localCat.category === "Revenus & Aides"
-        ? "Autre"
-        : localCat.category || "Autre";
+    const resolvedKey =
+      raw.amount < 0 && localCat.categoryKey === "revenus"
+        ? "autre"
+        : localCat.categoryKey || "autre";
+    const resolvedCat = CATEGORIES[resolvedKey].label;
 
     const tx: Transaction = {
       id: raw.id,
@@ -515,6 +474,7 @@ export async function executeBankIngestionPipeline({
       rawName: raw.rawLabel,
       rawLabel: raw.rawLabel || raw.label,
       type: resolvedCat,
+      categoryKey: resolvedKey,
       amount: raw.amount,
       date: raw.date,
       month: raw.month || raw.date.slice(0, 7),
@@ -524,6 +484,7 @@ export async function executeBankIngestionPipeline({
       excludeFromSpending: localCat.excludeFromSpending ?? localCat.isInternalTransfer,
       excludeFromIncome: localCat.excludeFromIncome ?? localCat.isInternalTransfer,
       account: raw.account || cleanAspspLabel,
+      accountId: raw.accountId || raw.bankAccountHash || raw.bankAccountUid || "courant",
       source: "bank",
       ...(raw.bankAccountUid ? { bankAccountUid: raw.bankAccountUid } : {}),
       ...(raw.bankAccountHash ? { bankAccountHash: raw.bankAccountHash } : {}),
@@ -825,7 +786,7 @@ export async function executeBankIngestionPipeline({
         const newCat = aiCategories.get(tx.id);
         if (newCat && newCat !== "Autre") {
           // Garde-fou comptable : un débit ne peut jamais devenir "Revenus & Aides"
-          if (tx.amount < 0 && newCat === "Revenus & Aides") continue;
+          if (tx.amount < 0 && resolveCategoryKey(newCat) === "revenus") continue;
           const updatedTx = applyCategoryToTransaction(tx, newCat, nowIso);
           list[i] = updatedTx;
 
@@ -943,7 +904,7 @@ export async function recategorizeOrphanBankTransactions({
         cache: rulesCopy,
       });
 
-      if (local.category && local.category !== "Autre" && !(tx.amount < 0 && local.category === "Revenus & Aides")) {
+      if (local.category && local.category !== "Autre" && !(tx.amount < 0 && resolveCategoryKey(local.category) === "revenus")) {
         const updated = applyCategoryToTransaction(
           { ...tx, name: cleaned },
           local.category,
@@ -1037,7 +998,7 @@ export async function recategorizeOrphanBankTransactions({
       const tx = updatedTransactions[idx];
       const newCat = aiMap.get(tx.id);
       if (newCat && newCat !== "Autre") {
-        if (tx.amount < 0 && newCat === "Revenus & Aides") continue;
+        if (tx.amount < 0 && resolveCategoryKey(newCat) === "revenus") continue;
         const updated = applyCategoryToTransaction(tx, newCat, nowIso);
         updatedTransactions[idx] = updated;
         recategorizedCount++;

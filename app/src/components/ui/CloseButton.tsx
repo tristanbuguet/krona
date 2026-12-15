@@ -11,20 +11,25 @@ export interface CloseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
   iconSize?: number;
 }
 
-export const CloseButton = ({ className, iconSize = 16, onClick, ...props }: CloseButtonProps) => {
+export const CloseButton = ({
+  className,
+  iconSize: _iconSize,
+  onClick,
+  ...props
+}: CloseButtonProps) => {
+  void _iconSize;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label="Fermer"
       className={cn(
-        "w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 cursor-pointer",
-        "bg-transparent text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground",
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#a0a0a2] transition-colors duration-150 hover:bg-black/5 dark:hover:bg-[#1c1c1e] hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 cursor-pointer",
         className
       )}
       {...props}
     >
-      <X size={iconSize} />
+      <X size={16} strokeWidth={1.75} />
     </button>
   );
 };

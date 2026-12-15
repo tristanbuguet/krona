@@ -6,7 +6,9 @@ import {
   isRegularisationCategory,
   LearningRuleItem,
   LearningRuleMap,
+  OperationOverrideMap,
 } from "./types";
+import { KronaSettings, sanitizeSettings } from "./settings";
 import { computeBankRefreshQuota, sanitizeAndDeduplicateTransactions } from "./bankDeduplication";
 import { isCsvTransaction } from "./bankFormatting";
 
@@ -77,6 +79,8 @@ export interface UserFinancialSettings {
   selectedBank?: "bourso" | "ca";
   selectedMonth?: string | null;
   bankSession?: BankSessionInfo | null;
+  kronaSettings?: KronaSettings;
+  kronaSettingsUpdatedAt?: string;
 }
 
 /**
@@ -100,6 +104,9 @@ export interface UserFinancialPayload {
   monthlySpendingLimit?: number | null;
   selectedBank?: "bourso" | "ca";
   selectedMonth?: string | null;
+  kronaSettings?: KronaSettings;
+  kronaSettingsUpdatedAt?: string;
+  operationOverrides?: OperationOverrideMap;
   updatedAt: string;
 }
 
@@ -168,7 +175,8 @@ export function mergeCloudAndLocalData(
     if (tx.type === "Régularisation" || isRegularisationCategory(tx.type)) {
       return {
         ...tx,
-        type: "Virement interne",
+        type: "Autre",
+        categoryKey: "autre" as const,
         isInternalTransfer: true,
         excludeFromSpending: true,
         excludeFromIncome: true,
@@ -185,6 +193,7 @@ export function mergeCloudAndLocalData(
     ...cloudBudgets,
     ...localBudgets,
   };
+  delete mergedBudgets["Revenus"];
   delete mergedBudgets["Revenus & Aides"];
   delete mergedBudgets["Épargne & Trésorerie"];
   delete mergedBudgets["Virement interne"];
@@ -237,7 +246,7 @@ export function mergeCloudAndLocalData(
   }
   Object.keys(mergedKnowledge).forEach((k) => {
     if (mergedKnowledge[k]?.categorie === "Régularisation" || isRegularisationCategory(mergedKnowledge[k]?.categorie)) {
-      mergedKnowledge[k].categorie = "Virement interne";
+      mergedKnowledge[k].categorie = "Autre";
       mergedKnowledge[k].isInternalTransfer = true;
       mergedKnowledge[k].excludeFromSpending = true;
       mergedKnowledge[k].excludeFromIncome = true;
@@ -357,6 +366,41 @@ export function mergeCloudAndLocalData(
     mergedBankSession = localBankSession || cloudBankSession || null;
   }
 
+  const localKronaSettings = local.kronaSettings || local.settings?.kronaSettings;
+  const cloudKronaSettings = cloud?.kronaSettings || cloud?.settings?.kronaSettings;
+  const localKronaTs = Date.parse(local.kronaSettingsUpdatedAt || local.settings?.kronaSettingsUpdatedAt || local.updatedAt || "0") || 0;
+  const cloudKronaTs = Date.parse(cloud?.kronaSettingsUpdatedAt || cloud?.settings?.kronaSettingsUpdatedAt || cloud?.updatedAt || "0") || 0;
+
+  const resolvedKronaSettings =
+    localKronaSettings && cloudKronaSettings
+      ? sanitizeSettings(localKronaTs >= cloudKronaTs ? localKronaSettings : cloudKronaSettings)
+      : localKronaSettings
+        ? sanitizeSettings(localKronaSettings)
+        : cloudKronaSettings
+          ? sanitizeSettings(cloudKronaSettings)
+          : undefined;
+  const resolvedKronaSettingsUpdatedAt = resolvedKronaSettings
+    ? new Date(Math.max(localKronaTs, cloudKronaTs, Date.now())).toISOString()
+    : undefined;
+
+  const cloudOverrides = cloud?.operationOverrides || {};
+  const localOverrides = local.operationOverrides || {};
+  const allOverrideIds = new Set([...Object.keys(cloudOverrides), ...Object.keys(localOverrides)]);
+  const mergedOverrides: OperationOverrideMap = {};
+  for (const id of allOverrideIds) {
+    const cOv = cloudOverrides[id];
+    const lOv = localOverrides[id];
+    if (cOv && !lOv) {
+      mergedOverrides[id] = { ...cOv };
+    } else if (lOv && !cOv) {
+      mergedOverrides[id] = { ...lOv };
+    } else if (cOv && lOv) {
+      const cT = Date.parse(cOv.updatedAt || "0") || 0;
+      const lT = Date.parse(lOv.updatedAt || "0") || 0;
+      mergedOverrides[id] = lT >= cT ? { ...lOv } : { ...cOv };
+    }
+  }
+
   const nowIso = new Date().toISOString();
 
   return {
@@ -371,6 +415,10 @@ export function mergeCloudAndLocalData(
       selectedBank: mergedBank,
       selectedMonth: mergedMonth,
       bankSession: mergedBankSession,
+      ...(resolvedKronaSettings ? { kronaSettings: resolvedKronaSettings } : {}),
+      ...(resolvedKronaSettingsUpdatedAt
+        ? { kronaSettingsUpdatedAt: resolvedKronaSettingsUpdatedAt }
+        : {}),
     },
     learningRules: mergedKnowledge,
     lastUpdated: nowIso,
@@ -386,6 +434,13 @@ export function mergeCloudAndLocalData(
     monthlySpendingLimit: mergedSpendingLimit,
     selectedBank: mergedBank,
     selectedMonth: mergedMonth,
+    ...(resolvedKronaSettings ? { kronaSettings: resolvedKronaSettings } : {}),
+    ...(resolvedKronaSettingsUpdatedAt
+      ? { kronaSettingsUpdatedAt: resolvedKronaSettingsUpdatedAt }
+      : {}),
+    ...(Object.keys(mergedOverrides).length > 0
+      ? { operationOverrides: mergedOverrides }
+      : {}),
     updatedAt: nowIso,
   };
 }

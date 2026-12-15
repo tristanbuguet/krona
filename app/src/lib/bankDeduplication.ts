@@ -1,4 +1,5 @@
 import { cleanMerchantName, normalizeText } from "./categorization";
+import { resolveCategoryKey } from "./categories";
 import { BankRefreshQuota, BankSessionInfo, RawTransaction, Transaction } from "./types";
 import { isCsvTransaction } from "./bankFormatting";
 
@@ -43,6 +44,25 @@ export function computeBankRefreshQuota(
     timestamps: validRecent.map((v) => v.iso),
     resetAt,
   };
+}
+
+export function resolveBankRefreshQuota(
+  session?: Partial<BankSessionInfo> | null,
+  nowMs: number = Date.now(),
+  limit: number = ENABLE_BANKING_MAX_DAILY_REFRESHES
+): BankRefreshQuota {
+  const timestamps = session?.refreshTimestamps || session?.refreshQuota?.timestamps || [];
+  return computeBankRefreshQuota(timestamps, nowMs, limit);
+}
+
+export function formatRemainingRefreshLabel(remaining: number): string {
+  if (remaining <= 0) {
+    return "0 actualisation restante aujourd'hui";
+  }
+  if (remaining === 1) {
+    return "1 actualisation restante aujourd'hui";
+  }
+  return `${remaining} actualisations restantes aujourd'hui`;
 }
 
 /**
@@ -534,7 +554,7 @@ export function areLikelyDriftedCreditDuplicates(a: Transaction, b: Transaction)
   const tokensB = new Set(extractMeaningfulTokens(b));
   const sharedToken = tokensA.some((t) => tokensB.has(t));
   const eitherGeneric = isGenericCreditLabel(a) || isGenericCreditLabel(b);
-  const bothIncomeCat = a.type === "Revenus & Aides" && b.type === "Revenus & Aides";
+  const bothIncomeCat = resolveCategoryKey(a.type) === "revenus" && resolveCategoryKey(b.type) === "revenus";
 
   return sharedToken || eitherGeneric || bothIncomeCat;
 }

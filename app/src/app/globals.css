@@ -1,38 +1,15 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  /* Light Mode (Apple/Notion style) */
-  --background: #f5f5f7; 
-  --foreground: #18181b; 
-  --muted: #f4f4f5; 
-  --muted-foreground: #71717a; 
-  --border: rgba(0, 0, 0, 0.06);
-  --card: #ffffff;
-  --card-foreground: #18181b;
-  --pie-1: #18181b;
-  --pie-2: #262626;
-  --pie-3: #404040;
-  --pie-4: #525252;
-  --pie-5: #737373;
-  --pie-track: rgba(0,0,0,0.04);
-}
-
+:root,
 .dark {
-  /* Dark Mode */
-  --background: #09090b;
-  --foreground: #ffffff;
+  --background: #101010;
+  --foreground: #f5f5f5;
   --muted: #18181b;
-  --muted-foreground: #a1a1aa;
+  --muted-foreground: #a0a0a2;
   --border: rgba(255, 255, 255, 0.08);
-  --card: #0F0F11;
-  --card-foreground: #ffffff;
-  --pie-1: #ffffff;
-  --pie-2: #d4d4d8;
-  --pie-3: #a1a1aa;
-  --pie-4: #71717a;
-  --pie-5: #52525b;
-  --pie-track: rgba(255, 255, 255, 0.06);
+  --card: #131315;
+  --card-foreground: #f5f5f5;
 }
 
 @theme inline {
@@ -44,18 +21,20 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --font-sans: var(--font-space-grotesk);
+  --font-serif: var(--font-recoleta), Georgia, serif;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-space-grotesk), sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
@@ -84,37 +63,13 @@ input[type="number"] {
   appearance: textfield;
 }
 
-/* Semi-Donut Gauge autonomous sizing tiers */
-/* Format par défaut : MacBook 13"/14" */
-.semi-donut-wrapper {
-  width: 210px !important;
-  height: 105px !important;
+/* Diagonal hatched track texture matching Figma design system */
+.bg-diagonal-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.12) 0px,
+    rgba(255, 255, 255, 0.12) 1px,
+    transparent 1px,
+    transparent 9px
+  );
 }
-
-/* Écrans moyens / MacBook 16" (dès 1200px) */
-@media (min-width: 1200px) {
-  .semi-donut-wrapper {
-    width: 280px !important;
-    height: 140px !important;
-  }
-}
-
-/* Moniteurs externes / 27" (abaisse le seuil à 1600px pour couvrir le scaling Retina) */
-@media (min-width: 1600px) {
-  .semi-donut-wrapper {
-    width: 360px !important;
-    height: 180px !important;
-  }
-}
-
-/* Très grands écrans / Plein écran 27" natif (dès 1850px) */
-@media (min-width: 1850px) {
-  .semi-donut-wrapper {
-    width: 440px !important;
-    height: 220px !important;
-  }
-}
-
-
-
-

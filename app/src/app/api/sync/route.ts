@@ -72,9 +72,9 @@ export async function GET(req: NextRequest) {
           updated_at: string | Date;
         };
 
-        const parsedData = (
-          typeof row.data === "string" ? JSON.parse(row.data) : row.data
-        ) as UserFinancialPayload;
+        const parsedData = normalizeUserFinancialPayload(
+          (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as UserFinancialPayload
+        );
 
         const updatedAt =
           row.updated_at instanceof Date
@@ -91,6 +91,8 @@ export async function GET(req: NextRequest) {
             transactions: parsedData.transactions || [],
             accounts: parsedData.accounts || [],
             settings: parsedData.settings || null,
+            kronaSettings: parsedData.kronaSettings || parsedData.settings?.kronaSettings || null,
+            operationOverrides: parsedData.operationOverrides || {},
             learningRules: parsedData.learningRules || {},
             lastUpdated: updatedAt,
             syncedAt: updatedAt,
@@ -142,6 +144,8 @@ export async function GET(req: NextRequest) {
         transactions: normalizedPayload.transactions || [],
         accounts: normalizedPayload.accounts || [],
         settings: normalizedPayload.settings || null,
+        kronaSettings: normalizedPayload.kronaSettings || normalizedPayload.settings?.kronaSettings || null,
+        operationOverrides: normalizedPayload.operationOverrides || {},
         learningRules: normalizedPayload.learningRules || {},
         lastUpdated: updatedAt,
         syncedAt: updatedAt,
@@ -262,6 +266,8 @@ export async function POST(req: NextRequest) {
           transactions: finalPayload.transactions,
           accounts: finalPayload.accounts,
           settings: finalPayload.settings,
+          kronaSettings: finalPayload.kronaSettings || finalPayload.settings?.kronaSettings || null,
+          operationOverrides: finalPayload.operationOverrides || {},
           learningRules: finalPayload.learningRules,
           lastUpdated: finalPayload.lastUpdated,
           syncedAt: finalPayload.updatedAt,

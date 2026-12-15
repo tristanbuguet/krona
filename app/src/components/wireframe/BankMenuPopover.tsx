@@ -1,0 +1,237 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertCircle, AlertTriangle, Clock, RefreshCw, Settings, Unlink } from "lucide-react";
+import { formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
+import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
+import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { CloseButton } from "@/components/ui/CloseButton";
+import {
+  MODAL_BUTTON_PRIMARY_CLASS,
+  MODAL_BUTTON_SECONDARY_CLASS,
+} from "@/components/ui/Modal";
+
+interface BankMenuPopoverProps {
+  isOpen: boolean;
+  onClose: () => void;
+  bankName?: string;
+  accountSummary?: string;
+  consentDaysLeft?: number | null;
+  lastSyncTime: string;
+  remainingRefreshes: number;
+  isSyncing: boolean;
+  syncError?: string | null;
+  syncWarnings?: string[];
+  onRefresh: () => void;
+  onOpenSettings: () => void;
+  onDisconnect: () => void;
+}
+
+export function BankMenuPopover({
+  isOpen,
+  onClose,
+  bankName = "BoursoBank",
+  accountSummary = "Compte courant · Carte Bourso",
+  consentDaysLeft = null,
+  lastSyncTime,
+  remainingRefreshes,
+  isSyncing,
+  syncError,
+  syncWarnings = [],
+  onRefresh,
+  onOpenSettings,
+  onDisconnect,
+}: BankMenuPopoverProps) {
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
+      const target = event.target as HTMLElement | null;
+      if (
+        popoverRef.current &&
+        target &&
+        !popoverRef.current.contains(target) &&
+        !target.closest("[data-bank-status-pill]")
+      ) {
+        onClose();
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    const timer = window.setTimeout(() => {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }, 10);
+
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  const isQuotaReached = remainingRefreshes <= 0;
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          ref={popoverRef}
+          role="dialog"
+          aria-label={`Options du compte ${bankName}`}
+          {...POPOVER_MOTION}
+          style={{ transformOrigin: "top right" }}
+          className="absolute right-0 top-full z-50 mt-2 flex w-72 sm:w-[310px] flex-col gap-3 overflow-hidden rounded-[16px] border border-[#323236] bg-[#161618]/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] select-none"
+        >
+          {/* Header */}
+          <div className="flex items-start justify-between gap-2.5 px-0.5">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e] text-[#f5f5f5]"
+                >
+                  <BoursoBankLogo className="h-4 w-4" />
+                </span>
+                <span className="truncate text-[14px] font-semibold tracking-tight text-[#f5f5f5]">
+                  {bankName}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-0.5 text-[12px] text-[#a0a0a2]">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    syncError
+                      ? "bg-[#ff6908]"
+                      : syncWarnings.length > 0
+                        ? "bg-amber-400"
+                        : "bg-[#02d05c]"
+                  }`}
+                />
+                <span className="truncate tabular-nums">
+                  {syncError
+                    ? `Erreur de synchro · ${lastSyncTime}`
+                    : syncWarnings.length > 0
+                      ? `Synchro partielle · ${lastSyncTime}`
+                      : `Liaison active · synchro ${lastSyncTime}`}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[11.5px] text-[#8e8e92] tabular-nums">
+                <Clock
+                  className={`h-3 w-3 shrink-0 stroke-[2] ${
+                    isQuotaReached ? "text-amber-400" : "text-[#8e8e92]"
+                  }`}
+                />
+                <span className="truncate">
+                  {formatRemainingRefreshLabel(remainingRefreshes)}
+                </span>
+              </div>
+
+              <p className="truncate text-[11px] text-[#75757a] tabular-nums">
+                {consentDaysLeft !== null && consentDaysLeft > 0
+                  ? `Accès valide ${consentDaysLeft} j · ${accountSummary}`
+                  : accountSummary}
+              </p>
+            </div>
+
+            <CloseButton
+              onClick={onClose}
+              aria-label={`Fermer le menu ${bankName}`}
+            />
+          </div>
+
+          {syncError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[8px] border border-[#ff6908]/30 bg-[#ff6908]/10 px-2.5 py-2 text-[11px] leading-relaxed text-[#ffb085]"
+            >
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+              <span>{syncError}</span>
+            </div>
+          )}
+
+          {syncWarnings.length > 0 && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div className="space-y-0.5">
+                {syncWarnings.map((warning) => (
+                  <p key={warning}>{warning}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              disabled={isSyncing || isQuotaReached}
+              onClick={() => {
+                if (isSyncing || isQuotaReached) return;
+                onRefresh();
+              }}
+              className={`${MODAL_BUTTON_PRIMARY_CLASS} flex w-full items-center justify-center gap-2 py-2 text-[13px] disabled:pointer-events-none`}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 shrink-0 stroke-[2] text-[#101010] ${
+                  isSyncing ? "animate-spin" : ""
+                }`}
+              />
+              <span className="truncate">
+                {isSyncing ? "Actualisation…" : "Actualiser les flux"}
+              </span>
+            </button>
+
+            {isQuotaReached && (
+              <p
+                role="status"
+                className="rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-2.5 py-2 text-[11px] leading-relaxed text-[#8e8e92]"
+              >
+                Limite quotidienne de <span className="tabular-nums text-[#d4d4d8]">4</span> consultations atteinte.
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenSettings();
+              }}
+              className={`${MODAL_BUTTON_SECONDARY_CLASS} flex w-full items-center justify-center gap-2 py-2 text-[13px]`}
+            >
+              <Settings className="h-3.5 w-3.5 shrink-0 text-[#a0a0a2] stroke-[1.75]" />
+              <span className="truncate">Paramètres bancaires</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onDisconnect();
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-rose-500/12 px-3.5 py-2 text-[13px] font-medium text-rose-400 transition-colors duration-150 hover:bg-rose-500/20 active:scale-[0.98] cursor-pointer"
+            >
+              <Unlink className="h-3.5 w-3.5 shrink-0 stroke-[2]" />
+              <span className="truncate">Déconnecter la banque</span>
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

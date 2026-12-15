@@ -1,0 +1,275 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { roundPercentagesTo100 } from "../src/lib/format";
+import {
+  applyOperationOverrides,
+  computeHomeData,
+  computeInvestmentsData,
+  computeOperationsMeta,
+  getAvailableMonths,
+  toOperationItems,
+} from "../src/lib/financialEngine";
+import { SEED_ACCOUNTS, SEED_TRANSACTIONS } from "../src/lib/seedData";
+import { DEFAULT_SETTINGS, type KronaSettings } from "../src/lib/settings";
+import type { Transaction } from "../src/lib/types";
+
+test("roundPercentagesTo100 garantit une somme exacte à 100 (0 et 1 décimale)", () => {
+  const intPcts = roundPercentagesTo100([1170, 585, 348, 272, 190, 96, 34, 62], 0);
+  assert.equal(
+    intPcts.reduce((s, v) => s + v, 0),
+    100
+  );
+
+  const decPcts = roundPercentagesTo100([13480, 4940, 3680, 2240], 1);
+  const decSum = Math.round(decPcts.reduce((s, v) => s + v, 0) * 10) / 10;
+  assert.equal(decSum, 100);
+
+  assert.deepEqual(roundPercentagesTo100([0, 0], 0), [0, 0]);
+});
+
+test("Source unique : Home, Opérations et Investissements partagent exactement les mêmes totaux", () => {
+  const settings = { ...DEFAULT_SETTINGS };
+  const selectedMonth = "2026-04";
+  const currentMonthKey = "2026-04";
+  const referenceDateIso = "2026-04-14";
+
+  const home = computeHomeData({
+    transactions: SEED_TRANSACTIONS,
+    accounts: SEED_ACCOUNTS,
+    settings,
+    selectedMonth,
+    currentMonthKey,
+    referenceDateIso,
+  });
+
+  const ops = toOperationItems(
+    SEED_TRANSACTIONS,
+    selectedMonth,
+    settings.exclusionRules,
+    referenceDateIso
+  );
+  const meta = computeOperationsMeta({
+    transactions: SEED_TRANSACTIONS,
+    settings,
+    selectedMonth,
+    currentMonthKey,
+    referenceDateIso,
+  });
+  const inv = computeInvestmentsData({
+    selectedMonth,
+    settings,
+  });
+
+  // Dépenses Home === Dépenses Opérations === Somme S1..S4 (4 016 € en avril, dont 96 € de Loisirs)
+  const opsDepenses = ops
+    .filter((o) => !o.isExcluded && o.amount < 0)
+    .reduce((s, o) => s + Math.abs(o.amount), 0);
+  const weeklySum = meta.weeklyExpenses.reduce((s, w) => s + w.amount, 0);
+
+  assert.equal(home.depense.value, 4016);
+  assert.equal(Math.round(opsDepenses * 100) / 100, 4016);
+  assert.equal(Math.round(weeklySum * 100) / 100, 4016);
+  assert.equal(home.cashflowHeadline.depenses, 4016);
+  assert.equal(home.cashflowHeadline.revenus, 6450);
+  assert.equal(home.cashflowHeadline.net, 2434);
+
+  // Le dernier point de Cashflow 6m et 1y est synchronisé sur avril
+  const last6m = home.cashflowSeries["6m"][home.cashflowSeries["6m"].length - 1];
+  assert.equal(last6m.depenses, 4016);
+  assert.equal(last6m.net, 2434);
+
+  // Investissements Home === Investissements page
+  assert.equal(home.investissement.totalValue, inv.patrimoineInvesti.value);
+  assert.equal(
+    home.depense.segments.reduce((s, seg) => s + seg.sharePct, 0),
+    100
+  );
+});
+
+test("Règles métier : exclusionRules excluent les virements internes et Reste à vivre anticipe les charges non prélevées", () => {
+  const customSettings: KronaSettings = {
+    ...DEFAULT_SETTINGS,
+    fixedCharges: [
+      { id: "fc-1", label: "Loyer", amount: 980 },
+      { id: "fc-2", label: "Assurance", amount: 65 }, // déjà prélevée via Assurance AXA en avril
+      { id: "fc-3", label: "Emprunt", amount: 280 },
+    ],
+    exclusionRules: ["Livret A", "Revolut"],
+  };
+
+  const txs: Transaction[] = [
+    ...SEED_TRANSACTIONS,
+    {
+      id: "avr-rev-transfer",
+      name: "Virement Revolut",
+      type: "Autre",
+      categoryKey: "autre",
+      amount: -500,
+      date: "2026-04-12",
+      month: "2026-04",
+      accountId: "courant",
+    },
+  ];
+
+  const home = computeHomeData({
+    transactions: txs,
+    accounts: SEED_ACCOUNTS,
+    settings: customSettings,
+    selectedMonth: "2026-04",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+
+  // "Livret A" (-300) et "Revolut" (-500) sont exclus des dépenses -> toujours 4 016 €
+  assert.equal(home.depense.value, 4016);
+  // Cashflow net = 2 434 € ; Loyer (980) + Emprunt (280) = 1 260 € non encore prélevés (Assurance AXA déjà débitée)
+  assert.equal(home.cashflowHeadline.net, 2434);
+  assert.equal(home.resteAVivre.remainingFixedCharges, 1260);
+  assert.equal(home.resteAVivre.value, 2434 - 1260);
+
+  // Si l'utilisateur retire "Revolut" des règles d'exclusion, les 500 € réapparaissent immédiatement
+  const withoutRevolutRule = computeHomeData({
+    transactions: txs,
+    accounts: SEED_ACCOUNTS,
+    settings: { ...customSettings, exclusionRules: ["Livret A"] },
+    selectedMonth: "2026-04",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+  assert.equal(withoutRevolutRule.depense.value, 4516);
+});
+
+test("Dépenses / jour utilise les jours écoulés pour le mois en cours et jours complets pour un mois clôturé", () => {
+  const metaCurrent = computeOperationsMeta({
+    transactions: SEED_TRANSACTIONS,
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-04",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+  assert.equal(metaCurrent.isCurrentMonth, true);
+  assert.equal(metaCurrent.elapsedDays, 14);
+  assert.equal(metaCurrent.daysInMonth, 30);
+
+  const metaPast = computeOperationsMeta({
+    transactions: SEED_TRANSACTIONS,
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-03",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+  assert.equal(metaPast.isCurrentMonth, false);
+  assert.equal(metaPast.elapsedDays, 31);
+  assert.equal(metaPast.daysInMonth, 31);
+});
+
+test("Mois dynamiques et propagation des modifications d'opérations", () => {
+  const months = getAvailableMonths(SEED_TRANSACTIONS, "2026-04");
+  assert.equal(months[0].key, "2026-04");
+  assert.equal(months[0].pill, "Ce mois-ci");
+  assert.equal(months[1].key, "2026-03");
+  assert.equal(months[1].label, "Mars 2026");
+
+  const modified = applyOperationOverrides(SEED_TRANSACTIONS, {
+    "avr-op-1": {
+      name: "Biocoop",
+      categoryKey: "loisirs",
+      updatedAt: "2026-04-14T12:00:00.000Z",
+    },
+  });
+  const editedTx = modified.find((t) => t.id === "avr-op-1");
+  assert.equal(editedTx?.name, "Biocoop");
+  assert.equal(editedTx?.categoryKey, "loisirs");
+  assert.equal(editedTx?.type, "Loisirs");
+});
+
+test("États vides et enveloppes dynamiques : aucune erreur ni NaN sur données vides ou nouvelles enveloppes", () => {
+  const emptyHome = computeHomeData({
+    transactions: [],
+    accounts: [],
+    investmentsByMonth: {},
+    settings: { ...DEFAULT_SETTINGS, bankConnected: false },
+    selectedMonth: "2026-04",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+
+  assert.equal(emptyHome.patrimoineNet.value, 0);
+  assert.equal(emptyHome.depense.value, 0);
+  assert.equal(emptyHome.cashflowHeadline.net, 0);
+  assert.equal(emptyHome.cashflowSeries["6m"].length, 0);
+  assert.equal(emptyHome.tauxEpargne.sparkline.length, 0);
+  assert.equal(emptyHome.resteAVivre.histogram.length, 0);
+  assert.equal(emptyHome.abonnements.items.length, 0);
+  assert.equal(emptyHome.dernieresOperations.length, 0);
+
+  const emptyMeta = computeOperationsMeta({
+    transactions: [],
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-04",
+    currentMonthKey: "2026-04",
+    referenceDateIso: "2026-04-14",
+  });
+  assert.equal(emptyMeta.weeklyExpenses.length, 0);
+  assert.equal(emptyMeta.dailySpendSeries.length, 0);
+  assert.equal(emptyMeta.cashflowHistory.length, 0);
+
+  const customInv = computeInvestmentsData({
+    selectedMonth: "2026-04",
+    settings: DEFAULT_SETTINGS,
+    investmentsByMonth: {
+      "2026-04": {
+        positions: [
+          {
+            id: "pos-btc",
+            name: "Bitcoin",
+            ticker: "BTC",
+            envelope: "ledger",
+            envelopeLabel: "Ledger Vault",
+            assetClass: "Crypto-actifs",
+            value: 5000,
+            invested: 3000,
+            gainPct: 66.7,
+            sparkline: [4500, 5000],
+          },
+          {
+            id: "pos-cto",
+            name: "Air Liquide",
+            ticker: "AI",
+            brandKey: "air-liquide",
+            envelope: "cto-bourso",
+            envelopeLabel: "CTO BoursoBank",
+            assetClass: "Actions FR",
+            value: 5000,
+            invested: 4500,
+            gainPct: 11.1,
+            sparkline: [4800, 5000],
+          },
+        ],
+        dcaInvested: 300,
+        dcaHistory: [],
+        latentGainHistory: [],
+        perf30d: [],
+        evolution: {
+          "1m": { subtitle: "30j", deltaPct: 0, points: [] },
+          "6m": { subtitle: "6m", deltaPct: 0, points: [] },
+          "1a": { subtitle: "1a", deltaPct: 0, points: [] },
+          max: { subtitle: "max", deltaPct: 0, points: [] },
+        },
+        homeRanges: {
+          "5j": { points: [], labels: [] },
+          "1m": { points: [], labels: [] },
+          "1a": { points: [], labels: [] },
+        },
+        newsSets: [],
+        updatedLabel: "Maintenant",
+      },
+    },
+  });
+
+  assert.equal(customInv.patrimoineInvesti.value, 10000);
+  assert.equal(customInv.envelopes.length, 2);
+  assert.equal(customInv.envelopes[0].sharePct + customInv.envelopes[1].sharePct, 100);
+  assert.equal(customInv.envelopeOptions.length, 3);
+  assert.equal(customInv.envelopeOptions[1].label, "Ledger Vault");
+});

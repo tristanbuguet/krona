@@ -1,0 +1,200 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  ReactNode,
+} from "react";
+import {
+  DEFAULT_SETTINGS,
+  KronaSettings,
+  SETTINGS_STORAGE_KEY,
+  sanitizeSettings,
+} from "@/lib/settings";
+
+const SETTINGS_UPDATED_AT_KEY = "krona:settings:updatedAt:v1";
+const DEFAULT_USER_ID = "personal_tristan";
+
+interface SettingsContextValue {
+  settings: KronaSettings;
+  isHydrated: boolean;
+  updateSettings: (
+    updater:
+      | Partial<KronaSettings>
+      | ((prev: KronaSettings) => KronaSettings)
+  ) => void;
+  resetSettings: () => void;
+}
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<KronaSettings>(DEFAULT_SETTINGS);
+  const [isHydrated, setIsHydrated] = useState(false);
+  const syncTimerRef = useRef<number | null>(null);
+  const hasUserModifiedRef = useRef(false);
+
+  useEffect(() => {
+    let localUpdatedAt = 0;
+    try {
+      const stored = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setSettings(sanitizeSettings(parsed));
+      }
+      const ts = window.localStorage.getItem(SETTINGS_UPDATED_AT_KEY);
+      if (ts) {
+        const parsedTs = Date.parse(ts);
+        if (!Number.isNaN(parsedTs)) localUpdatedAt = parsedTs;
+      }
+    } catch {
+      // Ignore malformed localStorage data and keep defaults
+    } finally {
+      setIsHydrated(true);
+    }
+
+    let cancelled = false;
+    fetch(`/api/sync?userId=${encodeURIComponent(DEFAULT_USER_ID)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json || hasUserModifiedRef.current) return;
+        const serverSettings =
+          json.kronaSettings || json.data?.kronaSettings || json.data?.settings?.kronaSettings;
+        if (!serverSettings) return;
+
+        const serverTsRaw =
+          json.data?.kronaSettingsUpdatedAt ||
+          json.data?.settings?.kronaSettingsUpdatedAt ||
+          json.updatedAt ||
+          "";
+        const serverTs = Date.parse(serverTsRaw) || 0;
+
+        if (localUpdatedAt === 0 || serverTs > localUpdatedAt) {
+          const sanitized = sanitizeSettings(serverSettings);
+          setSettings(sanitized);
+          try {
+            window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(sanitized));
+            if (serverTs > 0) {
+              window.localStorage.setItem(
+                SETTINGS_UPDATED_AT_KEY,
+                new Date(serverTs).toISOString()
+              );
+            }
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .catch(() => {
+        // Offline / local fallback silently ignored
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      window.localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify(settings)
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [settings, isHydrated]);
+
+  useEffect(() => {
+    function handleStorage(e: StorageEvent) {
+      if (e.key !== SETTINGS_STORAGE_KEY || !e.newValue) return;
+      try {
+        setSettings(sanitizeSettings(JSON.parse(e.newValue)));
+      } catch {
+        // Ignore invalid cross-tab payload
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  const persistSettingsToServer = useCallback((nextSettings: KronaSettings) => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+    }
+    const nowIso = new Date().toISOString();
+    try {
+      window.localStorage.setItem(SETTINGS_UPDATED_AT_KEY, nowIso);
+    } catch {
+      // Ignore storage errors
+    }
+
+    syncTimerRef.current = window.setTimeout(() => {
+      fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: DEFAULT_USER_ID,
+          kronaSettings: nextSettings,
+          kronaSettingsUpdatedAt: nowIso,
+          updatedAt: nowIso,
+        }),
+      }).catch(() => {
+        // Ignore transient network errors
+      });
+    }, 450);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+    };
+  }, []);
+
+  const updateSettings = useCallback(
+    (
+      updater:
+        | Partial<KronaSettings>
+        | ((prev: KronaSettings) => KronaSettings)
+    ) => {
+      hasUserModifiedRef.current = true;
+      setSettings((prev) => {
+        const rawNext =
+          typeof updater === "function" ? updater(prev) : { ...prev, ...updater };
+        const next = sanitizeSettings(rawNext);
+        persistSettingsToServer(next);
+        return next;
+      });
+    },
+    [persistSettingsToServer]
+  );
+
+  const resetSettings = useCallback(() => {
+    hasUserModifiedRef.current = true;
+    setSettings(DEFAULT_SETTINGS);
+    persistSettingsToServer(DEFAULT_SETTINGS);
+  }, [persistSettingsToServer]);
+
+  return (
+    <SettingsContext.Provider
+      value={{ settings, isHydrated, updateSettings, resetSettings }}
+    >
+      {children}
+    </SettingsContext.Provider>
+  );
+}
+
+export function useSettings(): SettingsContextValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) {
+    throw new Error("useSettings must be used within a SettingsProvider");
+  }
+  return ctx;
+}
