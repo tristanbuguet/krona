@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";
 import { buildFullWidthSparkline } from "@/lib/svgCharts";
 import type {
@@ -16,9 +16,17 @@ import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
 interface PositionsCardProps {
   data: InvestmentsComputedData;
+  isLoadingMarket?: boolean;
+  marketError?: string | null;
+  onManagePositions?: () => void;
 }
 
-export function PositionsCard({ data }: PositionsCardProps) {
+export function PositionsCard({
+  data,
+  isLoadingMarket = false,
+  marketError = null,
+  onManagePositions,
+}: PositionsCardProps) {
   const sparkIdPrefix = useId();
   const [envelope, setEnvelope] = useState<EnvelopeFilterKey>("all");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,11 +109,13 @@ export function PositionsCard({ data }: PositionsCardProps) {
           <p className="text-[14px] text-[#a0a0a2] tabular-nums">
             {count} {count > 1 ? "positions" : "position"} ·{" "}
             {formatEuro(filteredTotal)}
+            {isLoadingMarket ? " · Actualisation…" : ""}
           </p>
         </div>
 
-        {/* Envelope filter dropdown */}
-        <div className="relative" ref={menuRef}>
+        {/* Envelope filter dropdown + discreet Manage/Add button */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="relative" ref={menuRef}>
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
@@ -153,6 +163,19 @@ export function PositionsCard({ data }: PositionsCardProps) {
               </motion.div>
             )}
           </AnimatePresence>
+          </div>
+
+          {onManagePositions && (
+            <button
+              type="button"
+              onClick={onManagePositions}
+              aria-label="Gérer les ordres et positions"
+              title="Ajouter un ordre / Gérer les positions"
+              className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5] active:scale-[0.98] cursor-pointer"
+            >
+              <Plus className="h-4 w-4 stroke-[1.75]" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -163,10 +186,24 @@ export function PositionsCard({ data }: PositionsCardProps) {
         }`}
       >
         {filteredPositions.length === 0 ? (
-          <div className="flex h-full min-h-[200px] items-center justify-center rounded-[14px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
-            {data.positions.length === 0
-              ? "Aucune position en portefeuille."
-              : "Aucune position sur cette enveloppe."}
+          <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+            <p>
+              {data.positions.length === 0
+                ? "Aucune position en portefeuille."
+                : "Aucune position sur cette enveloppe."}
+            </p>
+            {marketError && (
+              <p className="text-[12px] text-[#ffb085]">{marketError}</p>
+            )}
+            {data.positions.length === 0 && onManagePositions && (
+              <button
+                type="button"
+                onClick={onManagePositions}
+                className="rounded-[8px] bg-[#1c1c1e] px-3 py-1.5 text-[12px] font-medium text-[#f5f5f5] transition-colors hover:bg-[#242428] cursor-pointer"
+              >
+                Ajouter un ordre
+              </button>
+            )}
           </div>
         ) : (
         <div className={gridLayoutClass}>

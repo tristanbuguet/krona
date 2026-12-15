@@ -27,6 +27,7 @@ import { CHART_DURATION, CHART_EASE, POPOVER_TRANSITION } from "@/lib/chartMotio
 interface OperationEditPopoverProps {
   operation: OperationItem | null;
   anchorEl: HTMLElement | null;
+  similarCount?: number;
   onClose: () => void;
   onSave: (
     id: string,
@@ -49,6 +50,7 @@ const ANCHOR_GAP = 8;
 export function OperationEditPopover({
   operation,
   anchorEl,
+  similarCount = 0,
   onClose,
   onSave,
 }: OperationEditPopoverProps) {
@@ -296,6 +298,15 @@ export function OperationEditPopover({
                 );
               })}
             </div>
+
+            {similarCount > 0 && (
+              <p className="text-[11px] leading-snug text-[#8e8e92]">
+                S&apos;appliquera aussi à{" "}
+                <span className="tabular-nums text-[#d4d4d8]">{similarCount}</span>{" "}
+                autre{similarCount > 1 ? "s" : ""} opération
+                {similarCount > 1 ? "s" : ""} de ce marchand.
+              </p>
+            )}
 
             {/* Actions */}
             <div className="mt-0.5 flex items-center justify-end gap-2">

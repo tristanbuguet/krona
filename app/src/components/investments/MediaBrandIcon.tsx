@@ -20,6 +20,7 @@ export function MediaBrandIcon({ source }: { source: string }) {
       );
 
     case "Les Échos":
+    case "Les Echos":
       return (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
           <path
@@ -54,7 +55,6 @@ export function MediaBrandIcon({ source }: { source: string }) {
       );
 
     case "Le Figaro":
-    default:
       return (
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
           <path
@@ -70,5 +70,20 @@ export function MediaBrandIcon({ source }: { source: string }) {
           />
         </svg>
       );
+
+    default: {
+      const code = (source || "AC")
+        .replace(/[^A-Za-zÀ-ÿ0-9]/g, "")
+        .slice(0, 2)
+        .toUpperCase();
+      return (
+        <span
+          aria-hidden="true"
+          className="flex h-6 w-6 items-center justify-center rounded-md border border-[#2b2b2d] bg-[#1c1c1e] text-[10px] font-semibold tracking-tight text-[#d4d4d8]"
+        >
+          {code || "AC"}
+        </span>
+      );
+    }
   }
 }

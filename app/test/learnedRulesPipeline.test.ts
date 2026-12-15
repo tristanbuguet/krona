@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { executeBankIngestionPipeline } from "../src/lib/bankPipeline";
-import { categorizeLocally, findLearnedRule, cleanMerchantName } from "../src/lib/categorization";
+import {
+  categorizeLocally,
+  findLearnedRule,
+  cleanMerchantName,
+  findMatchingMerchantTransactionIds,
+  buildManualLearningRulesForCorrection,
+} from "../src/lib/categorization";
 import {
   cleanOpenBankingMerchantLabel,
   buildDeduplicationSignature,
@@ -129,4 +135,31 @@ test("Protection contre la pollution : l'inférence IA n'écrase pas une règle 
 
   assert.equal(result.learningRules["Mon Commerçant"]?.categorie, "Shopping");
   assert.equal(result.learningRules["Mon Commerçant"]?.source, "user_manual");
+});
+
+test("Propagation marchand : findMatchingMerchantTransactionIds regroupe les mêmes enseignes par sens sans toucher aux libellés génériques", () => {
+  const txs = [
+    { id: "t1", name: "Sarl Dupont 75011", rawLabel: "CB SARL DUPONT 75011", amount: -12.4 },
+    { id: "t2", name: "Sarl Dupont 75012", rawLabel: "CB SARL DUPONT 75012", amount: -8.9 },
+    { id: "t3", name: "Sarl Dupont 75011", rawLabel: "VIR SARL DUPONT 75011", amount: +12.4 },
+    { id: "t4", name: "Virement", rawLabel: "VIR SEPA", amount: -100 },
+    { id: "t5", name: "Virement", rawLabel: "VIR SEPA", amount: -200 },
+  ];
+
+  const matched = findMatchingMerchantTransactionIds(txs[0], txs);
+  assert.deepEqual(matched.sort(), ["t1", "t2"]);
+
+  const genericMatched = findMatchingMerchantTransactionIds(txs[3], txs);
+  assert.deepEqual(genericMatched, ["t4"]);
+
+  const rulesSample = buildManualLearningRulesForCorrection({
+    originalName: "Atelier K 75003",
+    originalRawLabel: "CARTE 01/12 ATELIER K 75003 CB*1234",
+    nextMerchantName: "Studio Céramique",
+    categoryKey: "loisirs",
+    amount: -24,
+    nowIso: "2026-12-15T10:00:00.000Z",
+  });
+  assert.equal(rulesSample["Studio Céramique"]?.categorie, "Loisirs");
+  assert.equal(rulesSample["Atelier K"]?.merchantName, "Studio Céramique");
 });

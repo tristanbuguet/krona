@@ -89,6 +89,7 @@ export type LearningRuleSource = "user_manual" | "system_regex" | "ai_suggested"
 
 export interface LearningRuleItem {
   categorie: string;
+  merchantName?: string;
   isSubscription?: boolean;
   isInternalTransfer?: boolean;
   excludeFromSpending?: boolean;
@@ -356,3 +357,49 @@ export const isAidTransaction = (
 
 // Liste initiale vide : aucune transaction de démonstration codée en dur
 export const initialDemoTransactions: Transaction[] = [];
+
+// --- MODULE INVESTISSEMENTS ---
+export type InvestmentEnvelope = "PEA" | "CTO" | "Assurance Vie" | "Or & Matières" | "Crypto" | "Autre";
+
+export type InvestmentAssetClass = "ETF" | "Action" | "Or & Métaux" | "Crypto" | "Autre";
+
+export type InvestmentOrderType = "buy" | "sell" | "dividend";
+
+export interface InvestmentOrder {
+  id: string;
+  symbol: string;
+  name: string;
+  isin?: string;
+  envelope: InvestmentEnvelope;
+  assetClass: InvestmentAssetClass;
+  type: InvestmentOrderType;
+  date: string; // YYYY-MM-DD
+  quantity: number;
+  unitPriceEur: number;
+  feesEur: number;
+  inputMode?: "amount" | "quantity";
+  note?: string;
+  updatedAt?: string;
+}
+
+export interface PeaMetadata {
+  openedAt: string | null; // YYYY-MM-DD
+  depositCap: number; // Défaut légal : 150 000 €
+}
+
+export interface InvestmentsData {
+  orders: InvestmentOrder[];
+  pea: PeaMetadata;
+  deletedOrderIds?: string[];
+}
+
+export const DEFAULT_PEA_DEPOSIT_CAP = 150000;
+
+export const createEmptyInvestmentsData = (): InvestmentsData => ({
+  orders: [],
+  pea: {
+    openedAt: null,
+    depositCap: DEFAULT_PEA_DEPOSIT_CAP,
+  },
+  deletedOrderIds: [],
+});

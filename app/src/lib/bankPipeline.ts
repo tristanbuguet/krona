@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { categorizeLocally, normalizeText, cleanMerchantName } from "./categorization";
+import { categorizeLocally, findLearnedRule, normalizeText, cleanMerchantName } from "./categorization";
 import {
   CATEGORIES,
   OFFICIAL_CATEGORIES,
@@ -187,9 +187,9 @@ async function processSingleBatchWithRetry(
   ai: GoogleGenAI,
   batch: Array<AiOrphanItem>,
   fewShotSection: string
-): Promise<Map<string, string>> {
+): Promise<{ batchMap: Map<string, string>; batchError?: string }> {
   const batchMap = new Map<string, string>();
-  if (batch.length === 0) return batchMap;
+  if (batch.length === 0) return { batchMap };
 
   const prompt = buildAiCategorizationPrompt(batch, fewShotSection);
 
@@ -203,8 +203,9 @@ async function processSingleBatchWithRetry(
       // Réessai du lot en échec une fois
       responseText = await callGeminiApi(ai, prompt);
     } catch (err2) {
+      const msg = err2 instanceof Error ? err2.message : String(err2);
       console.error("[Bank AI] Deuxième échec du lot IA, abandon du lot.", err2);
-      return batchMap;
+      return { batchMap, batchError: msg };
     }
   }
 
@@ -237,20 +238,43 @@ async function processSingleBatchWithRetry(
     }
   }
 
-  return batchMap;
+  return { batchMap };
 }
 
-export async function enrichOrphansWithGemini(
+function buildFewShotSection(learningRules: LearningRuleMap): string {
+  // Priorité aux règles manuelles utilisateur, puis aux plus récentes (10 max),
+  // avec libellés normalisés sur le registre officiel Krona.
+  const sortedRecentRules = Object.entries(learningRules)
+    .map(([key, val]) => {
+      const rawCat = val?.categorie || (val as { category?: string } | null)?.category || "";
+      const canonicalCat = rawCat ? getCategoryLabel(rawCat) : "";
+      const updatedAt = val?.updatedAt ? Date.parse(val.updatedAt) : 0;
+      const isManual = val?.source === "user_manual" ? 1 : 0;
+      return { key: key.trim(), category: canonicalCat, updatedAt, isManual };
+    })
+    .filter((r) => r.key.length > 0 && r.category && r.category !== "Autre")
+    .sort((a, b) => (b.isManual - a.isManual) || (b.updatedAt - a.updatedAt))
+    .slice(0, 10);
+
+  if (sortedRecentRules.length === 0) return "";
+
+  return `
+Règles apprises et préférences récentes de cet utilisateur (à respecter et imiter en priorité pour tes déductions) :
+${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
+`;
+}
+
+async function runGeminiOrphanEnrichment(
   orphans: Array<AiOrphanItem>,
   learningRules: LearningRuleMap = {}
-): Promise<Map<string, string>> {
+): Promise<{ map: Map<string, string>; aiError?: string }> {
   const resultMap = new Map<string, string>();
   if (orphans.length === 0) {
     console.log("[Bank AI] Nombre d'opérations envoyées à l'IA : 0");
     console.log("[Bank AI] Nombre de lots : 0");
     console.log("[Bank AI] Nombre de catégories attribuées : 0");
     console.log("[Bank AI] Nombre restant en « Autre » : 0");
-    return resultMap;
+    return { map: resultMap };
   }
 
   const totalBatches = Math.ceil(orphans.length / AI_BATCH_SIZE);
@@ -258,24 +282,7 @@ export async function enrichOrphansWithGemini(
   console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : ${orphans.length}`);
   console.log(`[Bank AI] Nombre de lots : ${totalBatches}`);
 
-  // Sélection au maximum des 10 dernières règles apprises pour le Few-Shot
-  const sortedRecentRules = Object.entries(learningRules)
-    .map(([key, val]) => {
-      const cat = val?.categorie || (val as { category?: string } | null)?.category || "";
-      const updatedAt = val?.updatedAt ? Date.parse(val.updatedAt) : 0;
-      return { key: key.trim(), category: cat, updatedAt };
-    })
-    .filter((r) => r.key.length > 0 && r.category && r.category !== "Autre")
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 10);
-
-  let fewShotSection = "";
-  if (sortedRecentRules.length > 0) {
-    fewShotSection = `
-Règles apprises et préférences récentes de cet utilisateur (à respecter et imiter en priorité pour tes déductions) :
-${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
-`;
-  }
+  const fewShotSection = buildFewShotSection(learningRules);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -299,15 +306,24 @@ ${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
     console.log(`[BankPipeline AI] Catégories attribuées par l'IA : ${assignedCount}`);
     console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
     console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
-    return resultMap;
+    return {
+      map: resultMap,
+      aiError: "Clé API Gemini (GEMINI_API_KEY) absente côté serveur.",
+    };
   }
 
   const ai = new GoogleGenAI({ apiKey });
+  let failedBatches = 0;
+  let lastBatchError: string | undefined;
 
   // Traite les opérations par lots de taille AI_BATCH_SIZE (30), l'un après l'autre
   for (let i = 0; i < orphans.length; i += AI_BATCH_SIZE) {
     const batch = orphans.slice(i, i + AI_BATCH_SIZE);
-    const batchMap = await processSingleBatchWithRetry(ai, batch, fewShotSection);
+    const { batchMap, batchError } = await processSingleBatchWithRetry(ai, batch, fewShotSection);
+    if (batchError) {
+      failedBatches++;
+      lastBatchError = batchError;
+    }
     for (const [id, cat] of batchMap.entries()) {
       const srcItem = batch.find((b) => b.id === id);
       if (srcItem && typeof srcItem.amount === "number" && srcItem.amount < 0 && resolveCategoryKey(cat) === "revenus") {
@@ -341,7 +357,20 @@ ${sortedRecentRules.map((r) => `- "${r.key}" -> "${r.category}"`).join("\n")}
   console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
   console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
 
-  return resultMap;
+  return {
+    map: resultMap,
+    ...(failedBatches === totalBatches && lastBatchError
+      ? { aiError: `Erreur API Gemini : ${lastBatchError}` }
+      : {}),
+  };
+}
+
+export async function enrichOrphansWithGemini(
+  orphans: Array<AiOrphanItem>,
+  learningRules: LearningRuleMap = {}
+): Promise<Map<string, string>> {
+  const { map } = await runGeminiOrphanEnrichment(orphans, learningRules);
+  return map;
 }
 
 /**
@@ -454,6 +483,13 @@ export async function executeBankIngestionPipeline({
   const candidateMapById = new Map<string, Transaction>();
   const candidateTransactions: Transaction[] = effectiveRaw.map((raw) => {
     const cleanedName = cleanOpenBankingMerchantLabel(raw.label, true) || raw.label;
+    const matchedRule = findLearnedRule(
+      cleanedName,
+      raw.rawLabel || raw.label,
+      rulesCopy,
+      raw.amount
+    );
+    const displayName = matchedRule?.merchantName?.trim() || cleanedName;
     const localCat = categorizeLocally({
       label: cleanedName,
       rawLabel: raw.rawLabel || raw.label,
@@ -470,7 +506,7 @@ export async function executeBankIngestionPipeline({
 
     const tx: Transaction = {
       id: raw.id,
-      name: cleanedName,
+      name: displayName,
       rawName: raw.rawLabel,
       rawLabel: raw.rawLabel || raw.label,
       type: resolvedCat,
@@ -785,7 +821,7 @@ export async function executeBankIngestionPipeline({
         const tx = list[i];
         const newCat = aiCategories.get(tx.id);
         if (newCat && newCat !== "Autre") {
-          // Garde-fou comptable : un débit ne peut jamais devenir "Revenus & Aides"
+          // Garde-fou comptable : un débit ne peut jamais devenir "Revenus"
           if (tx.amount < 0 && resolveCategoryKey(newCat) === "revenus") continue;
           const updatedTx = applyCategoryToTransaction(tx, newCat, nowIso);
           list[i] = updatedTx;
@@ -879,6 +915,9 @@ export async function recategorizeOrphanBankTransactions({
   updatedTransactions: Transaction[];
   recategorizedCount: number;
   learningRules: LearningRuleMap;
+  aiAttemptedCount: number;
+  remainingAutreCount: number;
+  aiError?: string;
 }> {
   const nowIso = new Date().toISOString();
   const rulesCopy: LearningRuleMap = { ...learningRules };
@@ -894,6 +933,13 @@ export async function recategorizeOrphanBankTransactions({
     const isBank = tx.source === "bank" || tx.id.startsWith("eb_");
     if (isBank && tx.type === "Autre") {
       const cleaned = cleanOpenBankingMerchantLabel(tx.rawName || tx.name, true) || tx.name;
+      const matchedRule = findLearnedRule(
+        cleaned,
+        tx.rawLabel || tx.rawName || tx.name,
+        rulesCopy,
+        tx.amount
+      );
+      const nextName = matchedRule?.merchantName?.trim() || cleaned;
 
       // Étape A & B : Règles locales + MCC + dictionnaire d'apprentissage
       const local = categorizeLocally({
@@ -906,7 +952,7 @@ export async function recategorizeOrphanBankTransactions({
 
       if (local.category && local.category !== "Autre" && !(tx.amount < 0 && resolveCategoryKey(local.category) === "revenus")) {
         const updated = applyCategoryToTransaction(
-          { ...tx, name: cleaned },
+          { ...tx, name: nextName },
           local.category,
           nowIso
         );
@@ -942,6 +988,7 @@ export async function recategorizeOrphanBankTransactions({
 
   // Étape C : Appel IA pour tout ce qui reste en « Autre »
   let aiMap = new Map<string, string>();
+  let aiError: string | undefined;
   if (orphanItems.length === 0) {
     console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : 0`);
     console.log(`[Bank AI] Nombre de lots : 0`);
@@ -965,6 +1012,7 @@ export async function recategorizeOrphanBankTransactions({
               batchMap = await aiCategorizer(batch);
             } catch (err2) {
               console.error(`[Bank AI] Deuxième échec du lot ${Math.floor(i / AI_BATCH_SIZE) + 1}, abandon du lot.`, err2);
+              aiError = err2 instanceof Error ? err2.message : String(err2);
             }
           }
 
@@ -983,9 +1031,12 @@ export async function recategorizeOrphanBankTransactions({
         console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
         console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
       } else {
-        aiMap = await enrichOrphansWithGemini(orphanItems, rulesCopy);
+        const enriched = await runGeminiOrphanEnrichment(orphanItems, rulesCopy);
+        aiMap = enriched.map;
+        aiError = enriched.aiError;
       }
     } catch (aiErr: unknown) {
+      aiError = aiErr instanceof Error ? aiErr.message : String(aiErr);
       console.error("[Bank AI] Erreur lors de la catégorisation IA :", aiErr);
       const remainingAutre = orphanItems.length - aiMap.size;
       console.log(`[Bank AI] Nombre de catégories attribuées : ${aiMap.size}`);
@@ -1021,10 +1072,17 @@ export async function recategorizeOrphanBankTransactions({
     }
   }
 
+  const remainingAutreCount = updatedTransactions.filter(
+    (t) => (t.source === "bank" || t.id.startsWith("eb_")) && t.type === "Autre"
+  ).length;
+
   return {
     updatedTransactions,
     recategorizedCount,
     learningRules: rulesCopy,
+    aiAttemptedCount: orphanItems.length,
+    remainingAutreCount,
+    ...(aiError ? { aiError } : {}),
   };
 }
 

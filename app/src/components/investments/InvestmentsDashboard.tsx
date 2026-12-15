@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useFinance } from "@/components/FinanceProvider";
 import { InvestmentsKpiRow } from "./InvestmentsKpiRow";
 import { PortfolioEvolutionCard } from "./PortfolioEvolutionCard";
@@ -7,6 +8,7 @@ import { PositionsCard } from "./PositionsCard";
 import { DcaMonthlyCard } from "./DcaMonthlyCard";
 import { PortfolioNewsCard } from "./PortfolioNewsCard";
 import { AllocationCard } from "./AllocationCard";
+import { InvestmentOrderModal } from "./InvestmentOrderModal";
 
 function InvestmentsSkeleton() {
   return (
@@ -75,32 +77,59 @@ function InvestmentsSkeleton() {
 }
 
 export function InvestmentsDashboard() {
-  const { investmentsData, isLoading } = useFinance();
+  const {
+    investmentsData,
+    investments,
+    marketQuotes,
+    isLoading,
+    isDemoMode,
+    isLoadingMarket,
+    marketError,
+    addInvestmentOrder,
+    deleteInvestmentOrder,
+  } = useFinance();
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
 
   if (isLoading) {
     return <InvestmentsSkeleton />;
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Ligne 1 — 4 KPI Cards */}
-      <InvestmentsKpiRow data={investmentsData} />
+    <>
+      <div className="flex flex-col gap-4">
+        {/* Ligne 1 — 4 KPI Cards */}
+        <InvestmentsKpiRow data={investmentsData} />
 
-      {/* Ligne 2 — Évolution du portefeuille + Mes positions */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <PortfolioEvolutionCard data={investmentsData} />
-        <PositionsCard data={investmentsData} />
+        {/* Ligne 2 — Évolution du portefeuille + Mes positions */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <PortfolioEvolutionCard data={investmentsData} />
+          <PositionsCard
+            data={investmentsData}
+            isLoadingMarket={isLoadingMarket}
+            marketError={marketError}
+            onManagePositions={!isDemoMode ? () => setOrderModalOpen(true) : undefined}
+          />
+        </div>
+
+        {/* Ligne 3 — Suivi DCA mensuel + Actualités + Répartition */}
+        <section
+          aria-label="DCA, actualités et répartition du portefeuille"
+          className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+        >
+          <DcaMonthlyCard data={investmentsData} />
+          <PortfolioNewsCard data={investmentsData} />
+          <AllocationCard data={investmentsData} />
+        </section>
       </div>
 
-      {/* Ligne 3 — Suivi DCA mensuel + Actualités + Répartition */}
-      <section
-        aria-label="DCA, actualités et répartition du portefeuille"
-        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
-      >
-        <DcaMonthlyCard data={investmentsData} />
-        <PortfolioNewsCard data={investmentsData} />
-        <AllocationCard data={investmentsData} />
-      </section>
-    </div>
+      <InvestmentOrderModal
+        open={orderModalOpen}
+        orders={investments.orders}
+        quotes={marketQuotes}
+        onClose={() => setOrderModalOpen(false)}
+        onAddOrder={addInvestmentOrder}
+        onDeleteOrder={deleteInvestmentOrder}
+      />
+    </>
   );
 }

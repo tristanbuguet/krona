@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
-import { useSettings } from "@/components/SettingsProvider";
 import { CategoryKey } from "@/lib/categories";
+import { findMatchingMerchantTransactionIds } from "@/lib/categorization";
 import type { OperationItem } from "@/lib/financeTypes";
 import { OperationsKpiGrid } from "./OperationsKpiGrid";
 import { TopMerchantsCard } from "./TopMerchantsCard";
@@ -81,15 +81,17 @@ function OperationsSkeleton() {
 
 export function OperationsDashboard() {
   const { selectedMonth } = usePeriod();
-  const { settings } = useSettings();
   const {
     isLoading,
+    isLiveBankData,
+    isDemoMode,
+    transactions,
     operations,
     previousOperations,
     operationsMeta,
     updateOperation,
   } = useFinance();
-  const { isSyncingBank, connectBank } = useBankSync();
+  const { bankSyncError } = useBankSync();
 
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryKey | null>(null);
@@ -107,6 +109,14 @@ export function OperationsDashboard() {
     editingTarget !== null
       ? operations.find((op) => op.id === editingTarget.id) ?? null
       : null;
+
+  const similarOperationCount = useMemo(() => {
+    if (!editingOperation) return 0;
+    const targetTx = transactions.find((tx) => tx.id === editingOperation.id);
+    if (!targetTx) return 0;
+    const matched = findMatchingMerchantTransactionIds(targetTx, transactions);
+    return Math.max(0, matched.length - 1);
+  }, [editingOperation, transactions]);
 
   function handleToggleCategory(category: CategoryKey) {
     setSelectedCategory((prev) => (prev === category ? null : category));
@@ -154,9 +164,8 @@ export function OperationsDashboard() {
           typeFilter={typeFilter}
           searchQuery={searchQuery}
           activeOperationId={editingTarget?.id ?? null}
-          isBankConnected={settings.bankConnected}
-          isSyncingBank={isSyncingBank}
-          onConnectBank={() => void connectBank()}
+          isBankConnected={isLiveBankData || isDemoMode}
+          bankSyncError={bankSyncError}
           onSearchChange={setSearchQuery}
           onTypeFilterChange={setTypeFilter}
           onCategoryChange={setSelectedCategory}
@@ -172,6 +181,7 @@ export function OperationsDashboard() {
       <OperationEditPopover
         operation={editingOperation}
         anchorEl={editingTarget?.anchorEl ?? null}
+        similarCount={similarOperationCount}
         onClose={() => setEditingTarget(null)}
         onSave={updateOperation}
       />

@@ -12,18 +12,36 @@ import type {
   AccountFilterKey,
   CashflowPoint,
   CategoryUtilizationItem,
+  DcaMonthItem,
   EnvelopeSummaryItem,
   HomeComputedData,
+  InvestmentRangeKey,
   InvestmentsComputedData,
+  LatentGainPoint,
   MonthKey,
   MonthOption,
   OperationItem,
   OperationsComputedMeta,
+  PerfPoint30d,
+  PortfolioEvolutionPoint,
+  PortfolioRangeKey,
+  PortfolioRangeSeries,
+  PositionBrandKey,
+  PositionItem,
   SubscriptionItem,
 } from "./financeTypes";
+import {
+  buildPortfolioHistorySeries,
+  computePortfolioSummary,
+  type MarketHistoryPoint,
+  type MarketQuote,
+  type PortfolioHistoryPoint,
+} from "./investmentCalculations";
 import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData";
 import {
   type AccountInfo,
+  type InvestmentEnvelope,
+  type InvestmentsData,
   type KronaSettings,
   type OperationOverrideMap,
   type Transaction,
@@ -197,7 +215,7 @@ export function computeRemainingFixedCharges(
   isCurrentMonth: boolean,
   exclusionRules: readonly string[]
 ): number {
-  if (!isCurrentMonth || settings.fixedCharges.length === 0) {
+  if (!isCurrentMonth || monthTransactions.length === 0 || settings.fixedCharges.length === 0) {
     return 0;
   }
   const activeDebits = monthTransactions.filter(
@@ -450,15 +468,392 @@ function resolveInvestmentsMonthSeed(
   return (keys[0] ? investmentsByMonth[keys[0]] : undefined) ?? EMPTY_INVESTMENTS_SEED;
 }
 
+function inferPositionBrandKey(symbol: string, name: string): PositionBrandKey | undefined {
+  const combined = `${symbol} ${name}`.toLowerCase();
+  if (combined.includes("amundi") || combined.includes("cw8") || combined.includes("paeem") || combined.includes("dcam") || combined.includes("psp5") || combined.includes("pust")) {
+    return "amundi";
+  }
+  if (combined.includes("aapl") || combined.includes("apple")) return "apple";
+  if (combined.includes("msft") || combined.includes("microsoft")) return "microsoft";
+  if (combined.includes("mc.pa") || combined.includes("lvmh")) return "lvmh";
+  if (combined.includes("nvda") || combined.includes("nvidia")) return "nvidia";
+  return undefined;
+}
+
+function formatEnvelopeDisplay(envelope: InvestmentEnvelope): { slug: string; label: string } {
+  switch (envelope) {
+    case "PEA":
+      return { slug: "pea", label: "PEA BoursoBank" };
+    case "CTO":
+      return { slug: "trade-republic", label: "Trade Republic" };
+    case "Or & Matières":
+      return { slug: "or", label: "Or & Matières" };
+    case "Assurance Vie":
+      return { slug: "assurance-vie", label: "Assurance Vie" };
+    case "Crypto":
+      return { slug: "crypto", label: "Crypto" };
+    default:
+      return { slug: "autre", label: "Autre" };
+  }
+}
+
+function formatAssetClassDisplay(assetClass: string): string {
+  if (assetClass === "Action") return "Actions";
+  return assetClass || "Autre";
+}
+
+function sampleHistoryPoints<T>(points: readonly T[], maxPoints: number): T[] {
+  if (points.length <= maxPoints || maxPoints <= 1) {
+    return [...points];
+  }
+  const sampled: T[] = [];
+  const lastIdx = points.length - 1;
+  for (let i = 0; i < maxPoints; i++) {
+    const idx = i === maxPoints - 1 ? lastIdx : Math.round((i / (maxPoints - 1)) * lastIdx);
+    sampled.push(points[idx]);
+  }
+  return sampled;
+}
+
+function formatUniqueAxisLabels(
+  points: readonly PortfolioHistoryPoint[],
+  mode: "day" | "month"
+): Array<{ label: string; fullLabel: string; pt: PortfolioHistoryPoint }> {
+  const used = new Set<string>();
+  return points.map((pt) => {
+    const d = new Date(`${pt.date}T12:00:00Z`);
+    const baseLabel = Number.isNaN(d.getTime())
+      ? pt.label
+      : mode === "day"
+        ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" })
+        : d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
+    const fullLabel = Number.isNaN(d.getTime())
+      ? pt.date
+      : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+    let label = baseLabel;
+    if (used.has(label)) {
+      const alt = Number.isNaN(d.getTime())
+        ? `${baseLabel} (${pt.date})`
+        : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+      label = used.has(alt) ? pt.date : alt;
+    }
+    used.add(label);
+    return { label, fullLabel, pt };
+  });
+}
+
+function buildRealInvestmentsBundle({
+  realInvestments,
+  marketQuotes = {},
+  marketHistories = {},
+  selectedMonth,
+  settings,
+}: {
+  realInvestments: InvestmentsData;
+  marketQuotes?: Record<string, MarketQuote>;
+  marketHistories?: Record<string, MarketHistoryPoint[]>;
+  selectedMonth: MonthKey;
+  settings: KronaSettings;
+}): {
+  computed: InvestmentsComputedData;
+  homeRanges: Record<InvestmentRangeKey, { points: number[]; labels: string[] }>;
+} {
+  const referenceMonth = isValidMonthKey(selectedMonth)
+    ? selectedMonth
+    : new Date().toISOString().slice(0, 7);
+
+  // Suivi DCA sur les 5 derniers mois (même si le portefeuille est vide)
+  const dcaHistory: DcaMonthItem[] = [];
+  for (let i = -4; i <= 0; i++) {
+    const mk = shiftMonthKey(referenceMonth, i);
+    const invested = round2(
+      realInvestments.orders
+        .filter((o) => o.type === "buy" && o.date.slice(0, 7) === mk)
+        .reduce((sum, o) => sum + o.quantity * o.unitPriceEur + (o.feesEur || 0), 0)
+    );
+    dcaHistory.push({
+      monthKey: mk,
+      month: formatShortMonthLabel(mk),
+      fullLabel: formatMonthLabel(mk),
+      planned: settings.monthlyDcaGoal,
+      invested,
+    });
+  }
+  const dcaInvested = dcaHistory[dcaHistory.length - 1]?.invested ?? 0;
+
+  if (realInvestments.orders.length === 0) {
+    return {
+      computed: {
+        key: referenceMonth,
+        monthLabel: formatMonthLabel(referenceMonth),
+        patrimoineInvesti: { value: 0, yearlyDelta: "0,0 %" },
+        plusValueLatente: { value: 0, percent: 0, history: [] },
+        capitalInvesti: {
+          value: 0,
+          monthsCount: 0,
+          dotMatrix: [],
+          highlightStart: 0,
+          highlightEnd: 0,
+        },
+        performance30j: { percent: 0, amountDelta: 0, sparkline: [] },
+        evolution: {
+          "1m": { subtitle: "Valorisation et capital investi · 30 derniers jours", deltaPct: 0, points: [] },
+          "6m": { subtitle: "Valorisation et capital investi · 6 derniers mois", deltaPct: 0, points: [] },
+          "1a": { subtitle: "Valorisation et capital investi · 12 derniers mois", deltaPct: 0, points: [] },
+          max: { subtitle: "Valorisation et capital investi · Depuis l'ouverture", deltaPct: 0, points: [] },
+        },
+        positions: [],
+        envelopes: [],
+        envelopeOptions: [{ key: "all", label: "Tous" }],
+        dca: {
+          monthLabel: formatMonthLabel(referenceMonth),
+          planned: settings.monthlyDcaGoal,
+          invested: 0,
+          history: dcaHistory,
+        },
+        newsSets: [],
+        updatedLabel: "Aucune position",
+      },
+      homeRanges: {
+        "5j": { points: [], labels: [] },
+        "1m": { points: [], labels: [] },
+        "1a": { points: [], labels: [] },
+      },
+    };
+  }
+
+  const summary = computePortfolioSummary(realInvestments, marketQuotes);
+  const positions: PositionItem[] = summary.positions.map((pos) => {
+    const envMeta = formatEnvelopeDisplay(pos.envelope);
+    const brandKey = inferPositionBrandKey(pos.symbol, pos.name);
+    const histPts = (marketHistories[pos.symbol] || [])
+      .map((p) => p.closeEur)
+      .filter((v) => Number.isFinite(v) && v > 0);
+    const sparkline =
+      histPts.length >= 2
+        ? sampleHistoryPoints(histPts, 10)
+        : [round2(pos.pruEur), round2(pos.currentPriceEur)];
+
+    return {
+      id: pos.key,
+      name: pos.name,
+      ticker: pos.symbol.replace(/\.(PA|DE|AS|L|SW|MI)$/i, ""),
+      ...(brandKey ? { brandKey } : {}),
+      envelope: envMeta.slug,
+      envelopeLabel: envMeta.label,
+      assetClass: formatAssetClassDisplay(pos.assetClass),
+      value: round2(pos.currentValueEur),
+      invested: round2(pos.costBasisEur),
+      gainPct: round2(pos.unrealizedPnlPct),
+      accentColor:
+        brandKey === "amundi"
+          ? "#009fe3"
+          : brandKey === "lvmh"
+            ? "#d4af37"
+            : brandKey === "nvidia"
+              ? "#76B900"
+              : ENVELOPE_COLORS_DEFAULT[envMeta.slug] ?? "#4566ff",
+      sparkline,
+    };
+  });
+
+  const envelopeMap = new Map<string, { label: string; amount: number }>();
+  for (const pos of positions) {
+    const prev = envelopeMap.get(pos.envelope);
+    if (prev) {
+      prev.amount = round2(prev.amount + pos.value);
+    } else {
+      envelopeMap.set(pos.envelope, { label: pos.envelopeLabel, amount: round2(pos.value) });
+    }
+  }
+  const envelopeEntries = Array.from(envelopeMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
+  const envelopeShares = roundPercentagesTo100(envelopeEntries.map(([, e]) => e.amount), 0);
+  const envelopes: EnvelopeSummaryItem[] = envelopeEntries.map(([id, entry], idx) => ({
+    id,
+    label: entry.label,
+    amount: entry.amount,
+    sharePct: envelopeShares[idx] ?? 0,
+    color: ENVELOPE_COLORS_DEFAULT[id] ?? ENVELOPE_PALETTE[idx % ENVELOPE_PALETTE.length],
+  }));
+  const envelopeOptions = [
+    { key: "all", label: "Tous" },
+    ...envelopeEntries.map(([id, entry]) => ({ key: id, label: entry.label })),
+  ];
+
+  const raw5d = buildPortfolioHistorySeries({
+    orders: realInvestments.orders,
+    historiesBySymbol: marketHistories,
+    quotes: marketQuotes,
+    range: "5d",
+  });
+  const raw1m = buildPortfolioHistorySeries({
+    orders: realInvestments.orders,
+    historiesBySymbol: marketHistories,
+    quotes: marketQuotes,
+    range: "1mo",
+  });
+  const raw6m = buildPortfolioHistorySeries({
+    orders: realInvestments.orders,
+    historiesBySymbol: marketHistories,
+    quotes: marketQuotes,
+    range: "6mo",
+  });
+  const raw1y = buildPortfolioHistorySeries({
+    orders: realInvestments.orders,
+    historiesBySymbol: marketHistories,
+    quotes: marketQuotes,
+    range: "1y",
+  });
+  const rawMax = buildPortfolioHistorySeries({
+    orders: realInvestments.orders,
+    historiesBySymbol: marketHistories,
+    quotes: marketQuotes,
+    range: "max",
+  });
+
+  const buildEvolutionSeries = (
+    raw: readonly PortfolioHistoryPoint[],
+    subtitle: string,
+    maxPts: number,
+    mode: "day" | "month"
+  ): PortfolioRangeSeries => {
+    const sampled = sampleHistoryPoints(raw, maxPts);
+    const labeled = formatUniqueAxisLabels(sampled, mode);
+    const points: PortfolioEvolutionPoint[] = labeled.map(({ label, fullLabel, pt }) => ({
+      label,
+      fullLabel,
+      value: round2(pt.valueEur),
+      invested: round2(pt.investedEur),
+    }));
+    const firstVal = points[0]?.value ?? 0;
+    const lastVal = points[points.length - 1]?.value ?? 0;
+    const deltaPct =
+      points.length >= 2 && firstVal > 0
+        ? Math.round(((lastVal - firstVal) / firstVal) * 1000) / 10
+        : round2(summary.totalReturnPct);
+    return { subtitle, deltaPct, points };
+  };
+
+  const evolution: Record<PortfolioRangeKey, PortfolioRangeSeries> = {
+    "1m": buildEvolutionSeries(raw1m, "Valorisation et capital investi · 30 derniers jours", 8, "day"),
+    "6m": buildEvolutionSeries(raw6m, "Valorisation et capital investi · 6 derniers mois", 7, "month"),
+    "1a": buildEvolutionSeries(raw1y, "Valorisation et capital investi · 12 derniers mois", 10, "month"),
+    max: buildEvolutionSeries(rawMax, "Valorisation et capital investi · Depuis l'ouverture", 10, "month"),
+  };
+
+  const sampledPerf30 = formatUniqueAxisLabels(sampleHistoryPoints(raw1m, 10), "day");
+  const perfStartVal = sampledPerf30[0]?.pt.valueEur ?? summary.totalValueEur;
+  const perfEndVal = sampledPerf30[sampledPerf30.length - 1]?.pt.valueEur ?? summary.totalValueEur;
+  const perfAmountDelta = round2(perfEndVal - perfStartVal);
+  const perfPct =
+    perfStartVal > 0 ? Math.round(((perfAmountDelta / perfStartVal) * 100) * 10) / 10 : 0;
+  const perf30d: PerfPoint30d[] = sampledPerf30.map(({ label, pt }) => ({
+    dateLabel: label,
+    value: round2(pt.valueEur),
+    deltaAmount: round2(pt.valueEur - perfStartVal),
+  }));
+
+  const latentGainHistory: LatentGainPoint[] = formatUniqueAxisLabels(
+    sampleHistoryPoints(raw1y, 24),
+    "day"
+  ).map(({ label, pt }) => ({
+    month: label,
+    value: round2(pt.pnlEur),
+  }));
+
+  const buyMonthsCount = new Set(
+    realInvestments.orders.filter((o) => o.type === "buy").map((o) => o.date.slice(0, 7))
+  ).size;
+
+  const investedSeries = raw1y.map((p) => p.investedEur);
+  const capitalDots = buildDotMatrixFromSeries(
+    investedSeries.length > 0 ? investedSeries : [summary.totalCostBasisEur]
+  );
+
+  const yearlyDeltaPct = evolution["1a"].deltaPct;
+  const yearlyDelta = `${yearlyDeltaPct >= 0 ? "+" : "-"}${formatPercent(Math.abs(yearlyDeltaPct), 1)}`;
+
+  const toHomeRange = (raw: readonly PortfolioHistoryPoint[], maxPts: number, mode: "day" | "month") => {
+    const labeled = formatUniqueAxisLabels(sampleHistoryPoints(raw, maxPts), mode);
+    return {
+      points: labeled.map((x) => round2(x.pt.valueEur)),
+      labels: labeled.map((x) => x.label),
+    };
+  };
+
+  return {
+    computed: {
+      key: referenceMonth,
+      monthLabel: formatMonthLabel(referenceMonth),
+      patrimoineInvesti: {
+        value: round2(summary.totalValueEur),
+        yearlyDelta,
+      },
+      plusValueLatente: {
+        value: round2(summary.totalUnrealizedPnlEur),
+        percent:
+          summary.totalCostBasisEur > 0
+            ? Math.round(((summary.totalUnrealizedPnlEur / summary.totalCostBasisEur) * 100) * 10) / 10
+            : 0,
+        history: latentGainHistory,
+      },
+      capitalInvesti: {
+        value: round2(summary.totalCostBasisEur),
+        monthsCount: buyMonthsCount,
+        ...capitalDots,
+      },
+      performance30j: {
+        percent: perfPct,
+        amountDelta: perfAmountDelta,
+        sparkline: perf30d,
+      },
+      evolution,
+      positions,
+      envelopes,
+      envelopeOptions,
+      dca: {
+        monthLabel: formatMonthLabel(referenceMonth),
+        planned: settings.monthlyDcaGoal,
+        invested: dcaInvested,
+        history: dcaHistory,
+      },
+      newsSets: [],
+      updatedLabel: "Cours en direct",
+    },
+    homeRanges: {
+      "5j": toHomeRange(raw5d, 7, "day"),
+      "1m": toHomeRange(raw1m, 8, "day"),
+      "1a": toHomeRange(raw1y, 10, "month"),
+    },
+  };
+}
+
 export function computeInvestmentsData({
   selectedMonth,
   settings,
   investmentsByMonth = SEED_INVESTMENTS_BY_MONTH,
+  realInvestments,
+  marketQuotes,
+  marketHistories,
 }: {
   selectedMonth: MonthKey;
   settings: KronaSettings;
   investmentsByMonth?: Record<MonthKey, SeedInvestmentsMonth>;
+  realInvestments?: InvestmentsData;
+  marketQuotes?: Record<string, MarketQuote>;
+  marketHistories?: Record<string, MarketHistoryPoint[]>;
 }): InvestmentsComputedData {
+  if (realInvestments) {
+    return buildRealInvestmentsBundle({
+      realInvestments,
+      marketQuotes,
+      marketHistories,
+      selectedMonth,
+      settings,
+    }).computed;
+  }
+
   const seed = resolveInvestmentsMonthSeed(selectedMonth, investmentsByMonth);
   const positions = seed.positions;
 
@@ -676,6 +1071,9 @@ export function computeHomeData({
   transactions,
   accounts,
   investmentsByMonth = SEED_INVESTMENTS_BY_MONTH,
+  realInvestments,
+  marketQuotes,
+  marketHistories,
   settings,
   selectedMonth,
   currentMonthKey,
@@ -684,6 +1082,9 @@ export function computeHomeData({
   transactions: readonly Transaction[];
   accounts: readonly AccountInfo[];
   investmentsByMonth?: Record<MonthKey, SeedInvestmentsMonth>;
+  realInvestments?: InvestmentsData;
+  marketQuotes?: Record<string, MarketQuote>;
+  marketHistories?: Record<string, MarketHistoryPoint[]>;
   settings: KronaSettings;
   selectedMonth: MonthKey;
   currentMonthKey: MonthKey;
@@ -705,11 +1106,23 @@ export function computeHomeData({
     referenceDateIso
   );
 
-  const investmentsData = computeInvestmentsData({
-    selectedMonth,
-    settings,
-    investmentsByMonth,
-  });
+  const realInvBundle = realInvestments
+    ? buildRealInvestmentsBundle({
+        realInvestments,
+        marketQuotes,
+        marketHistories,
+        selectedMonth,
+        settings,
+      })
+    : null;
+
+  const investmentsData = realInvBundle
+    ? realInvBundle.computed
+    : computeInvestmentsData({
+        selectedMonth,
+        settings,
+        investmentsByMonth,
+      });
 
   // Liquidités totales depuis les comptes actifs, ajustées par les flux nets entre selectedMonth et currentMonthKey
   const baseLiquidities = accounts.reduce(
@@ -736,11 +1149,13 @@ export function computeHomeData({
   const monthLiquidities = round2(baseLiquidities - liquiditiesAdjustment);
   const patrimoineNetValue = round2(monthLiquidities + investmentsData.patrimoineInvesti.value);
 
-  const prevInvestments = computeInvestmentsData({
-    selectedMonth: prevKey,
-    settings,
-    investmentsByMonth,
-  });
+  const prevInvestments = realInvestments
+    ? investmentsData
+    : computeInvestmentsData({
+        selectedMonth: prevKey,
+        settings,
+        investmentsByMonth,
+      });
   const prevLiquidities = round2(monthLiquidities - current.cashflowNet);
   const prevPatrimoineNet = round2(prevLiquidities + prevInvestments.patrimoineInvesti.value);
 
@@ -938,7 +1353,9 @@ export function computeHomeData({
     });
 
   // Widget Investissement synchronisé sur la même source que /investments
-  const invSeed = resolveInvestmentsMonthSeed(selectedMonth, investmentsByMonth);
+  const invRangesSource = realInvBundle
+    ? realInvBundle.homeRanges
+    : resolveInvestmentsMonthSeed(selectedMonth, investmentsByMonth).homeRanges;
   const buildHomeInvSeries = (
     points: readonly number[],
     labels: readonly string[],
@@ -1022,18 +1439,18 @@ export function computeHomeData({
       totalValue: investmentsData.patrimoineInvesti.value,
       ranges: {
         "5j": buildHomeInvSeries(
-          invSeed.homeRanges["5j"].points,
-          invSeed.homeRanges["5j"].labels,
+          invRangesSource["5j"].points,
+          invRangesSource["5j"].labels,
           "sur 5 jours"
         ),
         "1m": buildHomeInvSeries(
-          invSeed.homeRanges["1m"].points,
-          invSeed.homeRanges["1m"].labels,
+          invRangesSource["1m"].points,
+          invRangesSource["1m"].labels,
           "sur 1 mois"
         ),
         "1a": buildHomeInvSeries(
-          invSeed.homeRanges["1a"].points,
-          invSeed.homeRanges["1a"].labels,
+          invRangesSource["1a"].points,
+          invRangesSource["1a"].labels,
           "sur 1 an"
         ),
       },

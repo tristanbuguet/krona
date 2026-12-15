@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, RefreshCw, Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { formatEuro } from "@/lib/format";
 import {
   ALL_CATEGORY_KEYS,
@@ -11,7 +11,6 @@ import {
 } from "@/lib/categories";
 import type { OperationItem } from "@/lib/financeTypes";
 import { DataRow } from "@/components/ui/DataRow";
-import { MODAL_BUTTON_PRIMARY_CLASS } from "@/components/ui/Modal";
 import {
   BoursoBankLogo,
   CategoryBadgeIcon,
@@ -27,8 +26,7 @@ interface OperationsListCardProps {
   searchQuery: string;
   activeOperationId?: string | null;
   isBankConnected?: boolean;
-  isSyncingBank?: boolean;
-  onConnectBank?: () => void;
+  bankSyncError?: string | null;
   onSearchChange: (value: string) => void;
   onTypeFilterChange: (type: OperationTypeFilter) => void;
   onCategoryChange: (category: CategoryKey | null) => void;
@@ -56,8 +54,7 @@ export function OperationsListCard({
   searchQuery,
   activeOperationId = null,
   isBankConnected = true,
-  isSyncingBank = false,
-  onConnectBank,
+  bankSyncError = null,
   onSearchChange,
   onTypeFilterChange,
   onCategoryChange,
@@ -374,24 +371,12 @@ export function OperationsListCard({
                   <p className="text-[12.5px] text-[#8e8e92]">
                     Connectez BoursoBank pour importer et catégoriser vos opérations.
                   </p>
+                  {bankSyncError && (
+                    <p role="alert" className="text-[12px] text-[#ffb085]">
+                      {bankSyncError}
+                    </p>
+                  )}
                 </div>
-                {onConnectBank && (
-                  <button
-                    type="button"
-                    disabled={isSyncingBank}
-                    onClick={onConnectBank}
-                    className={`${MODAL_BUTTON_PRIMARY_CLASS} mt-1 inline-flex items-center gap-2 !py-1.5 !text-[12.5px]`}
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 stroke-[2] text-[#101010] ${
-                        isSyncingBank ? "animate-spin" : ""
-                      }`}
-                    />
-                    <span>
-                      {isSyncingBank ? "Connexion…" : "Connecter BoursoBank"}
-                    </span>
-                  </button>
-                )}
               </>
             ) : operations.length === 0 ? (
               <p className="text-[14px] text-[#a0a0a2]">

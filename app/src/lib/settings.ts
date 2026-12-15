@@ -17,6 +17,7 @@ export interface KronaSettings {
   bankLastSyncTime: string;
   bankConnected: boolean;
   bankRefreshesRemaining: number;
+  demoMode?: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "krona:settings:v1";
@@ -26,16 +27,13 @@ export const DEFAULT_SETTINGS: KronaSettings = {
   spendingCeilingPercent: 70,
   spendingCeilingAmount: 4500,
   categoryAlertThreshold: 70,
-  fixedCharges: [
-    { id: "fc-loyer", label: "Loyer", amount: 980 },
-    { id: "fc-assurance", label: "Assurance", amount: 65 },
-    { id: "fc-emprunt", label: "Emprunt", amount: 280 },
-  ],
-  monthlyDcaGoal: 600,
+  fixedCharges: [],
+  monthlyDcaGoal: 0,
   exclusionRules: ["Livret A", "PEA", "Trade Republic", "Virement interne"],
-  bankLastSyncTime: "11h43",
-  bankConnected: true,
+  bankLastSyncTime: "—",
+  bankConnected: false,
   bankRefreshesRemaining: 4,
+  demoMode: false,
 };
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
@@ -115,6 +113,10 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
         DEFAULT_SETTINGS.bankRefreshesRemaining
       )
     ),
+    demoMode:
+      typeof obj.demoMode === "boolean"
+        ? obj.demoMode
+        : Boolean(DEFAULT_SETTINGS.demoMode),
   };
 }
 

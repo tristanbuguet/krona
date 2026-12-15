@@ -25,7 +25,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
       : dca.invested > 0
         ? 100
         : 0;
-  const isComplete = remaining === 0;
+  const isComplete = plannedTarget > 0 && remaining === 0;
 
   const historyItems = dca.history.map((item, idx) =>
     idx === dca.history.length - 1 ? { ...item, planned: plannedTarget } : item
@@ -85,9 +85,11 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                   {hoveredMonth.fullLabel}
                 </strong>{" "}
                 ·{" "}
-                {hoveredMonth.invested >= hoveredMonth.planned
-                  ? "Objectif atteint à 100 %"
-                  : `${formatEuro(hoveredMonth.planned - hoveredMonth.invested)} non investis`}
+                {hoveredMonth.planned === 0
+                  ? `${formatEuro(hoveredMonth.invested)} investis`
+                  : hoveredMonth.invested >= hoveredMonth.planned
+                    ? "Objectif atteint à 100 %"
+                    : `${formatEuro(hoveredMonth.planned - hoveredMonth.invested)} non investis`}
               </motion.p>
             ) : (
               <motion.p
@@ -98,9 +100,13 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 transition={{ duration: 0.14, ease: "easeOut" }}
                 className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
               >
-                {isComplete
-                  ? `Versement de ${dca.monthLabel.toLowerCase()} complet`
-                  : `Reste ${formatEuro(remaining)} à investir ce mois-ci`}
+                {plannedTarget === 0
+                  ? dca.invested > 0
+                    ? `${formatEuro(dca.invested)} investis · Aucun objectif fixé`
+                    : "Définissez un objectif mensuel dans les paramètres"
+                  : isComplete
+                    ? `Versement de ${dca.monthLabel.toLowerCase()} complet`
+                    : `Reste ${formatEuro(remaining)} à investir ce mois-ci`}
               </motion.p>
             )}
           </AnimatePresence>
@@ -174,7 +180,8 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 : item.invested > 0
                   ? 100
                   : 0;
-            const itemComplete = item.invested >= item.planned;
+            const itemComplete = item.planned > 0 && item.invested >= item.planned;
+            const barHeightPct = item.invested > 0 ? Math.max(16, pct) : 0;
             const isHovered = hoveredMonthIdx === idx;
             const isCurrent = idx === historyItems.length - 1;
 
@@ -189,25 +196,27 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                     aria-hidden="true"
                     className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
                   />
-                  <motion.div
-                    key={`${data.key}-${item.month}`}
-                    initial={{ height: "0%" }}
-                    animate={{ height: `${Math.max(16, pct)}%` }}
-                    transition={CHART_TRANSITION}
-                    className={`relative z-10 w-full rounded-[5px] transition-[filter,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isHovered
-                        ? "brightness-115"
-                        : hoveredMonthIdx !== null
-                          ? "opacity-65"
-                          : ""
-                    } ${
-                      itemComplete
-                        ? "bg-[#02d05c]"
-                        : isCurrent
-                          ? "bg-[#4566ff]"
-                          : "bg-[#6b8aff]"
-                    }`}
-                  />
+                  {barHeightPct > 0 && (
+                    <motion.div
+                      key={`${data.key}-${item.month}`}
+                      initial={{ height: "0%" }}
+                      animate={{ height: `${barHeightPct}%` }}
+                      transition={CHART_TRANSITION}
+                      className={`relative z-10 w-full rounded-[5px] transition-[filter,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        isHovered
+                          ? "brightness-115"
+                          : hoveredMonthIdx !== null
+                            ? "opacity-65"
+                            : ""
+                      } ${
+                        itemComplete
+                          ? "bg-[#02d05c]"
+                          : isCurrent
+                            ? "bg-[#4566ff]"
+                            : "bg-[#6b8aff]"
+                      }`}
+                    />
+                  )}
                 </div>
                 <span
                   className={`text-[11px] tabular-nums transition-colors duration-150 ${

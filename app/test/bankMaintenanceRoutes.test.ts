@@ -5,6 +5,8 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { GET as handleCleanupGet, POST as handleCleanupPost } from "../src/app/api/bank/cleanup/route";
 import { GET as handleRecatGet, POST as handleRecatPost } from "../src/app/api/bank/recategorize/route";
+import { PATCH as handleTxPatch } from "../src/app/api/transactions/[id]/route";
+import { executeBankIngestionPipeline } from "../src/lib/bankPipeline";
 import { UserFinancialPayload, normalizeUserFinancialPayload } from "../src/lib/cloudSync";
 
 const DATA_DIR = path.join(process.cwd(), ".krona-cloud");
@@ -274,4 +276,103 @@ test("Recatégorisation : Modification réelle uniquement avec le paramètre exp
     updatedStore[userId]?.learningRules?.["Picard Surgeles"] !== undefined,
     "La règle d'apprentissage doit être mémorisée"
   );
+});
+
+test("PATCH /api/transactions/[id] : mémorise nom + catégorie pour les prochains imports et propage aux opérations du même marchand", async () => {
+  const userId = "test-user-learning-propagation";
+  const store = readStore();
+
+  store[userId] = normalizeUserFinancialPayload({
+    transactions: [
+      {
+        id: "eb_atelier_1",
+        date: "2026-12-01",
+        month: "2026-12",
+        name: "Atelier K 75003",
+        rawName: "CARTE 01/12 ATELIER K 75003 CB*1234",
+        rawLabel: "CARTE 01/12 ATELIER K 75003 CB*1234",
+        type: "Autre",
+        categoryKey: "autre",
+        amount: -24.0,
+        source: "bank",
+      },
+      {
+        id: "eb_atelier_2",
+        date: "2026-12-05",
+        month: "2026-12",
+        name: "Atelier K 75011",
+        rawName: "CARTE 05/12 ATELIER K 75011 CB*1234",
+        rawLabel: "CARTE 05/12 ATELIER K 75011 CB*1234",
+        type: "Autre",
+        categoryKey: "autre",
+        amount: -19.5,
+        source: "bank",
+      },
+      {
+        id: "eb_autre_marchand",
+        date: "2026-12-06",
+        month: "2026-12",
+        name: "Librairie Nord",
+        type: "Shopping",
+        categoryKey: "shopping",
+        amount: -15.0,
+        source: "bank",
+      },
+    ],
+  });
+  writeStore(store);
+
+  const req = new NextRequest("http://localhost:3000/api/transactions/eb_atelier_1", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      userId,
+      merchant: "Studio Céramique",
+      categoryKey: "loisirs",
+    }),
+  });
+
+  const res = await handleTxPatch(req, {
+    params: Promise.resolve({ id: "eb_atelier_1" }),
+  });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.updatedCount, 2);
+  assert.deepEqual(data.updatedIds.sort(), ["eb_atelier_1", "eb_atelier_2"]);
+
+  const updatedStore = readStore();
+  const savedPayload = updatedStore[userId];
+  const tx1 = savedPayload.transactions.find((t) => t.id === "eb_atelier_1");
+  const tx2 = savedPayload.transactions.find((t) => t.id === "eb_atelier_2");
+  const tx3 = savedPayload.transactions.find((t) => t.id === "eb_autre_marchand");
+
+  assert.equal(tx1?.name, "Studio Céramique");
+  assert.equal(tx1?.type, "Loisirs");
+  assert.equal(tx2?.name, "Studio Céramique");
+  assert.equal(tx2?.type, "Loisirs");
+  assert.equal(tx3?.name, "Librairie Nord");
+
+  let aiCalled = false;
+  const nextImport = await executeBankIngestionPipeline({
+    rawTransactions: [
+      {
+        id: "eb_atelier_3",
+        date: "2026-12-10",
+        amount: -30.0,
+        label: "Atelier K 75003",
+        rawLabel: "CARTE 10/12 ATELIER K 75003 CB*1234",
+      },
+    ],
+    existingTransactions: savedPayload.transactions,
+    learningRules: savedPayload.learningRules,
+    aiCategorizer: async () => {
+      aiCalled = true;
+      return new Map();
+    },
+  });
+
+  assert.equal(aiCalled, false, "L'IA ne doit pas être appelée grâce à la règle mémorisée");
+  const tx3Imported = nextImport.allMergedTransactions.find((t) => t.id === "eb_atelier_3");
+  assert.equal(tx3Imported?.name, "Studio Céramique");
+  assert.equal(tx3Imported?.type, "Loisirs");
 });

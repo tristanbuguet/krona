@@ -151,6 +151,9 @@ async function handleRecategorize(req: NextRequest) {
         userId,
         transactionsBefore,
         recategorizedCount: result.recategorizedCount,
+        aiAttemptedCount: result.aiAttemptedCount,
+        remainingAutreCount: result.remainingAutreCount,
+        aiError: result.aiError || null,
         operations: recategorizedOperations,
         message: `Simulation : ${result.recategorizedCount} opération(s) bancaire(s) seraient recatégorisée(s). Aucune modification effectuée.`,
       });
@@ -187,8 +190,13 @@ async function handleRecategorize(req: NextRequest) {
       userId,
       transactionsBefore,
       recategorizedCount: result.recategorizedCount,
+      aiAttemptedCount: result.aiAttemptedCount,
+      remainingAutreCount: result.remainingAutreCount,
+      aiError: result.aiError || null,
       operations: recategorizedOperations,
-      message: `${result.recategorizedCount} opération(s) bancaire(s) en « Autre » recatégorisée(s) avec succès dans Neon.`,
+      transactions: payload.transactions,
+      learningRules: payload.learningRules,
+      message: `${result.recategorizedCount} opération(s) bancaire(s) en « Autre » recatégorisée(s) avec succès.`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

@@ -935,4 +935,140 @@ export function categorizeLocally({
   return makeResult("autre");
 }
 
+function stripStoreNoiseForMatch(value: string): string {
+  return value
+    .replace(/[*_]+/g, " ")
+    .replace(/\s+(?:(?:sc|mag|magasin|n[°o]|no\.?)\s*)?\d{1,5}\s*$/i, "")
+    .replace(/\s+\d+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isGenericMerchantSlug(slug: string): boolean {
+  if (!slug || slug.length < 3 || GENERIC_RULE_WORDS.has(slug) || slug === "inconnu") {
+    return true;
+  }
+  const tokens = slug.split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => GENERIC_RULE_WORDS.has(t) || /^\d+$/.test(t));
+}
+
+/**
+ * Extrait les empreintes normalisées (non génériques) d'un commerçant pour relier
+ * de manière sûre plusieurs opérations d'une même enseigne sans faux positifs.
+ */
+export function extractMerchantMatchStems(name?: string, rawLabel?: string): string[] {
+  const sources = [name, rawLabel].filter((v): v is string => Boolean(v && v.trim()));
+  const stems = new Set<string>();
+  for (const raw of sources) {
+    const cleaned = cleanMerchantName(raw);
+    for (const candidate of [raw, cleaned]) {
+      const norm = normalizeText(candidate).replace(/[*_]+/g, " ").replace(/\s+/g, " ").trim();
+      const stripped = stripStoreNoiseForMatch(norm);
+      for (const s of [norm, stripped]) {
+        if (!isGenericMerchantSlug(s)) {
+          stems.add(s);
+        }
+      }
+    }
+  }
+  return Array.from(stems);
+}
+
+/**
+ * Retourne les identifiants de toutes les transactions partageant la même enseigne
+ * et le même sens (débit/crédit) que l'opération cible.
+ */
+export function findMatchingMerchantTransactionIds<
+  T extends { id: string; name: string; rawName?: string; rawLabel?: string; amount: number }
+>(targetTx: T, transactions: readonly T[]): string[] {
+  const targetStems = extractMerchantMatchStems(
+    targetTx.name,
+    targetTx.rawLabel || targetTx.rawName
+  );
+  if (targetStems.length === 0) {
+    return [targetTx.id];
+  }
+
+  const targetStemSet = new Set(targetStems);
+  const isTargetDebit = targetTx.amount < 0;
+  const matchedIds = new Set<string>([targetTx.id]);
+
+  for (const tx of transactions) {
+    if (tx.id === targetTx.id) continue;
+    if ((tx.amount < 0) !== isTargetDebit) continue;
+    const txStems = extractMerchantMatchStems(tx.name, tx.rawLabel || tx.rawName);
+    if (txStems.some((stem) => targetStemSet.has(stem))) {
+      matchedIds.add(tx.id);
+    }
+  }
+
+  return Array.from(matchedIds);
+}
+
+/**
+ * Construit les entrées `learningRules` issues d'une correction manuelle utilisateur,
+ * indexées à la fois sur le libellé d'origine et sur le nom nettoyé choisi.
+ */
+export function buildManualLearningRulesForCorrection({
+  originalName,
+  originalRawLabel,
+  nextMerchantName,
+  categoryKey,
+  amount,
+  nowIso,
+}: {
+  originalName: string;
+  originalRawLabel?: string;
+  nextMerchantName: string;
+  categoryKey: CategoryKey;
+  amount: number;
+  nowIso: string;
+}): LearningRuleMap {
+  const resolvedKey: CategoryKey =
+    amount < 0 && categoryKey === "revenus" ? "autre" : categoryKey;
+  const label = CATEGORIES[resolvedKey].label;
+  const isSub = resolvedKey === "abonnements";
+  const direction: "debit" | "credit" = amount < 0 ? "debit" : "credit";
+
+  const ruleEntry: LearningRuleItem = {
+    categorie: label,
+    merchantName: nextMerchantName,
+    isSubscription: isSub,
+    isInternalTransfer: false,
+    excludeFromSpending: false,
+    excludeFromIncome: false,
+    direction,
+    source: "user_manual",
+    updatedAt: nowIso,
+  };
+
+  const ruleKeys = new Set<string>();
+  const cleanedRaw = originalRawLabel ? cleanMerchantName(originalRawLabel) : "";
+  const cleanedOrig = originalName ? cleanMerchantName(originalName) : "";
+
+  for (const candidate of [nextMerchantName, originalName, cleanedOrig, cleanedRaw]) {
+    const trimmed = (candidate || "").trim();
+    const strippedRaw = stripStoreNoiseForMatch(trimmed);
+    for (const variant of [trimmed, strippedRaw]) {
+      const norm = stripStoreNoiseForMatch(
+        normalizeText(variant).replace(/[*_]+/g, " ").replace(/\s+/g, " ").trim()
+      );
+      if (variant && !isGenericMerchantSlug(norm)) {
+        ruleKeys.add(variant);
+      }
+    }
+  }
+
+  // Toujours conserver au moins le nom choisi par l'utilisateur si non vide
+  if (ruleKeys.size === 0 && nextMerchantName.trim()) {
+    ruleKeys.add(nextMerchantName.trim());
+  }
+
+  const rules: LearningRuleMap = {};
+  for (const key of ruleKeys) {
+    rules[key] = { ...ruleEntry };
+  }
+  return rules;
+}
+
 export { OFFICIAL_CATEGORIES };

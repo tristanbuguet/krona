@@ -1,10 +1,6 @@
 "use client";
 
-import { AlertCircle, RefreshCw } from "lucide-react";
-import { useBankSync, useFinance } from "@/components/FinanceProvider";
-import { useSettings } from "@/components/SettingsProvider";
-import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
-import { MODAL_BUTTON_PRIMARY_CLASS } from "@/components/ui/Modal";
+import { useFinance } from "@/components/FinanceProvider";
 import { KpiCardsRow } from "./KpiCardsRow";
 import { CashflowCard } from "./CashflowCard";
 import { TopCategoriesCard } from "./TopCategoriesCard";
@@ -74,8 +70,6 @@ function HomeSkeleton() {
 
 export function HomeDashboard() {
   const { homeData, isLoading } = useFinance();
-  const { settings } = useSettings();
-  const { isSyncingBank, bankSyncError, connectBank } = useBankSync();
 
   if (isLoading) {
     return <HomeSkeleton />;
@@ -83,47 +77,6 @@ export function HomeDashboard() {
 
   return (
     <div className="flex flex-col gap-4">
-      {!settings.bankConnected && (
-        <div className="flex flex-col gap-3 rounded-[18px] border border-[#2b2b2d] bg-[#121214] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e] text-[#f5f5f5]"
-            >
-              <BoursoBankLogo className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[14px] font-medium text-[#f5f5f5]">
-                Compte BoursoBank déconnecté
-              </p>
-              <p className="truncate text-[12.5px] text-[#8e8e92]">
-                Reconnectez votre banque pour importer vos comptes, opérations et abonnements.
-              </p>
-              {bankSyncError && (
-                <p className="mt-1 flex items-center gap-1.5 text-[12px] text-[#ffb085]">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
-                  <span>{bankSyncError}</span>
-                </p>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={isSyncingBank}
-            onClick={() => void connectBank()}
-            className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex shrink-0 items-center justify-center gap-2`}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 stroke-[2] text-[#101010] ${
-                isSyncingBank ? "animate-spin" : ""
-              }`}
-            />
-            <span>{isSyncingBank ? "Connexion…" : "Connecter BoursoBank"}</span>
-          </button>
-        </div>
-      )}
-
       {/* 4 KPI Cards */}
       <KpiCardsRow data={homeData} />
 

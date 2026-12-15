@@ -4,6 +4,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  CheckCircle2,
   Clock,
   Home,
   Landmark,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Repeat,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -79,9 +81,22 @@ export function SettingsModal({
   initialTab = "budget",
 }: SettingsModalProps) {
   const { settings, updateSettings } = useSettings();
-  const { homeData, bankSession } = useFinance();
-  const { isSyncingBank, bankSyncError, bankSyncWarnings, refreshBank, connectBank } =
-    useBankSync();
+  const { homeData, bankSession, isLiveBankData, isDemoMode } = useFinance();
+  const {
+    isSyncingBank,
+    isRecategorizing,
+    orphanBankCount,
+    bankSyncError,
+    bankSyncWarnings,
+    refreshBank,
+    connectBank,
+    recategorizeBankOrphans,
+  } = useBankSync();
+
+  const [recatFeedback, setRecatFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(initialTab);
   const wasOpenRef = useRef(false);
@@ -115,6 +130,7 @@ export function SettingsModal({
       setCeilingAmountDraft(String(settings.spendingCeilingAmount));
       setAlertThresholdDraft(String(settings.categoryAlertThreshold));
       setDcaGoalDraft(String(settings.monthlyDcaGoal));
+      setRecatFeedback(null);
     }
     wasOpenRef.current = open;
   }, [
@@ -685,6 +701,88 @@ export function SettingsModal({
                   </div>
                 )}
               </div>
+
+              {/* Catégorisation IA (Gemini) */}
+              <div className={`${SUBCARD_CLASS} p-3.5`}>
+                <div className="flex items-center justify-between gap-3 px-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-[#f5f5f5]">
+                      Catégorisation IA (Gemini)
+                    </p>
+                    <p className="text-[12px] text-[#8e8e92] tabular-nums">
+                      {!isLiveBankData
+                        ? "Connectez votre banque pour analyser vos opérations."
+                        : orphanBankCount > 0
+                          ? `${orphanBankCount} opération${orphanBankCount > 1 ? "s" : ""} classée${orphanBankCount > 1 ? "s" : ""} dans « Autre »`
+                          : "Toutes vos opérations bancaires sont catégorisées."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isLiveBankData || isRecategorizing || isSyncingBank}
+                    onClick={() => {
+                      setRecatFeedback(null);
+                      void recategorizeBankOrphans().then((res) => {
+                        setRecatFeedback({
+                          ok: res.ok,
+                          message: res.message,
+                        });
+                      });
+                    }}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
+                  >
+                    <Sparkles
+                      className={`h-3.5 w-3.5 stroke-[1.75] text-[#a0a0a2] ${
+                        isRecategorizing ? "animate-pulse" : ""
+                      }`}
+                    />
+                    <span>
+                      {isRecategorizing ? "Analyse…" : "Relancer l'IA"}
+                    </span>
+                  </button>
+                </div>
+
+                {recatFeedback && (
+                  <div
+                    role={recatFeedback.ok ? "status" : "alert"}
+                    className={`mt-2.5 flex items-start gap-2 rounded-[8px] border px-2.5 py-2 text-[11.5px] leading-relaxed ${
+                      recatFeedback.ok
+                        ? "border-[#02d05c]/30 bg-[#02d05c]/10 text-[#b7f5cf]"
+                        : "border-[#ff6908]/30 bg-[#ff6908]/10 text-[#ffb085]"
+                    }`}
+                  >
+                    {recatFeedback.ok ? (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#02d05c]" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+                    )}
+                    <span>{recatFeedback.message}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Mode démonstration explicite (disponible hors connexion réelle) */}
+              {!isLiveBankData && (
+                <div className={`${SUBCARD_CLASS} p-3.5`}>
+                  <div className="flex items-center justify-between gap-3 px-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#f5f5f5]">
+                        Mode démonstration
+                      </p>
+                      <p className="text-[12px] text-[#8e8e92]">
+                        Afficher des comptes et opérations fictifs sans banque liée.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ demoMode: !isDemoMode })}
+                      className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12.5px]`}
+                    >
+                      {isDemoMode ? "Désactiver" : "Activer"}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Virements internes à ignorer */}
               <div className={SUBCARD_CLASS}>

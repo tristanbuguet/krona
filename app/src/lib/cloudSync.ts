@@ -3,6 +3,10 @@ import {
   FixedIncomeSettings,
   AccountInfo,
   BankSessionInfo,
+  InvestmentOrder,
+  InvestmentsData,
+  DEFAULT_PEA_DEPOSIT_CAP,
+  createEmptyInvestmentsData,
   isRegularisationCategory,
   LearningRuleItem,
   LearningRuleMap,
@@ -89,6 +93,7 @@ export interface UserFinancialSettings {
 export interface UserFinancialPayload {
   transactions: Transaction[];
   accounts: AccountInfo[];
+  investments?: InvestmentsData;
   settings: UserFinancialSettings;
   learningRules: LearningRuleMap;
   lastUpdated: string;
@@ -121,6 +126,114 @@ export const DEFAULT_INCOME_SETTINGS: FixedIncomeSettings = {
   loans: undefined,
   utilities: undefined,
 };
+
+function normalizeInvestmentOrder(raw: Partial<InvestmentOrder> | null | undefined): InvestmentOrder | null {
+  if (!raw || !raw.id || !raw.symbol) return null;
+  const quantity = Number(raw.quantity);
+  const unitPriceEur = Number(raw.unitPriceEur);
+  const feesEur = Number(raw.feesEur ?? 0);
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+  if (!Number.isFinite(unitPriceEur) || unitPriceEur < 0) return null;
+  return {
+    id: String(raw.id),
+    symbol: String(raw.symbol).trim().toUpperCase(),
+    name: String(raw.name || raw.symbol).trim(),
+    ...(raw.isin ? { isin: String(raw.isin).trim().toUpperCase() } : {}),
+    envelope: raw.envelope || "PEA",
+    assetClass: raw.assetClass || "ETF",
+    type: raw.type === "sell" || raw.type === "dividend" ? raw.type : "buy",
+    date:
+      typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)
+        ? raw.date
+        : new Date().toISOString().slice(0, 10),
+    quantity,
+    unitPriceEur,
+    feesEur: Number.isFinite(feesEur) && feesEur >= 0 ? feesEur : 0,
+    ...(raw.inputMode === "amount" || raw.inputMode === "quantity" ? { inputMode: raw.inputMode } : {}),
+    ...(raw.note ? { note: String(raw.note) } : {}),
+    ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
+  };
+}
+
+export function normalizeInvestmentsData(raw?: Partial<InvestmentsData> | null): InvestmentsData {
+  if (!raw) return createEmptyInvestmentsData();
+  const orders = Array.isArray(raw.orders)
+    ? raw.orders.map((o) => normalizeInvestmentOrder(o)).filter((o): o is InvestmentOrder => o !== null)
+    : [];
+  const cap = Number(raw.pea?.depositCap);
+  const openedAt =
+    typeof raw.pea?.openedAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.pea.openedAt)
+      ? raw.pea.openedAt
+      : null;
+  const deletedOrderIds = Array.isArray(raw.deletedOrderIds)
+    ? Array.from(new Set(raw.deletedOrderIds.map((id) => String(id)).filter(Boolean)))
+    : [];
+  return {
+    orders,
+    pea: {
+      openedAt,
+      depositCap: Number.isFinite(cap) && cap > 0 ? cap : DEFAULT_PEA_DEPOSIT_CAP,
+    },
+    ...(deletedOrderIds.length > 0 ? { deletedOrderIds } : {}),
+  };
+}
+
+export function mergeInvestmentsData(
+  localInv?: Partial<InvestmentsData> | null,
+  cloudInv?: Partial<InvestmentsData> | null
+): InvestmentsData {
+  const localNorm = normalizeInvestmentsData(localInv);
+  const cloudNorm = normalizeInvestmentsData(cloudInv);
+
+  const deletedIds = new Set<string>([
+    ...(localNorm.deletedOrderIds || []),
+    ...(cloudNorm.deletedOrderIds || []),
+  ]);
+
+  const orderMap = new Map<string, InvestmentOrder>();
+  for (const order of cloudNorm.orders) {
+    if (!deletedIds.has(order.id)) {
+      orderMap.set(order.id, order);
+    }
+  }
+  for (const order of localNorm.orders) {
+    if (deletedIds.has(order.id)) continue;
+    const existing = orderMap.get(order.id);
+    if (!existing) {
+      orderMap.set(order.id, order);
+    } else {
+      const localTime = order.updatedAt ? Date.parse(order.updatedAt) : 0;
+      const cloudTime = existing.updatedAt ? Date.parse(existing.updatedAt) : 0;
+      if (localTime >= cloudTime) {
+        orderMap.set(order.id, order);
+      }
+    }
+  }
+
+  const mergedOrders = Array.from(orderMap.values()).sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
+    return b.id.localeCompare(a.id);
+  });
+
+  const hasExplicitLocalOpenedAt = Boolean(localInv?.pea && "openedAt" in localInv.pea);
+  const openedAt = hasExplicitLocalOpenedAt
+    ? localNorm.pea.openedAt
+    : cloudNorm.pea.openedAt;
+
+  const depositCap =
+    localInv?.pea?.depositCap && localInv.pea.depositCap > 0
+      ? localNorm.pea.depositCap
+      : cloudNorm.pea.depositCap;
+
+  return {
+    orders: mergedOrders,
+    pea: {
+      openedAt,
+      depositCap: Number.isFinite(depositCap) && depositCap > 0 ? depositCap : DEFAULT_PEA_DEPOSIT_CAP,
+    },
+    ...(deletedIds.size > 0 ? { deletedOrderIds: Array.from(deletedIds) } : {}),
+  };
+}
 
 /**
  * Fusionne sans perte (union dédupliquée) les transactions locales et cloud.
@@ -401,11 +514,13 @@ export function mergeCloudAndLocalData(
     }
   }
 
+  const mergedInvestments = mergeInvestmentsData(local.investments, cloud?.investments);
   const nowIso = new Date().toISOString();
 
   return {
     transactions: mergedTransactions,
     accounts: mergedAccounts,
+    investments: mergedInvestments,
     settings: {
       monthlyCap: mergedSpendingLimit,
       monthlyLimitConfig: mergedLimitConfig,

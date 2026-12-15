@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { CATEGORIES, CategoryKey, resolveCategoryKey } from "@/lib/categories";
 import {
+  buildManualLearningRulesForCorrection,
+  findMatchingMerchantTransactionIds,
+} from "@/lib/categorization";
+import {
   UserFinancialPayload,
   normalizeUserFinancialPayload,
 } from "@/lib/cloudSync";
@@ -98,29 +102,47 @@ export async function PATCH(
       payload = normalizeUserFinancialPayload(store[userId] || null);
     }
 
-    const nextOverrides = { ...(payload.operationOverrides || {}) };
-    nextOverrides[txId] = {
-      ...(nextOverrides[txId] || {}),
-      ...(merchant ? { name: merchant } : {}),
-      ...(categoryKey ? { categoryKey } : {}),
-      updatedAt: nowIso,
-    };
+    const targetTx = payload.transactions.find((tx) => tx.id === txId);
+    const matchedIds = targetTx
+      ? new Set(findMatchingMerchantTransactionIds(targetTx, payload.transactions))
+      : new Set([txId]);
 
+    const nextOverrides = { ...(payload.operationOverrides || {}) };
     const nextRules = { ...(payload.learningRules || {}) };
+
+    if (targetTx) {
+      const resolvedKey =
+        categoryKey ?? targetTx.categoryKey ?? resolveCategoryKey(targetTx.type);
+      const nextName = merchant || targetTx.name;
+      Object.assign(
+        nextRules,
+        buildManualLearningRulesForCorrection({
+          originalName: targetTx.name,
+          originalRawLabel: targetTx.rawLabel || targetTx.rawName,
+          nextMerchantName: nextName,
+          categoryKey: resolvedKey,
+          amount: targetTx.amount,
+          nowIso,
+        })
+      );
+    }
+
+    const updatedIds: string[] = [];
     const nextTransactions = payload.transactions.map((tx) => {
-      if (tx.id !== txId) return tx;
+      if (!matchedIds.has(tx.id)) return tx;
       const resolvedKey = categoryKey ?? tx.categoryKey ?? resolveCategoryKey(tx.type);
       const label = CATEGORIES[resolvedKey].label;
       const nextName = merchant || tx.name;
       const isSub = resolvedKey === "abonnements";
+      const isInternal = resolvedKey === "autre" ? Boolean(tx.isInternalTransfer) : false;
 
-      nextRules[nextName] = {
-        categorie: label,
-        isSubscription: isSub,
-        direction: tx.amount < 0 ? "debit" : "credit",
-        source: "user_manual",
+      nextOverrides[tx.id] = {
+        ...(nextOverrides[tx.id] || {}),
+        name: nextName,
+        categoryKey: resolvedKey,
         updatedAt: nowIso,
       };
+      updatedIds.push(tx.id);
 
       return {
         ...tx,
@@ -128,9 +150,23 @@ export async function PATCH(
         categoryKey: resolvedKey,
         type: label,
         isSubscription: isSub,
+        isRecurring: isSub,
+        isInternalTransfer: isInternal,
+        excludeFromSpending: isInternal,
+        excludeFromIncome: isInternal,
         updatedAt: nowIso,
       };
     });
+
+    if (updatedIds.length === 0) {
+      nextOverrides[txId] = {
+        ...(nextOverrides[txId] || {}),
+        ...(merchant ? { name: merchant } : {}),
+        ...(categoryKey ? { categoryKey } : {}),
+        updatedAt: nowIso,
+      };
+      updatedIds.push(txId);
+    }
 
     const updatedPayload: UserFinancialPayload = {
       ...payload,
@@ -162,7 +198,10 @@ export async function PATCH(
       {
         success: true,
         id: txId,
+        updatedIds,
+        updatedCount: updatedIds.length,
         override: nextOverrides[txId],
+        learningRules: nextRules,
         updatedAt: nowIso,
       },
       { status: 200 }

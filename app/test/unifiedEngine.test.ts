@@ -11,7 +11,7 @@ import {
 } from "../src/lib/financialEngine";
 import { SEED_ACCOUNTS, SEED_TRANSACTIONS } from "../src/lib/seedData";
 import { DEFAULT_SETTINGS, type KronaSettings } from "../src/lib/settings";
-import type { Transaction } from "../src/lib/types";
+import { createEmptyInvestmentsData, type InvestmentsData, type Transaction } from "../src/lib/types";
 
 test("roundPercentagesTo100 garantit une somme exacte à 100 (0 et 1 décimale)", () => {
   const intPcts = roundPercentagesTo100([1170, 585, 348, 272, 190, 96, 34, 62], 0);
@@ -195,6 +195,8 @@ test("États vides et enveloppes dynamiques : aucune erreur ni NaN sur données 
   });
 
   assert.equal(emptyHome.patrimoineNet.value, 0);
+  assert.equal(emptyHome.resteAVivre.value, 0);
+  assert.equal(emptyHome.resteAVivre.remainingFixedCharges, 0);
   assert.equal(emptyHome.depense.value, 0);
   assert.equal(emptyHome.cashflowHeadline.net, 0);
   assert.equal(emptyHome.cashflowSeries["6m"].length, 0);
@@ -202,6 +204,7 @@ test("États vides et enveloppes dynamiques : aucune erreur ni NaN sur données 
   assert.equal(emptyHome.resteAVivre.histogram.length, 0);
   assert.equal(emptyHome.abonnements.items.length, 0);
   assert.equal(emptyHome.dernieresOperations.length, 0);
+  assert.equal(emptyHome.investissement.totalValue, 0);
 
   const emptyMeta = computeOperationsMeta({
     transactions: [],
@@ -272,4 +275,100 @@ test("États vides et enveloppes dynamiques : aucune erreur ni NaN sur données 
   assert.equal(customInv.envelopes[0].sharePct + customInv.envelopes[1].sharePct, 100);
   assert.equal(customInv.envelopeOptions.length, 3);
   assert.equal(customInv.envelopeOptions[1].label, "Ledger Vault");
+});
+
+test("Portefeuille réel : computeHomeData et computeInvestmentsData reflètent fidèlement les ordres PEA/Trade Republic et les cotes marché", () => {
+  const empty = computeInvestmentsData({
+    selectedMonth: "2026-12",
+    settings: DEFAULT_SETTINGS,
+    realInvestments: createEmptyInvestmentsData(),
+  });
+  assert.equal(empty.patrimoineInvesti.value, 0);
+  assert.equal(empty.positions.length, 0);
+
+  const realInv: InvestmentsData = {
+    orders: [
+      {
+        id: "ord_pea_1",
+        symbol: "CW8.PA",
+        name: "Amundi MSCI World UCITS ETF",
+        envelope: "PEA",
+        assetClass: "ETF",
+        type: "buy",
+        date: "2026-11-10",
+        quantity: 10,
+        unitPriceEur: 500,
+        feesEur: 0,
+      },
+      {
+        id: "ord_cto_1",
+        symbol: "AAPL",
+        name: "Apple Inc.",
+        envelope: "CTO",
+        assetClass: "Action",
+        type: "buy",
+        date: "2026-12-05",
+        quantity: 2,
+        unitPriceEur: 200,
+        feesEur: 0,
+      },
+    ],
+    pea: { openedAt: "2025-01-01", depositCap: 150000 },
+  };
+
+  const quotes = {
+    "CW8.PA": {
+      symbol: "CW8.PA",
+      name: "Amundi MSCI World",
+      priceEur: 550,
+      previousCloseEur: 545,
+      dayChangeEur: 5,
+      dayChangePct: 0.9,
+      nativePrice: 550,
+      nativeCurrency: "EUR",
+      fxRateToEur: 1,
+      updatedAt: "2026-12-15T12:00:00Z",
+    },
+    AAPL: {
+      symbol: "AAPL",
+      name: "Apple Inc.",
+      priceEur: 225,
+      previousCloseEur: 220,
+      dayChangeEur: 5,
+      dayChangePct: 2.27,
+      nativePrice: 240,
+      nativeCurrency: "USD",
+      fxRateToEur: 1.066,
+      updatedAt: "2026-12-15T12:00:00Z",
+    },
+  };
+
+  const invComputed = computeInvestmentsData({
+    selectedMonth: "2026-12",
+    settings: DEFAULT_SETTINGS,
+    realInvestments: realInv,
+    marketQuotes: quotes,
+  });
+
+  // 10 * 550 + 2 * 225 = 5950 € ; investi = 5000 + 400 = 5400 €
+  assert.equal(invComputed.patrimoineInvesti.value, 5950);
+  assert.equal(invComputed.capitalInvesti.value, 5400);
+  assert.equal(invComputed.plusValueLatente.value, 550);
+  assert.equal(invComputed.dca.invested, 400);
+  assert.equal(invComputed.positions.length, 2);
+  assert.ok(invComputed.envelopes.some((e) => e.label === "PEA BoursoBank"));
+  assert.ok(invComputed.envelopes.some((e) => e.label === "Trade Republic"));
+
+  const home = computeHomeData({
+    transactions: [],
+    accounts: [],
+    realInvestments: realInv,
+    marketQuotes: quotes,
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-12",
+    currentMonthKey: "2026-12",
+    referenceDateIso: "2026-12-15",
+  });
+  assert.equal(home.patrimoineNet.value, 5950);
+  assert.equal(home.investissement.totalValue, 5950);
 });

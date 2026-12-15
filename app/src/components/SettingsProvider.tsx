@@ -27,6 +27,7 @@ interface SettingsContextValue {
       | Partial<KronaSettings>
       | ((prev: KronaSettings) => KronaSettings)
   ) => void;
+  reconcileSettings: (patch: Partial<KronaSettings>) => void;
   resetSettings: () => void;
 }
 
@@ -58,13 +59,26 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
-    fetch(`/api/sync?userId=${encodeURIComponent(DEFAULT_USER_ID)}`)
+    fetch(`/api/sync?userId=${encodeURIComponent(DEFAULT_USER_ID)}`, {
+      cache: "no-store",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled || !json || hasUserModifiedRef.current) return;
         const serverSettings =
           json.kronaSettings || json.data?.kronaSettings || json.data?.settings?.kronaSettings;
-        if (!serverSettings) return;
+        const activeSession =
+          json.data?.bankSession || json.data?.settings?.bankSession || null;
+        const hasActiveBankSession = Boolean(activeSession?.sessionId);
+
+        if (!serverSettings) {
+          if (!hasActiveBankSession) {
+            setSettings((prev) =>
+              prev.bankConnected ? { ...prev, bankConnected: false } : prev
+            );
+          }
+          return;
+        }
 
         const serverTsRaw =
           json.data?.kronaSettingsUpdatedAt ||
@@ -74,7 +88,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         const serverTs = Date.parse(serverTsRaw) || 0;
 
         if (localUpdatedAt === 0 || serverTs > localUpdatedAt) {
-          const sanitized = sanitizeSettings(serverSettings);
+          const sanitized = sanitizeSettings({
+            ...serverSettings,
+            bankConnected: hasActiveBankSession,
+          });
           setSettings(sanitized);
           try {
             window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(sanitized));
@@ -176,6 +193,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [persistSettingsToServer]
   );
 
+  const reconcileSettings = useCallback((patch: Partial<KronaSettings>) => {
+    setSettings((prev) => {
+      const hasChange = Object.entries(patch).some(
+        ([key, val]) => prev[key as keyof KronaSettings] !== val
+      );
+      if (!hasChange) return prev;
+      return sanitizeSettings({ ...prev, ...patch });
+    });
+  }, []);
+
   const resetSettings = useCallback(() => {
     hasUserModifiedRef.current = true;
     setSettings(DEFAULT_SETTINGS);
@@ -184,7 +211,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   return (
     <SettingsContext.Provider
-      value={{ settings, isHydrated, updateSettings, resetSettings }}
+      value={{ settings, isHydrated, updateSettings, reconcileSettings, resetSettings }}
     >
       {children}
     </SettingsContext.Provider>

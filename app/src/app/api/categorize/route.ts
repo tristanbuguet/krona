@@ -7,28 +7,32 @@ import { AiOrphanItem, enrichOrphansWithGemini } from "@/lib/bankPipeline";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Fallback local systématique basé sur le dictionnaire de mots-clés, MCC et les règles apprises
+function resolveLocalCategoryForItem(
+  item: AiOrphanItem,
+  learningRules: LearningRuleMap = {}
+): { id: string; category: string } {
+  const res = categorizeLocally({
+    label: item.label,
+    rawLabel: item.rawLabel || item.label,
+    amount: typeof item.amount === "number" ? item.amount : 0,
+    mcc: item.mcc,
+    cache: learningRules,
+  });
+  const cat =
+    typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(res.category) === "revenus"
+      ? "Autre"
+      : res.category || "Autre";
+  return {
+    id: item.id,
+    category: cat,
+  };
+}
+
 function localFallbackCategorize(
   items: AiOrphanItem[],
   learningRules: LearningRuleMap = {}
 ): Array<{ id: string; category: string }> {
-  return items.map((item) => {
-    const res = categorizeLocally({
-      label: item.label,
-      rawLabel: item.rawLabel || item.label,
-      amount: typeof item.amount === "number" ? item.amount : 0,
-      mcc: item.mcc,
-      cache: learningRules,
-    });
-    const cat =
-      typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(res.category) === "revenus"
-        ? "Autre"
-        : res.category || "Autre";
-    return {
-      id: item.id,
-      category: cat,
-    };
-  });
+  return items.map((item) => resolveLocalCategoryForItem(item, learningRules));
 }
 
 function normalizeOptionalString(val: unknown): string | undefined {
@@ -121,21 +125,7 @@ export async function POST(req: NextRequest) {
         }
         return { id: item.id, category: aiCat };
       }
-      const local = categorizeLocally({
-        label: item.label,
-        rawLabel: item.rawLabel || item.label,
-        amount: typeof item.amount === "number" ? item.amount : 0,
-        mcc: item.mcc,
-        cache: rawRules,
-      });
-      const cat =
-        typeof item.amount === "number" && item.amount < 0 && resolveCategoryKey(local.category) === "revenus"
-          ? "Autre"
-          : local.category || "Autre";
-      return {
-        id: item.id,
-        category: cat,
-      };
+      return resolveLocalCategoryForItem(item, rawRules);
     });
 
     return NextResponse.json(
