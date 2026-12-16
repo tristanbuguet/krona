@@ -1,0 +1,113 @@
+# Audit Krona — 16 décembre 2026
+
+Périmètre : règles métier (catégorisation, remboursements, salaires, virements internes), pipeline bancaire, interface (3 vues), sécurité des routes API, design system et dette technique.
+
+Méthode : lecture du code, exécution du moteur réel (`categorizeLocally`, `computeMonthSummary`, `isSalaryTransaction`) sur les données locales (`.krona-cloud/`) et sur une quarantaine de libellés bancaires construits pour l'occasion, puis passage dans l'app sur `localhost:3000`.
+
+État de base : **107/107 tests OK, lint OK, `tsc` OK.** Les bugs ci-dessous ne sont donc couverts par aucun test.
+
+---
+
+## P0 — Faux chiffres affichés — CORRIGÉ le 16/12/2026
+
+> Corrigé : règle unique dans `app/src/lib/cashflowRules.ts` (crédit « Autre » neutre, total = somme des catégories), exclusions sur mots entiers et jamais sur un paiement carte, intérêts d'épargne toujours en revenus, « regul »/« ajustement » neutres seulement pour un virement ou une régularisation de compte/solde. Tests : `app/test/p0EngineRules.test.ts`.
+> Reste ouvert : un salaire sans mot-clé de paie est désormais neutre (plus de faux chiffres), mais il n'est pas encore compté en revenus, ce qui relève de la règle 7 (P1).
+
+### 1. Un crédit non reconnu efface les revenus ET les dépenses
+`financialEngine.ts:281-291` — tout crédit qui n'est pas en « Revenus » est soustrait des dépenses totales. Or tout crédit inconnu tombe en « Autre ».
+
+Reproduit : Courses 400 €, Resto 300 €, plus un salaire « VIR SEPA ACME SAS » de 2 100 € sans mot-clé de paie :
+
+| | Attendu | Affiché |
+|---|---|---|
+| Revenus | 2 100 € | **0 €** |
+| Dépenses | 700 € | **0 €** |
+| Somme des catégories | 700 € | 700 € (incohérent avec le total) |
+
+Sont concernés aussi : ventes Leboncoin/Vinted, remboursement d'impôts, épargne salariale, virements reçus de proches. Le total des dépenses et la somme des catégories divergent, car la catégorie est bornée à 0 alors que le total ne l'est pas.
+
+### 2. La règle d'exclusion « PEA » fait disparaître des dépenses
+`types.ts:243` (`matchesExclusionRules`) compare des sous-chaînes. `PEA` fait partie des règles **par défaut** (`settings.ts:32`), donc toute opération dont le libellé contient « pea » est exclue des calculs :
+
+- CB PEARL STREET BAR, PEARSON EDUCATION, CB SPEARMINT CAFE → **exclues**
+- « Trade Republic » exclut aussi les paiements par carte Trade Republic (TRADE REPUBLIC CARD MONOPRIX → exclu)
+
+### 3. Les intérêts de livret ne sont jamais comptés
+« INTERETS LIVRET A » et « REMUNERATION LIVRET BOURSO+ » sont bien catégorisés en Revenus (`categorization.ts`, règle 2c), puis exclus par `isInternalTransferTransaction`, qui exclut tout libellé contenant « livret » (`types.ts:290`). Les deux règles se contredisent.
+
+### 4. Les mots « ajustement » ou « regul » suffisent à exclure une opération
+AJUSTEMENT LOYER (−120 €) et CARREFOUR AJUSTEMENT CAISSE (−45 €) sont exclus des dépenses, de même que REGULARISATION FRAIS BANCAIRES (+8 €, un vrai remboursement de frais).
+
+---
+
+## P1 — Règles de remboursement incohérentes
+
+Situation actuelle :
+
+| Cas | Catégorie aujourd'hui | Effet |
+|---|---|---|
+| CPAM / Ameli / mutuelle (crédit) | Santé | Réduit Santé : **OK** |
+| Avoir commerçant (Zara, Amazon, SNCF) | Catégorie du commerçant | Réduit la bonne catégorie : **OK** |
+| Virement sortant vers un proche | « Remboursements » (dépense) | Compté en dépense |
+| Lydia / Wero / virement reçu d'un proche | « Autre » | Réduit le total des dépenses, pas la dépense d'origine (et voir P0-1) |
+| Remboursement d'un proche mentionnant « resto » | Restaurants | Réduit Restaurants : OK par chance |
+| Vente Leboncoin / Vinted | Autre | Réduit les dépenses |
+| Remboursement d'impôts DGFIP | Autre | Réduit les dépenses |
+
+Autres problèmes :
+- Le nom « Remboursements » est trompeur : il désigne l'argent que **tu envoies**, pas celui que tu reçois.
+- La même transaction (« Vir Virement De Germain Buguet », +16 €) est rangée en Remboursements par l'ancien libellé stocké, mais en Autre par les règles actuelles.
+- `isSalaryTransaction` / `isAidTransaction` testent encore la chaîne historique `"Virements proches & Remboursements"`.
+
+### Règles proposées (à valider ensemble)
+
+1. **Bac « À classer » neutre** : un crédit non reconnu n'est ni un revenu ni une réduction de dépense tant qu'il n'est pas qualifié. Il reste visible dans Opérations avec un badge.
+2. **Rapprochement des remboursements de proches** : un crédit venant d'une personne physique (Lydia, Wero, VIR INST) est proposé en rattachement à une dépense récente (≤ 30 jours, montant ≤ dépense, même personne si un virement sortant existe). Une fois validé, il réduit la catégorie de la dépense d'origine.
+3. **Avances à des proches** : renommer « Remboursements » en « Avances & virements à des proches ». Le remboursement entrant de la même personne vient compenser l'avance, ce qui donne un solde net par personne.
+4. **Santé** : CPAM/mutuelle continuent de réduire Santé (déjà OK).
+5. **Ventes d'occasion** (Leboncoin, Vinted) : catégorie « Revenus annexes », comptée dans les revenus mais jamais comme salaire. À trancher : en revenus, ou en réduction de Shopping ?
+6. **Remboursements d'impôts, primes exceptionnelles** : « Revenus exceptionnels », exclus du calcul du salaire de référence.
+7. **Salaire** : détection par employeur appris (le premier salaire confirmé crée une règle), au lieu de « tout crédit en Revenus ≥ 500 € » (`types.ts:343`).
+8. **Exclusions** : correspondance sur mot entier ou sur la contrepartie, jamais en sous-chaîne. Ajouter un aperçu dans les paramètres : « cette règle exclut N opérations ».
+
+---
+
+## P1 — Investissements
+
+- **Suivi DCA faux** : tous les achats du mois comptent comme versement DCA (`financialEngine.ts:619-631`). L'achat initial de 7 785 € affiche « 100 % réalisé, 7 785 € / 100 € prévus ». Il faut distinguer apport initial et versements programmés.
+- **Moins-value présentée comme plus-value** : la carte « Plus-value latente » affiche « 141 € » avec un triangle orange vers le bas, alors que c'est une perte de 141 € (capital 7 785 € > valorisation 7 644 €). Il faut un signe et un libellé adapté.
+- **Clés React en double dans les actualités** : `marketNews.ts:140` construit l'id avec les 16 premiers caractères du base64 de l'URL, qui sont identiques pour toutes les URL commençant par `https://news…`. Erreurs console sur /investments, avec un risque d'articles dupliqués ou masqués.
+
+## P2 — Moteur et pipeline bancaire
+
+- **Charges fixes déjà payées** (`financialEngine.ts:179-210`) : correspondance par mots-clés très larges, sans tenir compte du montant (« agence », « orange », « free », tout token de 3 lettres ou plus). Une charge peut être considérée payée à tort, ce qui rend le reste à vivre trop optimiste.
+- **Déduplication des crédits « dérivés »** (`bankDeduplication.ts:521`) : deux crédits de même montant à ±2 jours partageant un mot (« lydia ») sont fusionnés entre deux synchros. Deux remboursements Lydia de 20 € par deux amis différents peuvent n'en faire qu'un.
+- **Trous de catégorisation locale** (repartent vers Gemini ou restent en Autre) : Free Fibre, Pret A Manger, Opticien, Prime, frais bancaires, retrait DAB, impôts, URSSAF. Il manque des catégories « Impôts & taxes », « Frais bancaires » et « Retraits ».
+- **Ancienne taxonomie toujours stockée** : le champ `type` contient encore « Restos & Fast-Food », « Sorties & Soirées », etc. Une migration unique vers `categoryKey` simplifierait tout.
+
+## P2 — Données personnelles et sécurité
+
+- **Les tests écrivent dans la vraie base locale** : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
+- **Données personnelles en dur dans le code** : « tristan buguet » dans les règles internes (`types.ts`, `categorization.ts`), et des noms d'amis réels dans le prompt Gemini (`bankPipeline.ts:93`), envoyé à Google à chaque catégorisation. À remplacer par des réglages (« mes noms / mes comptes ») et des exemples fictifs.
+- **Aucune authentification sur les routes API** : l'identité vient de `?userId=` ou de l'en-tête `x-krona-user-id`, avec `personal_tristan` par défaut. N'importe qui ayant accès au serveur peut lire et modifier les données financières ou déconnecter la banque. Le `state` OAuth Enable Banking est du JSON base64 non signé. Acceptable en local strict, **bloquant avant tout déploiement**.
+- **Neon non configuré** : `DATABASE_URL` est absent de `.env.local`, donc tout passe par le fichier local. `GOOGLE_CLIENT_SECRET` et `NEXT_PUBLIC_GOOGLE_CLIENT_ID` traînent encore alors que l'OAuth Google a été retiré.
+
+## P3 — Design system et dette
+
+- Environ 130 classes `border*` dans les composants (61 × `border-[#2b2b2d]`), alors que la règle est « sans bordures ». À trier : cartes principales tolérées ou pas ? Beaucoup de couleurs hexadécimales en dur au lieu des tokens.
+- Aucun `font-mono` ni emoji : **OK**.
+- 44 `console.log` dans `src/`, pas de `any`, pas de TODO.
+- Fichiers de plus de 1 200 lignes : `financialEngine.ts`, `bankPipeline.ts`, `bankDeduplication.ts`, `InvestmentOrderModal.tsx`, `FinanceProvider.tsx`.
+- **Interface à vide** : « Reste à vivre 0 € ▲ 0,0 % » en vert sans aucune donnée. Mieux vaut un état vide explicite.
+- **Git** : suppressions non commitées (`.cursorrules`, `DESIGN_SYSTEM.md`, `OVERLAYS_SPEC.md`, `VIEWPORT_LAYOUT.md`, `app/AGENTS.md`), et `CLAUDE.md` non suivi.
+
+---
+
+## Ordre de correction proposé
+
+1. ~~P0-1 à P0-4 (moteur et exclusions)~~ : fait.
+2. Règles de remboursement (bac « À classer », rapprochement, renommage), après validation des choix 5 et 6.
+3. Investissements : DCA, signe de la plus-value, clés des actualités.
+4. Isolation des tests et retrait des données personnelles du code et du prompt.
+5. Authentification, avant tout déploiement.
+6. Nettoyage du design system et découpage des gros fichiers.

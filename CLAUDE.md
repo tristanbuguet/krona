@@ -1,0 +1,105 @@
+# Krona — Guide Projet
+
+## 1. Vision & objectif
+
+**Krona** est une application personnelle de gestion financière, de suivi de trésorerie (cashflow) et d'investissements, pensée pour un usage quotidien fluide et sans friction.
+
+- **Philosophie produit** : minimalisme radical (inspiré Apple / Linear), compréhension en moins de 3 secondes, zéro jargon comptable.
+- **Données réelles 100 % Open Banking** : synchronisation bancaire directe via **Enable Banking** (plus d'import CSV), catégorisation automatique assistée par **Gemini** (`@google/genai`), suivi de portefeuille & actualités de marché en temps réel, et synchronisation cloud sur **Neon Postgres** (`@neondatabase/serverless`).
+- **Langue de l'interface** : français.
+
+---
+
+## 2. Stack & commandes
+
+Tout le code applicatif vit dans `app/` :
+
+- **Framework** : Next.js 16 (App Router) + React 19 + TypeScript 5
+- **Style & motion** : Tailwind CSS v4 + Framer Motion + Lucide React
+- **Backend / IA / DB** : API Routes Next.js, Enable Banking, Google Gemini (`@google/genai`), Neon Postgres (`@neondatabase/serverless`)
+
+Commandes (à exécuter depuis `app/`) :
+```bash
+npm run dev      # Serveur de développement
+npm run build    # Compilation TypeScript + build Next.js (validation principale)
+npm test         # Tests unitaires (tsx --test)
+npm run lint     # ESLint
+```
+
+---
+
+## 3. Architecture de `app/src/`
+
+```text
+app/src/
+├── app/
+│   ├── layout.tsx              # App shell (TopNavbar + ScrollContainer + 3 providers)
+│   ├── globals.css             # Tokens CSS, dark mode natif, fonts
+│   ├── page.tsx                # Vue 1 : Vue d'ensemble (HomeDashboard)
+│   ├── operations/page.tsx     # Vue 2 : Opérations & dépenses (OperationsDashboard)
+│   ├── investments/page.tsx    # Vue 3 : Portefeuille & investissements (InvestmentsDashboard)
+│   └── api/
+│       ├── bank/               # Open Banking : connect, callback, sync, disconnect, cleanup, recategorize
+│       ├── categorize/         # Catégorisation IA (Gemini)
+│       ├── market/             # Marchés : portfolio, news, search, price-at-date
+│       ├── logos/              # Récupération / cache des logos de marques
+│       ├── sync/               # Synchronisation cloud Neon
+│       └── transactions/[id]/  # Édition d'une opération
+├── components/
+│   ├── FinanceProvider.tsx     # État financier global, transactions, comptes, sync
+│   ├── PeriodProvider.tsx      # Période active (mois/fenêtre sélectionnée)
+│   ├── SettingsProvider.tsx    # Préférences utilisateur (budgets, paramètres)
+│   ├── SettingsModal.tsx       # Modale de paramétrage
+│   ├── wireframe/              # Shell : TopNavbar, BankMenuPopover, ScrollContainer
+│   ├── home/                   # Widgets Vue d'ensemble (KPIs, Cashflow, Top catégories, abonnements...)
+│   ├── operations/             # Vue Opérations (liste, filtres, édition, top marchands, répartition)
+│   ├── investments/            # Vue Investissements (KPIs, évolution, positions, DCA, ordres, news)
+│   └── ui/                     # Primitives partagées : Modal, DataRow, SegmentedControl, CloseButton, MiniProgressRing, TrendTriangle
+├── lib/
+│   ├── financialEngine.ts      # Moteur de calcul (cashflow, reste à vivre, projections, agrégats)
+│   ├── financeTypes.ts / types.ts
+│   ├── investmentCalculations.ts
+│   ├── enableBanking.ts        # Client API Enable Banking
+│   ├── bankPipeline.ts         # Pipeline d'ingestion bancaire
+│   ├── bankDeduplication.ts    # Déduplication des transactions
+│   ├── bankFormatting.ts       # Nettoyage et formatage des libellés bancaires
+│   ├── categorization.ts       # Règles + IA de catégorisation
+│   ├── cloudSync.ts / db.ts    # Persistance et sync Neon
+│   ├── marketData.ts / marketNews.ts / marketCatalog.ts
+│   ├── brandLogos.ts / categories.ts / settings.ts / format.ts
+│   ├── svgCharts.ts / chartMotion.ts / seedData.ts
+└── fonts/                      # RecoletaAlt (*.woff2)
+```
+
+---
+
+## 4. Logique métier clé
+
+- **Salaires** : qualifiés via le contexte sémantique (employeur, paie) et pas uniquement sur le montant, en excluant reventes, remboursements de proches, Lydia, Wero, Leboncoin et assurances.
+- **Remboursements (santé / proches)** : un remboursement santé (CPAM, mutuelle) vient réduire la dépense correspondante plutôt que d'être compté en revenu.
+- **Virements internes** : neutralisés pour ne pas fausser les dépenses ni les revenus.
+- **Déduplication bancaire** : les syncs Enable Banking sont idempotentes (`bankDeduplication.ts`).
+
+---
+
+## 5. Identité visuelle & Design System
+
+Krona utilise un **dark mode natif sans bordures** où la hiérarchie passe par le contraste de surfaces :
+
+- **Surfaces** :
+  - Fond global : `#101010`
+  - Cartes principales : `#121214` / `#131315` (`--card`)
+  - Surfaces internes / contrôles : `#1b1b1e`
+  - État actif : `#2e2e34`
+  - **Sans bordures** : éviter d'ajouter des bordures sur les contrôles et sous-blocs internes (`SegmentedControl`, `DataRow`, sous-cartes).
+- **Typographie** :
+  - Titres display : `RecoletaAlt` (`font-serif`)
+  - Tout le reste : `Space Grotesk` (`font-sans`)
+  - Chiffres, montants, dates, pourcentages : toujours `tabular-nums`.
+  - **Jamais de `font-mono`**.
+- **Iconographie** :
+  - **Zéro emoji** dans l'UI (y compris dans les alertes, statuts ou textes générés).
+  - Icônes vectorielles sobres via **Lucide React** uniquement.
+- **Modales & animations** :
+  - Réutiliser `src/components/ui/Modal.tsx` et envelopper les overlays dans `<AnimatePresence>` (Framer Motion).
+  - Micro-interactions douces (`duration-200 ease-out`, retour tactile discret).
