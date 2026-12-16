@@ -5,6 +5,7 @@ import {
   formatDayGroupLabel,
   formatDayShort,
   formatMonthLabel,
+  formatEuro,
   formatPercent,
   formatRelativeDayLabel,
   formatShortMonthLabel,
@@ -357,10 +358,40 @@ function formatHomeDelta(current: number, previous: number, hasData: boolean): s
   return formatSignedDeltaPercent(current, previous);
 }
 
-function formatSignedDeltaPercent(current: number, previous: number): string {
-  if (previous === 0) return "0,0 %";
-  const pct = ((current - previous) / Math.abs(previous)) * 100;
-  const sign = pct >= 0 ? "+" : "-";
+/**
+ * Performance d'une période hors versements : variation de la plus-value rapportée au
+ * capital engagé (valeur de départ + versements de la période). Un achat n'est pas un gain.
+ */
+export function computePeriodReturn(
+  raw: readonly Pick<PortfolioHistoryPoint, "valueEur" | "investedEur" | "pnlEur">[],
+  fallback: { amount: number; pct: number } = { amount: 0, pct: 0 }
+): { amount: number; pct: number } {
+  const start = raw[0];
+  const end = raw[raw.length - 1];
+  // Historique trop court (portefeuille récent) : performance depuis l'ouverture.
+  if (!start || !end || raw.length < 2) return fallback;
+  const amount = round2(end.pnlEur - start.pnlEur);
+  const engaged = start.valueEur + Math.max(0, end.investedEur - start.investedEur);
+  const pct = engaged > 0 ? Math.round((amount / engaged) * 1000) / 10 : 0;
+  return { amount, pct };
+}
+
+/** Au-delà de ±200 %, un pourcentage ne dit plus rien : on affiche l'écart en euros. */
+const MAX_READABLE_DELTA_PERCENT = 200;
+
+/**
+ * Variation signée (« +12,4 % » ou « -340 € »). Quand la base est nulle, très faible
+ * ou de signe opposé (cashflow, reste à vivre), l'écart est donné en euros.
+ */
+export function formatSignedDeltaPercent(current: number, previous: number): string {
+  const diff = current - previous;
+  if (previous === 0 && current === 0) return "0,0 %";
+  const sign = diff >= 0 ? "+" : "-";
+  const pct = previous !== 0 ? (diff / Math.abs(previous)) * 100 : Infinity;
+  const signFlipped = previous !== 0 && current !== 0 && Math.sign(previous) !== Math.sign(current);
+  if (!Number.isFinite(pct) || signFlipped || Math.abs(pct) > MAX_READABLE_DELTA_PERCENT) {
+    return `${sign}${formatEuro(Math.abs(diff))}`;
+  }
   return `${sign}${formatPercent(Math.abs(pct), 1)}`;
 }
 
@@ -629,7 +660,10 @@ function buildRealInvestmentsBundle({
   settings: KronaSettings;
 }): {
   computed: InvestmentsComputedData;
-  homeRanges: Record<InvestmentRangeKey, { points: number[]; labels: string[] }>;
+  homeRanges: Record<
+    InvestmentRangeKey,
+    { points: number[]; labels: string[]; /** Performance hors versements. */ returnPct?: number }
+  >;
 } {
   const referenceMonth = isValidMonthKey(selectedMonth)
     ? selectedMonth
@@ -792,6 +826,12 @@ function buildRealInvestmentsBundle({
     range: "max",
   });
 
+  const periodReturn = (raw: readonly PortfolioHistoryPoint[]) =>
+    computePeriodReturn(raw, {
+      amount: round2(summary.totalUnrealizedPnlEur),
+      pct: round2(summary.totalReturnPct),
+    });
+
   const buildEvolutionSeries = (
     raw: readonly PortfolioHistoryPoint[],
     subtitle: string,
@@ -806,12 +846,7 @@ function buildRealInvestmentsBundle({
       value: round2(pt.valueEur),
       invested: round2(pt.investedEur),
     }));
-    const firstVal = points[0]?.value ?? 0;
-    const lastVal = points[points.length - 1]?.value ?? 0;
-    const deltaPct =
-      points.length >= 2 && firstVal > 0
-        ? Math.round(((lastVal - firstVal) / firstVal) * 1000) / 10
-        : round2(summary.totalReturnPct);
+    const deltaPct = periodReturn(raw).pct;
     return { subtitle, deltaPct, points };
   };
 
@@ -823,15 +858,13 @@ function buildRealInvestmentsBundle({
   };
 
   const sampledPerf30 = formatUniqueAxisLabels(sampleHistoryPoints(raw1m, 10), "day");
-  const perfStartVal = sampledPerf30[0]?.pt.valueEur ?? summary.totalValueEur;
-  const perfEndVal = sampledPerf30[sampledPerf30.length - 1]?.pt.valueEur ?? summary.totalValueEur;
-  const perfAmountDelta = round2(perfEndVal - perfStartVal);
-  const perfPct =
-    perfStartVal > 0 ? Math.round(((perfAmountDelta / perfStartVal) * 100) * 10) / 10 : 0;
+  const perfStartPnl = sampledPerf30[0]?.pt.pnlEur ?? summary.totalUnrealizedPnlEur;
+  const { amount: perfAmountDelta, pct: perfPct } = periodReturn(raw1m);
   const perf30d: PerfPoint30d[] = sampledPerf30.map(({ label, pt }) => ({
     dateLabel: label,
     value: round2(pt.valueEur),
-    deltaAmount: round2(pt.valueEur - perfStartVal),
+    // Gain ou perte de marché depuis le début de la période (hors versements).
+    deltaAmount: round2(pt.pnlEur - perfStartPnl),
   }));
 
   const latentGainHistory: LatentGainPoint[] = formatUniqueAxisLabels(
@@ -859,6 +892,7 @@ function buildRealInvestmentsBundle({
     return {
       points: labeled.map((x) => round2(x.pt.valueEur)),
       labels: labeled.map((x) => x.label),
+      returnPct: periodReturn(raw).pct,
     };
   };
 
@@ -1445,11 +1479,18 @@ export function computeHomeData({
   const buildHomeInvSeries = (
     points: readonly number[],
     labels: readonly string[],
-    suffix: string
+    suffix: string,
+    returnPct?: number
   ) => {
     const start = points[0] ?? investmentsData.patrimoineInvesti.value;
     const end = points[points.length - 1] ?? investmentsData.patrimoineInvesti.value;
-    const pct = start > 0 ? Math.round(((end - start) / start) * 1000) / 10 : 0;
+    // Données réelles : performance hors versements ; données de démo : variation simple.
+    const pct =
+      typeof returnPct === "number"
+        ? returnPct
+        : start > 0
+          ? Math.round(((end - start) / start) * 1000) / 10
+          : 0;
     return {
       deltaLabel: `${pct >= 0 ? "+" : "-"}${formatPercent(Math.abs(pct), 1)} ${suffix}`,
       isPositive: pct >= 0,
@@ -1536,17 +1577,20 @@ export function computeHomeData({
         "5j": buildHomeInvSeries(
           invRangesSource["5j"].points,
           invRangesSource["5j"].labels,
-          "sur 5 jours"
+          "sur 5 jours",
+          (invRangesSource["5j"] as { returnPct?: number }).returnPct
         ),
         "1m": buildHomeInvSeries(
           invRangesSource["1m"].points,
           invRangesSource["1m"].labels,
-          "sur 1 mois"
+          "sur 1 mois",
+          (invRangesSource["1m"] as { returnPct?: number }).returnPct
         ),
         "1a": buildHomeInvSeries(
           invRangesSource["1a"].points,
           invRangesSource["1a"].labels,
-          "sur 1 an"
+          "sur 1 an",
+          (invRangesSource["1a"] as { returnPct?: number }).returnPct
         ),
       },
     },

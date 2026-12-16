@@ -180,3 +180,29 @@ test("Taxonomie : anciens libellés migrés vers le libellé officiel et categor
   assert.deepEqual([byId.get("3")?.type, byId.get("3")?.categoryKey], ["Revenus", "revenus"]);
   assert.deepEqual([byId.get("4")?.type, byId.get("4")?.categoryKey], ["Courses", "courses"]);
 });
+
+// --- Variations lisibles et performance hors versements ---
+
+test("Variations : pourcentage lisible, sinon écart en euros", async () => {
+  const { formatSignedDeltaPercent } = await import("../src/lib/financialEngine");
+  assert.equal(formatSignedDeltaPercent(110, 100), "+10,0 %");
+  assert.equal(formatSignedDeltaPercent(80, 100), "-20,0 %");
+  assert.equal(formatSignedDeltaPercent(0, 0), "0,0 %");
+  // Base quasi nulle : +1 199,7 % devient un écart en euros.
+  assert.match(formatSignedDeltaPercent(567, 43.6), /^\+523\s€$/);
+  // Changement de signe : un pourcentage n'a pas de sens.
+  assert.match(formatSignedDeltaPercent(-50, 200), /^-250\s€$/);
+  assert.match(formatSignedDeltaPercent(300, 0), /^\+300\s€$/);
+});
+
+test("Investissements : un versement n'est pas compté comme performance", async () => {
+  const { computePeriodReturn } = await import("../src/lib/financialEngine");
+  // 100 € investis, puis 300 € versés ; la valeur passe de 100 € à 370 € : perte de 30 €.
+  const raw = [
+    { valueEur: 100, investedEur: 100, pnlEur: 0 },
+    { valueEur: 370, investedEur: 400, pnlEur: -30 },
+  ];
+  const res = computePeriodReturn(raw);
+  assert.equal(res.amount, -30);
+  assert.equal(res.pct, -7.5);
+});
