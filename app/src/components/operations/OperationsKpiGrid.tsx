@@ -568,7 +568,7 @@ export function OperationsKpiGrid({
                 netCashflow >= 0 ? "text-positive" : "text-negative"
               }`}
             />
-            <span>{formatEuro(Math.abs(netCashflow))}</span>
+            <span>{formatEuro(netCashflow)}</span>
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -590,7 +590,7 @@ export function OperationsKpiGrid({
                           : "text-negative"
                       }
                     />
-                    <span>{formatEuro(Math.abs(activeCfPoint.net))}</span>
+                    <span>{formatEuro(activeCfPoint.net)}</span>
                   </span>
                   <span className="text-muted-foreground">{activeCfPoint.label}</span>
                 </motion.div>
@@ -618,7 +618,7 @@ export function OperationsKpiGrid({
                     <span>{meta.cashflowDelta.replace(/^[+-]/, "")}</span>
                   </span>
                   <span className="truncate text-muted-foreground">
-                    d&apos;épargne nette ce mois
+                    vs mois précédent
                   </span>
                 </motion.div>
               )}

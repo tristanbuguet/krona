@@ -7,7 +7,12 @@ import type { MarketHistoryPoint, MarketQuote } from "./investmentCalculations";
 import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData";
 import { getEffectiveExclusionRules } from "./settings";
 import type { AccountInfo, InvestmentsData, KronaSettings, OperationOverrideMap, Transaction } from "./types";
-import { formatHomeDelta, formatSignedDeltaPercent } from "./engine/deltas";
+import {
+  cutMonthToDay,
+  formatHomeDelta,
+  formatSignedDeltaPercent,
+  previousMonthCutoffDay,
+} from "./engine/deltas";
 import { computeRemainingFixedCharges } from "./engine/fixedCharges";
 import { resolveInvestmentsMonthSeed, buildRealInvestmentsBundle, computeInvestmentsData } from "./engine/investmentsEngine";
 import { round2, normalizeMatch, getDaysInMonth, shiftMonthKey, isTransactionExcluded, resolveTransactionCategoryKey } from "./engine/shared";
@@ -243,6 +248,18 @@ export function computeOperationsMeta({
     currentMonthKey,
     referenceDateIso
   );
+  // Dépenses comparées à date : même nombre de jours écoulés des deux côtés.
+  const cutoffDay = previousMonthCutoffDay(selectedMonth, currentMonthKey, referenceDateIso);
+  const prevToDate = computeMonthSummary(
+    cutMonthToDay(transactions, prevKey, cutoffDay),
+    prevKey,
+    settings,
+    currentMonthKey,
+    referenceDateIso
+  );
+  const prevDepensesToDate = prevToDate.depenses;
+  const prevDailyToDate =
+    cutoffDay !== null ? round2(prevDepensesToDate / cutoffDay) : prev.dailyAverage;
 
   const monthExpenseOps = transactions.filter((tx) => {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
@@ -316,8 +333,8 @@ export function computeOperationsMeta({
     elapsedDays: current.elapsedDays,
     isCurrentMonth: current.isCurrentMonth,
     revenusDelta: formatSignedDeltaPercent(current.revenus, prev.revenus),
-    depensesDelta: formatSignedDeltaPercent(current.depenses, prev.depenses),
-    dailyDelta: formatSignedDeltaPercent(current.dailyAverage, prev.dailyAverage),
+    depensesDelta: formatSignedDeltaPercent(current.depenses, prevDepensesToDate),
+    dailyDelta: formatSignedDeltaPercent(current.dailyAverage, prevDailyToDate),
     cashflowDelta: formatSignedDeltaPercent(current.cashflowNet, prev.cashflowNet),
     weeklyExpenses: hasTransactions ? weeklyExpenses : [],
     dailySpendSeries,
@@ -407,15 +424,6 @@ export function computeHomeData({
   const monthLiquidities = round2(baseLiquidities - liquiditiesAdjustment);
   const patrimoineNetValue = round2(monthLiquidities + investmentsData.patrimoineInvesti.value);
 
-  const prevInvestments = realInvestments
-    ? investmentsData
-    : computeInvestmentsData({
-        selectedMonth: prevKey,
-        settings,
-        investmentsByMonth,
-      });
-  const prevLiquidities = round2(monthLiquidities - current.cashflowNet);
-  const prevPatrimoineNet = round2(prevLiquidities + prevInvestments.patrimoineInvesti.value);
 
   // Séries Cashflow 6m & 1y dérivées des mêmes transactions
   const buildCashflowSeries = (monthsCount: number): CashflowPoint[] => {
@@ -662,11 +670,10 @@ export function computeHomeData({
     monthLabel: formatMonthLabel(selectedMonth),
     patrimoineNet: {
       value: patrimoineNetValue,
-      delta: formatHomeDelta(
-        patrimoineNetValue,
-        prevPatrimoineNet,
-        hasTransactions || accounts.length > 0 || investmentsData.patrimoineInvesti.value > 0
-      ),
+      // Pas de variation : le patrimoine précédent serait reconstruit à partir du cashflow,
+      // qui ignore l'épargne et les virements internes, donc faux. À réactiver avec un
+      // historique réel des soldes.
+      delta: "",
       subtitle:
         hasTransactions || accounts.length > 0 || investmentsData.patrimoineInvesti.value > 0
           ? "Liquidités + investissements"
@@ -692,7 +699,11 @@ export function computeHomeData({
     },
     tauxEpargne: {
       value: current.savingsRate,
-      subtitle: monthHasOperations ? "des revenus épargnés" : "aucun revenu ce mois-ci",
+      subtitle: !monthHasOperations
+        ? "aucun revenu ce mois-ci"
+        : current.isCurrentMonth
+          ? "des revenus épargnés à date"
+          : "des revenus épargnés",
       sparkline: savingsSparkline,
     },
     cashflowHeadline: {
@@ -731,7 +742,9 @@ export function computeHomeData({
         "1a": buildHomeInvSeries(
           invRangesSource["1a"].points,
           invRangesSource["1a"].labels,
-          "sur 1 an",
+          (invRangesSource["1a"] as { sinceOpening?: boolean }).sinceOpening
+            ? "depuis l'ouverture"
+            : "sur 1 an",
           (invRangesSource["1a"] as { returnPct?: number }).returnPct
         ),
       },

@@ -26,3 +26,31 @@ export function formatSignedDeltaPercent(current: number, previous: number): str
   return `${sign}${formatPercent(Math.abs(pct), 1)}`;
 }
 
+
+/**
+ * Comparaison « à date » : pour le mois en cours, le mois précédent est coupé au même jour
+ * (du 1er au 16 novembre face au 1er au 16 décembre). Les autres mois restent entiers.
+ */
+export function previousMonthCutoffDay(
+  selectedMonth: string,
+  currentMonthKey: string,
+  referenceDateIso: string
+): number | null {
+  if (selectedMonth !== currentMonthKey) return null;
+  const day = Number(referenceDateIso.slice(8, 10));
+  return Number.isFinite(day) && day >= 1 ? day : null;
+}
+
+export function cutMonthToDay<T extends { date?: string; dateIso?: string; month?: string }>(
+  items: readonly T[],
+  monthKey: string,
+  cutoffDay: number | null
+): T[] {
+  if (cutoffDay === null) return [...items];
+  return items.filter((item) => {
+    const date = item.dateIso || item.date || "";
+    const m = item.month || date.slice(0, 7);
+    if (m !== monthKey) return true;
+    return Number(date.slice(8, 10)) <= cutoffDay;
+  });
+}

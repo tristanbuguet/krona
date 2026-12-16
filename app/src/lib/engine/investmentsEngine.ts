@@ -174,7 +174,7 @@ export function buildRealInvestmentsBundle({
   computed: InvestmentsComputedData;
   homeRanges: Record<
     InvestmentRangeKey,
-    { points: number[]; labels: string[]; /** Performance hors versements. */ returnPct?: number }
+    { points: number[]; labels: string[]; /** Performance hors versements. */ returnPct?: number; sinceOpening?: boolean }
   >;
 } {
   const referenceMonth = isValidMonthKey(selectedMonth)
@@ -396,7 +396,16 @@ export function buildRealInvestmentsBundle({
     investedSeries.length > 0 ? investedSeries : [summary.totalCostBasisEur]
   );
 
-  const yearlyDeltaPct = evolution["1a"].deltaPct;
+  // Portefeuille de moins d'un an : la « performance 1 an » n'existe pas encore. On affiche alors
+  // la plus/moins-value depuis l'ouverture, le même chiffre que la carte Moins-value.
+  const firstTimestamp = rawMax[0]?.timestamp;
+  const historyUnderOneYear =
+    typeof firstTimestamp === "number" && Date.now() - firstTimestamp < 365 * 24 * 3600 * 1000;
+  const latentPct =
+    summary.totalCostBasisEur > 0
+      ? Math.round(((summary.totalUnrealizedPnlEur / summary.totalCostBasisEur) * 100) * 10) / 10
+      : 0;
+  const yearlyDeltaPct = historyUnderOneYear ? latentPct : evolution["1a"].deltaPct;
   const yearlyDelta = `${yearlyDeltaPct >= 0 ? "+" : "-"}${formatPercent(Math.abs(yearlyDeltaPct), 1)}`;
 
   const toHomeRange = (raw: readonly PortfolioHistoryPoint[], maxPts: number, mode: "day" | "month") => {
@@ -418,10 +427,7 @@ export function buildRealInvestmentsBundle({
       },
       plusValueLatente: {
         value: round2(summary.totalUnrealizedPnlEur),
-        percent:
-          summary.totalCostBasisEur > 0
-            ? Math.round(((summary.totalUnrealizedPnlEur / summary.totalCostBasisEur) * 100) * 10) / 10
-            : 0,
+        percent: latentPct,
         history: latentGainHistory,
       },
       capitalInvesti: {
@@ -451,7 +457,10 @@ export function buildRealInvestmentsBundle({
     homeRanges: {
       "5j": toHomeRange(raw5d, 7, "day"),
       "1m": toHomeRange(raw1m, 8, "day"),
-      "1a": toHomeRange(raw1y, 10, "month"),
+      "1a": {
+        ...toHomeRange(raw1y, 10, "month"),
+        ...(historyUnderOneYear ? { returnPct: latentPct, sinceOpening: true } : {}),
+      },
     },
   };
 }

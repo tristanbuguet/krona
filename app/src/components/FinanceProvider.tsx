@@ -16,7 +16,9 @@ import {
   computeHomeData,
   computeInvestmentsData,
   computeOperationsMeta,
+  cutMonthToDay,
   getAvailableMonths,
+  previousMonthCutoffDay,
   shiftMonthKey,
   toOperationItems,
 } from "@/lib/financialEngine";
@@ -564,8 +566,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       effectiveExclusionRules,
       referenceDateIso
     );
-    return prevOps.length > 0 ? prevOps : undefined;
-  }, [transactions, selectedMonth, effectiveExclusionRules, referenceDateIso]);
+    if (prevOps.length === 0) return undefined;
+    // Comparaison à date : même nombre de jours que le mois en cours.
+    return cutMonthToDay(
+      prevOps,
+      prevKey,
+      previousMonthCutoffDay(selectedMonth, currentMonthKey, referenceDateIso)
+    );
+  }, [transactions, selectedMonth, currentMonthKey, effectiveExclusionRules, referenceDateIso]);
 
   const operationsMeta = useMemo(
     () =>

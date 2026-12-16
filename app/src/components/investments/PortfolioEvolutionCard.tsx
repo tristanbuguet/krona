@@ -1,5 +1,7 @@
 "use client";
 
+import { computeNiceScale } from "@/lib/chartScale";
+
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { formatEuro, formatPercent } from "@/lib/format";
@@ -90,36 +92,10 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       return { minVal: 0, maxVal: 300, yTicks: [0, 100, 200, 300] };
     }
 
-    const rawRange = rawMax - rawMin;
-    const effectiveSpan = Math.max(rawRange, Math.max(rawMax * 0.16, 12));
-    const paddedMin = Math.max(0, rawMin - effectiveSpan * 0.12);
-    const paddedMax = rawMax + effectiveSpan * 0.12;
-    const targetInterval = Math.max((paddedMax - paddedMin) / 3, 1);
-
-    const magnitude = Math.pow(10, Math.floor(Math.log10(targetInterval)));
-    const niceMultipliers = [1, 2, 2.5, 5, 10];
-    let step = magnitude * 10;
-    for (const m of niceMultipliers) {
-      const candidate = magnitude * m;
-      if (candidate >= targetInterval) {
-        step = candidate;
-        break;
-      }
-    }
-    step = Math.max(1, step);
-
-    let minRounded = Math.max(0, Math.floor(paddedMin / step) * step);
-    let maxRounded = minRounded + step * 3;
-    if (maxRounded < rawMax + effectiveSpan * 0.04) {
-      const nextIdx = niceMultipliers.findIndex((m) => magnitude * m > step);
-      step = nextIdx !== -1 ? magnitude * niceMultipliers[nextIdx] : step * 2;
-      minRounded = Math.max(0, Math.floor(paddedMin / step) * step);
-      maxRounded = minRounded + step * 3;
-    }
-
-    const ticks = [0, 1, 2, 3].map((i) => Math.round(minRounded + step * i));
-
-    return { minVal: minRounded, maxVal: maxRounded, yTicks: ticks };
+    const scale = computeNiceScale(rawMin, rawMax, { includeZero: false, maxIntervals: 4, headroom: 0.08 });
+    const minRounded = Math.max(0, scale.min);
+    const ticks = scale.ticks.filter((t) => t >= minRounded);
+    return { minVal: ticks[0], maxVal: scale.max, yTicks: ticks };
   }, [points, hasPoints]);
 
   const getY = (val: number) =>

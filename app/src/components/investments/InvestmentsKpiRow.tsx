@@ -264,7 +264,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                     <TrendTriangle
                       direction={hoveredGainPoint.value >= 0 ? "up" : "down"}
                     />
-                    <span>{formatEuro(Math.abs(hoveredGainPoint.value))}</span>
+                    <span>{formatEuro(hoveredGainPoint.value)}</span>
                   </span>
                   <span className="text-muted-foreground">
                     · {hoveredGainPoint.month}
@@ -429,7 +429,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   : "text-negative"
               }`}
             />
-            <span>{formatEuro(Math.abs(performance30j.amountDelta))}</span>
+            <span>{formatEuro(performance30j.amountDelta)}</span>
           </span>
         </div>
 
@@ -471,7 +471,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                         }
                       />
                       <span>
-                        {formatEuro(Math.abs(activePerfPoint.deltaAmount))}
+                        {formatEuro(activePerfPoint.deltaAmount)}
                       </span>
                     </span>
                     <span>)</span>

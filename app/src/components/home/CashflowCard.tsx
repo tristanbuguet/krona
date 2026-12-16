@@ -7,22 +7,11 @@ import { buildSmoothPath } from "@/lib/svgCharts";
 import type { CashflowRangeKey, HomeComputedData } from "@/lib/financeTypes";
 import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
+import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 interface CashflowCardProps {
   data: HomeComputedData;
-}
-
-function formatAxisEuro(val: number): string {
-  if (val === 0) return "0 €";
-  if (Math.abs(val) < 1500) {
-    return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(val))} €`;
-  }
-  const k = val / 1000;
-  const formatted = Number.isInteger(k)
-    ? k.toString()
-    : k.toFixed(1).replace(".", ",");
-  return `${formatted} k€`;
 }
 
 export function CashflowCard({ data }: CashflowCardProps) {
@@ -44,38 +33,19 @@ export function CashflowCard({ data }: CashflowCardProps) {
   const plotW = chartW - padLeft - padRight;
   const plotH = chartH - padTop - padBottom;
 
-  const { maxVal, yTicks } = useMemo(() => {
+  const { minVal, maxVal, yTicks, yLabels } = useMemo(() => {
     if (!hasSeriesData) {
-      return { maxVal: 300, yTicks: [0, 100, 200, 300] };
+      return { minVal: 0, maxVal: 300, yTicks: [0, 100, 200, 300], yLabels: ["0 €", "100 €", "200 €", "300 €"] };
     }
-    const rawMax = Math.max(
-      ...series.flatMap((pt) => [pt.revenus, pt.depenses, Math.max(0, pt.net)]),
-      30
-    );
-    const targetInterval = Math.max((rawMax * 1.12) / 3, 1);
-    const magnitude = Math.pow(10, Math.floor(Math.log10(targetInterval)));
-    const niceMultipliers = [1, 2, 2.5, 5, 10];
-    let step = magnitude * 10;
-    for (const m of niceMultipliers) {
-      const candidate = magnitude * m;
-      if (candidate >= targetInterval) {
-        step = candidate;
-        break;
-      }
-    }
-    step = Math.max(5, Math.round(step));
-    if (step * 3 < rawMax * 1.04) {
-      const nextIdx = niceMultipliers.findIndex((m) => Math.round(magnitude * m) > step);
-      step = nextIdx !== -1 ? Math.round(magnitude * niceMultipliers[nextIdx]) : step * 2;
-    }
-
-    const roundedMax = step * 3;
-    const ticks = [0, step, step * 2, roundedMax];
-    return { maxVal: roundedMax, yTicks: ticks };
+    const rawMax = Math.max(...series.flatMap((pt) => [pt.revenus, pt.depenses, pt.net]), 30);
+    const rawMin = Math.min(...series.map((pt) => pt.net), 0);
+    const scale = computeNiceScale(rawMin, rawMax);
+    return { minVal: scale.min, maxVal: scale.max, yTicks: scale.ticks, yLabels: formatAxisEuroTicks(scale.ticks) };
   }, [series, hasSeriesData]);
 
   const getY = (val: number) =>
-    padTop + plotH - (Math.max(0, val) / maxVal) * plotH;
+    padTop + plotH - ((val - minVal) / Math.max(maxVal - minVal, 1)) * plotH;
+  const zeroY = getY(0);
 
   const slotW = plotW / Math.max(series.length, 1);
   const barWidth = range === "6m" ? 18 : 10;
@@ -138,7 +108,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                 displayNet >= 0 ? "text-positive" : "text-negative"
               }`}
             />
-            <span>{formatEuro(Math.abs(displayNet))}</span>
+            <span>{formatEuro(displayNet)}</span>
           </p>
           <span className="truncate text-[14px] text-muted-foreground tabular-nums">
             Cashflow net · {displayMonthLabel}
@@ -191,7 +161,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
             </clipPath>
           </defs>
           {/* Horizontal round-dotted gridlines & Y labels */}
-          {yTicks.map((tick) => {
+          {yTicks.map((tick, tickIdx) => {
             const y = getY(tick);
             return (
               <g key={tick}>
@@ -200,8 +170,8 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   y1={y}
                   x2={chartW - padRight}
                   y2={y}
-                  stroke="#2a2a2e"
-                  strokeDasharray="0.1 6"
+                  stroke={tick === 0 && minVal < 0 ? "#3a3a3f" : "#2a2a2e"}
+                  strokeDasharray={tick === 0 && minVal < 0 ? undefined : "0.1 6"}
                   strokeLinecap="round"
                   strokeWidth="1.5"
                 />
@@ -213,7 +183,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   fontSize="10.5"
                   className="tabular-nums"
                 >
-                  {formatAxisEuro(tick)}
+                  {yLabels[tickIdx]}
                 </text>
               </g>
             );
@@ -222,8 +192,8 @@ export function CashflowCard({ data }: CashflowCardProps) {
           {/* Monthly grouped bars */}
           {series.map((pt, idx) => {
             const centerX = padLeft + slotW * idx + slotW / 2;
-            const revH = (pt.revenus / maxVal) * plotH;
-            const depH = (pt.depenses / maxVal) * plotH;
+            const revH = zeroY - getY(pt.revenus);
+            const depH = zeroY - getY(pt.depenses);
             const revX = centerX - barWidth - barGap / 2;
             const depX = centerX + barGap / 2;
             const isHovered = hoveredIdx === idx;
@@ -264,9 +234,9 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   width={barWidth}
                   rx={range === "6m" ? 5 : 3}
                   fill="#3567ff"
-                  initial={{ y: padTop + plotH, height: 0, fillOpacity: 1 }}
+                  initial={{ y: zeroY, height: 0, fillOpacity: 1 }}
                   animate={{
-                    y: padTop + plotH - revH,
+                    y: zeroY - revH,
                     height: revH,
                     fillOpacity: dimmed ? 0.32 : 1,
                   }}
@@ -284,9 +254,9 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   width={barWidth}
                   rx={range === "6m" ? 5 : 3}
                   fill="#ff6908"
-                  initial={{ y: padTop + plotH, height: 0, fillOpacity: 1 }}
+                  initial={{ y: zeroY, height: 0, fillOpacity: 1 }}
                   animate={{
-                    y: padTop + plotH - depH,
+                    y: zeroY - depH,
                     height: depH,
                     fillOpacity: dimmed ? 0.32 : 1,
                   }}
