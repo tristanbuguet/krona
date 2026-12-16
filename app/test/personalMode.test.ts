@@ -15,6 +15,7 @@ test("Mode personnel dédié : aucun résidu Google OAuth dans l'application act
 
   const checkedFiles = [
     path.join(srcDir, "components", "FinanceProvider.tsx"),
+    path.join(srcDir, "components", "finance", "useBankActions.ts"),
     path.join(srcDir, "components", "SettingsProvider.tsx"),
     path.join(srcDir, "components", "wireframe", "TopNavbar.tsx"),
     path.join(srcDir, "components", "SettingsModal.tsx"),
@@ -47,7 +48,11 @@ test("Mode personnel dédié : aucun résidu Google OAuth dans l'application act
     path.join(srcDir, "components", "FinanceProvider.tsx"),
     "utf-8"
   );
-  assert.match(financeProviderSrc, /const DEFAULT_USER_ID = "personal_tristan"/);
+  assert.match(financeProviderSrc, /DEFAULT_USER_ID/);
+  assert.match(
+    fs.readFileSync(path.join(srcDir, "components", "finance", "constants.ts"), "utf8"),
+    /export const DEFAULT_USER_ID = "personal_tristan"/
+  );
 
   const getRes = await handleSyncGet(new NextRequest("http://localhost:3000/api/sync"));
   assert.equal(getRes.status, 401);

@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   ReactNode,
 } from "react";
@@ -31,11 +30,7 @@ import type {
   PortfolioNewsItem,
 } from "@/lib/financeTypes";
 import { mergeInvestmentsData, normalizeInvestmentsData } from "@/lib/cloudSync";
-import {
-  computePortfolioSummary,
-  type MarketHistoryPoint,
-  type MarketQuote,
-} from "@/lib/investmentCalculations";
+import type { MarketQuote } from "@/lib/investmentCalculations";
 import { SEED_ACCOUNTS, SEED_INVESTMENTS_BY_MONTH, SEED_TRANSACTIONS, type SeedInvestmentsMonth } from "@/lib/seedData";
 import { formatSyncTime, getEffectiveExclusionRules } from "@/lib/settings";
 import {
@@ -49,10 +44,13 @@ import {
 } from "@/lib/types";
 import { usePeriod } from "./PeriodProvider";
 import { useSettings } from "./SettingsProvider";
+import { useMarketData } from "./finance/useMarketData";
+import { usePortfolioNews } from "./finance/usePortfolioNews";
+import { useBankActions } from "./finance/useBankActions";
+import { DEFAULT_USER_ID } from "./finance/constants";
 
 const OVERRIDES_STORAGE_KEY = "krona:operation-overrides:v1";
 const INVESTMENTS_STORAGE_KEY = "krona:investments:v1";
-const DEFAULT_USER_ID = "personal_tristan";
 
 function formatBankCallbackError(rawError: string | null): string {
   const err = (rawError || "").trim();
@@ -131,21 +129,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     Record<MonthKey, SeedInvestmentsMonth> | undefined
   >(undefined);
   const [investments, setInvestments] = useState<InvestmentsData>(() => createEmptyInvestmentsData());
-  const [marketQuotes, setMarketQuotes] = useState<Record<string, MarketQuote>>({});
-  const [marketHistories, setMarketHistories] = useState<Record<string, MarketHistoryPoint[]>>({});
-  const [isLoadingMarket, setIsLoadingMarket] = useState(false);
-  const [marketError, setMarketError] = useState<string | null>(null);
-  const [portfolioNews, setPortfolioNews] = useState<PortfolioNewsItem[]>([]);
-  const [isLoadingNews, setIsLoadingNews] = useState(false);
-  const [newsError, setNewsError] = useState<string | null>(null);
-  const lastLoadedNewsSignatureRef = useRef<string | null>(null);
-  const newsQueryAssetsRef = useRef<
-    Array<{ symbol: string; name: string; ticker: string; accentColor: string }>
-  >([]);
   const [bankSession, setBankSession] = useState<BankSessionInfo | null>(null);
   const [overrides, setOverrides] = useState<OperationOverrideMap>({});
-  const [isSyncingBank, setIsSyncingBank] = useState(false);
-  const [isRecategorizing, setIsRecategorizing] = useState(false);
   const [bankSyncError, setBankSyncError] = useState<string | null>(null);
   const [apiSyncWarnings, setApiSyncWarnings] = useState<string[]>([]);
 
@@ -443,110 +428,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return maxDate || `${currentMonthKey}-14`;
   }, [isDemoMode, transactions, currentMonthKey]);
 
-  const activeSymbolsKey = useMemo(() => {
-    const syms = Array.from(
-      new Set(
-        investments.orders
-          .map((o) => o.symbol.trim().toUpperCase())
-          .filter(Boolean)
-      )
-    ).sort();
-    return syms.join(",");
-  }, [investments.orders]);
-
-  const earliestOrderDate = useMemo(() => {
-    let min = "";
-    for (const ord of investments.orders) {
-      if (ord.date && (!min || ord.date < min)) min = ord.date;
-    }
-    return min;
-  }, [investments.orders]);
-
-  const refreshMarketData = useCallback(async () => {
-    if (isDemoMode || !activeSymbolsKey) {
-      setMarketQuotes({});
-      setMarketHistories({});
-      setMarketError(null);
-      return;
-    }
-
-    const symbols = activeSymbolsKey.split(",").filter(Boolean);
-    if (symbols.length === 0) return;
-
-    setIsLoadingMarket(true);
-    setMarketError(null);
-    try {
-      const needsMax =
-        Boolean(earliestOrderDate) &&
-        Date.now() - Date.parse(`${earliestOrderDate}T00:00:00Z`) > 360 * 86400 * 1000;
-
-      const [res1y, resMax] = await Promise.all([
-        fetch("/api/market/portfolio", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ symbols, range: "1y" }),
-        }),
-        needsMax
-          ? fetch("/api/market/portfolio", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                symbols,
-                range: "max",
-                earliestDate: earliestOrderDate,
-              }),
-            })
-          : Promise.resolve(null),
-      ]);
-
-      if (!res1y.ok) {
-        const errJson = (await res1y.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errJson.error || "Impossible de récupérer les cours boursiers.");
-      }
-
-      const json1y = (await res1y.json()) as {
-        quotes?: Record<string, MarketQuote>;
-        histories?: Record<string, MarketHistoryPoint[]>;
-      };
-
-      let mergedHistories: Record<string, MarketHistoryPoint[]> = json1y.histories || {};
-      if (resMax && resMax.ok) {
-        const jsonMax = (await resMax.json()) as {
-          histories?: Record<string, MarketHistoryPoint[]>;
-        };
-        if (jsonMax.histories) {
-          const combined: Record<string, MarketHistoryPoint[]> = { ...mergedHistories };
-          for (const sym of symbols) {
-            const older = jsonMax.histories[sym] || [];
-            const recent = mergedHistories[sym] || [];
-            const byDate = new Map<string, MarketHistoryPoint>();
-            for (const pt of older) byDate.set(pt.date, pt);
-            for (const pt of recent) byDate.set(pt.date, pt);
-            combined[sym] = Array.from(byDate.values()).sort(
-              (a, b) => a.timestamp - b.timestamp
-            );
-          }
-          mergedHistories = combined;
-        }
-      }
-
-      setMarketQuotes(json1y.quotes || {});
-      setMarketHistories(mergedHistories);
-    } catch (err: unknown) {
-      setMarketError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les cours en direct."
-      );
-    } finally {
-      setIsLoadingMarket(false);
-    }
-  }, [isDemoMode, activeSymbolsKey, earliestOrderDate]);
-
-  useEffect(() => {
-    if (isInitialLoading) return;
-    void refreshMarketData();
-  }, [isInitialLoading, refreshMarketData]);
+  const { marketQuotes, marketHistories, isLoadingMarket, marketError, refreshMarketData } =
+    useMarketData({ orders: investments.orders, isDemoMode, isInitialLoading });
 
   const persistInvestments = useCallback((nextInvestments: InvestmentsData) => {
     try {
@@ -720,92 +603,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  const newsQueryAssets = useMemo(() => {
-    if (isDemoMode) return [];
-    const colorByTicker = new Map(
-      investmentsData.positions.map((p) => [p.ticker, p.accentColor || "#4566ff"])
-    );
-    const summary = computePortfolioSummary(investments);
-    return summary.positions.slice(0, 6).map((pos) => {
-      const shortTicker = pos.symbol.replace(/\.(PA|DE|AS|L|SW|MI)$/i, "");
-      return {
-        symbol: pos.symbol,
-        name: pos.name,
-        ticker: shortTicker,
-        accentColor: colorByTicker.get(shortTicker) || "#4566ff",
-      };
-    });
-  }, [isDemoMode, investments, investmentsData.positions]);
-
-  newsQueryAssetsRef.current = newsQueryAssets;
-
-  const newsAssetsSignature = useMemo(
-    () => newsQueryAssets.map((a) => `${a.symbol}:${a.name}`).join("|"),
-    [newsQueryAssets]
-  );
-
-  const refreshPortfolioNews = useCallback(
-    async (forceRefresh = false): Promise<boolean> => {
-      if (isDemoMode) {
-        setPortfolioNews([]);
-        setNewsError(null);
-        lastLoadedNewsSignatureRef.current = null;
-        return false;
-      }
-
-      const assets = newsQueryAssetsRef.current;
-      if (assets.length === 0) {
-        setPortfolioNews([]);
-        setNewsError(null);
-        lastLoadedNewsSignatureRef.current = "";
-        return false;
-      }
-
-      if (!forceRefresh && lastLoadedNewsSignatureRef.current === newsAssetsSignature) {
-        return false;
-      }
-
-      setIsLoadingNews(true);
-      setNewsError(null);
-      try {
-        const res = await fetch("/api/market/news", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            assets,
-            forceRefresh,
-            limit: 8,
-          }),
-        });
-        const json = (await res.json()) as {
-          news?: PortfolioNewsItem[];
-          error?: string;
-        };
-        if (!res.ok) {
-          throw new Error(json.error || "Impossible de charger les actualités.");
-        }
-        const items = Array.isArray(json.news) ? json.news : [];
-        setPortfolioNews(items);
-        lastLoadedNewsSignatureRef.current = newsAssetsSignature;
-        return true;
-      } catch (err: unknown) {
-        setNewsError(
-          err instanceof Error
-            ? err.message
-            : "Impossible de charger les actualités."
-        );
-        return false;
-      } finally {
-        setIsLoadingNews(false);
-      }
-    },
-    [isDemoMode, newsAssetsSignature]
-  );
-
-  useEffect(() => {
-    if (isInitialLoading) return;
-    void refreshPortfolioNews(false);
-  }, [isInitialLoading, refreshPortfolioNews]);
+  const { portfolioNews, isLoadingNews, newsError, refreshPortfolioNews } = usePortfolioNews({
+    investments,
+    positions: investmentsData.positions,
+    isDemoMode,
+    isInitialLoading,
+  });
 
   const orphanBankCount = useMemo(
     () =>
@@ -894,257 +697,26 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [isLiveBankData, transactions]
   );
 
-  const recategorizeBankOrphans = useCallback(async () => {
-    if (isRecategorizing) {
-      return {
-        ok: false,
-        recategorizedCount: 0,
-        remainingAutreCount: orphanBankCount,
-        message: "Une analyse IA est déjà en cours.",
-      };
-    }
-
-    setIsRecategorizing(true);
-    try {
-      const res = await fetch("/api/bank/recategorize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: DEFAULT_USER_ID,
-          dryRun: false,
-        }),
-      });
-      const json = (await res.json()) as {
-        success?: boolean;
-        recategorizedCount?: number;
-        remainingAutreCount?: number;
-        transactions?: Transaction[];
-        aiError?: string | null;
-        error?: string;
-        message?: string;
-      };
-
-      if (!res.ok || json.success === false) {
-        const errMsg =
-          json.error || "Impossible de relancer la catégorisation Gemini.";
-        return {
-          ok: false,
-          recategorizedCount: 0,
-          remainingAutreCount: orphanBankCount,
-          message: errMsg,
-          error: errMsg,
-        };
-      }
-
-      if (Array.isArray(json.transactions)) {
-        setLiveTransactions(json.transactions);
-      }
-
-      const count = typeof json.recategorizedCount === "number" ? json.recategorizedCount : 0;
-      const remaining =
-        typeof json.remainingAutreCount === "number"
-          ? json.remainingAutreCount
-          : Math.max(0, orphanBankCount - count);
-
-      if (json.aiError) {
-        return {
-          ok: false,
-          recategorizedCount: count,
-          remainingAutreCount: remaining,
-          message: json.aiError,
-          error: json.aiError,
-        };
-      }
-
-      const feedback =
-        count > 0
-          ? `${count} opération${count > 1 ? "s" : ""} recatégorisée${count > 1 ? "s" : ""} avec succès.`
-          : remaining === 0
-            ? "Aucune opération bancaire restante dans « Autre »."
-            : `Aucune nouvelle catégorie trouvée (${remaining} opération${remaining > 1 ? "s" : ""} toujours dans « Autre »).`;
-
-      return {
-        ok: true,
-        recategorizedCount: count,
-        remainingAutreCount: remaining,
-        message: feedback,
-      };
-    } catch (err: unknown) {
-      const errMsg =
-        err instanceof Error
-          ? err.message
-          : "Erreur réseau lors de la recatégorisation IA.";
-      return {
-        ok: false,
-        recategorizedCount: 0,
-        remainingAutreCount: orphanBankCount,
-        message: errMsg,
-        error: errMsg,
-      };
-    } finally {
-      setIsRecategorizing(false);
-    }
-  }, [isRecategorizing, orphanBankCount]);
-
-  const connectBank = useCallback(async () => {
-    if (isSyncingBank) return;
-    setIsSyncingBank(true);
-    setBankSyncError(null);
-
-    try {
-      const res = await fetch("/api/bank/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: DEFAULT_USER_ID,
-          aspspTitle: "Boursorama Banque",
-          country: "FR",
-          redirectUrl: `${window.location.origin}/api/bank/callback`,
-        }),
-      });
-      const json = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !json?.url) {
-        throw new Error(
-          json?.error || "Impossible d'initialiser la connexion Enable Banking."
-        );
-      }
-      window.location.assign(json.url);
-    } catch (err: unknown) {
-      setBankSyncError(
-        err instanceof Error ? err.message : "Impossible de connecter la banque."
-      );
-      setIsSyncingBank(false);
-    }
-  }, [isSyncingBank]);
-
-  const refreshBank = useCallback(async () => {
-    if (isSyncingBank) return;
-
-    if (!bankSession?.sessionId) {
-      if (isDemoMode) {
-        setIsSyncingBank(true);
-        setBankSyncError(null);
-        await new Promise((resolve) => window.setTimeout(resolve, 450));
-        updateSettings({
-          bankLastSyncTime: formatSyncTime(new Date()),
-        });
-        setIsSyncingBank(false);
-        return;
-      }
-      await connectBank();
-      return;
-    }
-
-    setIsSyncingBank(true);
-    setBankSyncError(null);
-
-    try {
-      const res = await fetch("/api/bank/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: DEFAULT_USER_ID,
-          bankSession,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        if (json?.bankSession) {
-          setBankSession(json.bankSession);
-        }
-        if (typeof json?.refreshQuota?.remaining === "number") {
-          reconcileSettings({ bankRefreshesRemaining: json.refreshQuota.remaining });
-        }
-        throw new Error(json?.error || "Impossible de synchroniser la banque.");
-      }
-
-      const fullTransactions = Array.isArray(json.allTransactions)
-        ? (json.allTransactions as Transaction[])
-        : Array.isArray(json.data?.transactions)
-          ? (json.data.transactions as Transaction[])
-          : Array.isArray(json.transactions)
-            ? (json.transactions as Transaction[])
-            : null;
-      if (fullTransactions !== null) {
-        setLiveTransactions(fullTransactions);
-      }
-
-      const nextAccounts = Array.isArray(json.accounts)
-        ? (json.accounts as AccountInfo[])
-        : Array.isArray(json.data?.accounts)
-          ? (json.data.accounts as AccountInfo[])
-          : null;
-      if (nextAccounts !== null) {
-        setLiveAccounts(nextAccounts);
-      }
-
-      if (json.bankSession) {
-        setBankSession(json.bankSession);
-      } else if (json.data?.bankSession) {
-        setBankSession(json.data.bankSession);
-      }
-
-      const nextWarnings = Array.isArray(json.warnings)
-        ? json.warnings.filter((w: unknown): w is string => typeof w === "string")
-        : Array.isArray(json.bankSession?.lastSyncWarnings)
-          ? json.bankSession.lastSyncWarnings.filter(
-              (w: unknown): w is string => typeof w === "string"
-            )
-          : [];
-      setApiSyncWarnings(nextWarnings);
-      const remaining =
-        typeof json.refreshQuota?.remaining === "number"
-          ? json.refreshQuota.remaining
-          : Math.max(0, settings.bankRefreshesRemaining - 1);
-
-      updateSettings({
-        bankConnected: true,
-        demoMode: false,
-        bankLastSyncTime: formatSyncTime(new Date()),
-        bankRefreshesRemaining: remaining,
-      });
-    } catch (err: unknown) {
-      setBankSyncError(
-        err instanceof Error ? err.message : "Erreur lors de la synchronisation."
-      );
-    } finally {
-      setIsSyncingBank(false);
-    }
-  }, [
+  const {
     isSyncingBank,
+    isRecategorizing,
+    recategorizeBankOrphans,
+    connectBank,
+    refreshBank,
+    disconnectBank,
+  } = useBankActions({
     bankSession,
+    setBankSession,
+    setLiveTransactions,
+    setLiveAccounts,
+    setBankSyncError,
+    setApiSyncWarnings,
     isDemoMode,
-    settings.bankRefreshesRemaining,
+    orphanBankCount,
+    settings,
     updateSettings,
     reconcileSettings,
-    connectBank,
-  ]);
-
-  const disconnectBank = useCallback(async () => {
-    if (isSyncingBank) return;
-    setBankSyncError(null);
-    setApiSyncWarnings([]);
-    if (bankSession?.sessionId) {
-      try {
-        await fetch("/api/bank/disconnect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: DEFAULT_USER_ID, bankSession }),
-        });
-      } catch {
-        // Ignore network disconnect error
-      }
-    }
-    setBankSession(null);
-    setLiveTransactions(null);
-    setLiveAccounts(null);
-    updateSettings({
-      bankConnected: false,
-      demoMode: false,
-      bankLastSyncTime: "—",
-      bankRefreshesRemaining: 4,
-    });
-  }, [isSyncingBank, bankSession, updateSettings]);
+  });
 
   return (
     <FinanceContext.Provider

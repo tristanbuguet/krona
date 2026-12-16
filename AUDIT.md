@@ -106,7 +106,13 @@ Autres problèmes :
 - [CORRIGÉ — couleurs] Tokens ajoutés dans `globals.css` (surface, control, line, subtle, faint, positive, negative, brand-blue…) avec les mêmes valeurs : 689 couleurs en dur remplacées, ~127 teintes rares laissées telles quelles. Bordures conservées volontairement (choix du 16/12/2026). Constat d'origine : environ 130 classes `border*` dans les composants (61 × `border-[#2b2b2d]`), alors que la règle est « sans bordures ». À trier : cartes principales tolérées ou pas ? Beaucoup de couleurs hexadécimales en dur au lieu des tokens.
 - Aucun `font-mono` ni emoji : **OK**.
 - [CORRIGÉ] `console.log` : 44 → 4 (résumés de synchro uniquement) ; le log de connexion qui affichait un extrait de la clé privée Enable Banking est supprimé. Pas de `any`, pas de TODO.
-- Fichiers de plus de 1 200 lignes : `financialEngine.ts`, `bankPipeline.ts`, `bankDeduplication.ts`, `InvestmentOrderModal.tsx`, `FinanceProvider.tsx`.
+- **[CORRIGÉ] Gros fichiers découpés**, avec réexports inchangés (aucun import à modifier ailleurs) :
+  - `financialEngine.ts` 1 598 → 740 lignes (`lib/engine/` : shared, fixedCharges, deltas, chartSeries, investmentsEngine).
+  - `bankPipeline.ts` 1 250 → 728 (`lib/bank/aiCategorization`, `lib/bank/accountReconciliation`).
+  - `bankDeduplication.ts` 1 269 → 389 (`lib/bank/` : refreshQuota, merchantLabels, dedupKeys, creditDrift, duplicateCleanup).
+  - `categorization.ts` 1 235 → 556 (`lib/categorizer/` : result, peerTransfers, text, bankMappings, learnedRules).
+  - `FinanceProvider.tsx` 1 229 → 801 (hooks `components/finance/` : useMarketData, usePortfolioNews, useBankActions).
+  - `InvestmentOrderModal.tsx` 1 344 → 793 (orderForm, KronaDropdown, KronaDatePicker).
 - **[CORRIGÉ] Interface à vide** : message « Aucune opération ce mois-ci », plus de flèche de tendance sans point de comparaison. Constat d'origine : « Reste à vivre 0 € ▲ 0,0 % » en vert sans aucune donnée. Mieux vaut un état vide explicite.
 - **Git** : suppressions non commitées (`.cursorrules`, `DESIGN_SYSTEM.md`, `OVERLAYS_SPEC.md`, `VIEWPORT_LAYOUT.md`, `app/AGENTS.md`), et `CLAUDE.md` non suivi.
 
@@ -119,5 +125,5 @@ Autres problèmes :
 3. ~~Investissements : DCA, signe de la plus-value, clés des actualités~~ : fait.
 4. ~~Isolation des tests, retrait du prompt, nom en dur dans les règles~~ : faits.
 4b. ~~Moteur P2 : charges fixes, déduplication Lydia, nouvelles catégories, migration de taxonomie~~ : faits.
-5. Authentification, avant tout déploiement.
-6. Nettoyage du design system et découpage des gros fichiers.
+5. ~~Authentification, avant tout déploiement~~ : fait (page de connexion, session d'un an).
+6. ~~Nettoyage du design system et découpage des gros fichiers~~ : faits.
