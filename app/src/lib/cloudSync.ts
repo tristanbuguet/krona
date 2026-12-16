@@ -627,8 +627,20 @@ export function migrateLegacyTaxonomy(tx: Transaction): Transaction {
   if (isInternalTransferCategory(tx.type) || isRegularisationCategory(tx.type)) return tx;
   const key = tx.categoryKey && CATEGORIES[tx.categoryKey] ? tx.categoryKey : resolveCategoryKey(tx.type);
   const label = CATEGORIES[key].label;
-  if (tx.type === label && tx.categoryKey === key) return tx;
-  return { ...tx, type: label, categoryKey: key };
+  // « Proches » est une vraie dépense (ou son remboursement) : jamais un virement interne.
+  // Corrige les anciennes opérations restées « Proches · Exclu ».
+  const staleExclusion =
+    key === "remboursements" &&
+    Boolean(tx.isInternalTransfer || tx.excludeFromSpending || tx.excludeFromIncome);
+  if (tx.type === label && tx.categoryKey === key && !staleExclusion) return tx;
+  return {
+    ...tx,
+    type: label,
+    categoryKey: key,
+    ...(staleExclusion
+      ? { isInternalTransfer: false, excludeFromSpending: false, excludeFromIncome: false }
+      : {}),
+  };
 }
 
 export function normalizeUserFinancialPayload(

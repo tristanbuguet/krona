@@ -206,3 +206,27 @@ test("Investissements : un versement n'est pas compté comme performance", async
   assert.equal(res.amount, -30);
   assert.equal(res.pct, -7.5);
 });
+
+test("Proches : une ancienne opération « Proches · Exclu » redevient une dépense", () => {
+  const payload = normalizeUserFinancialPayload({
+    transactions: [
+      {
+        id: "peer",
+        name: "Claire Martin",
+        rawLabel: "VIR INST CLAIRE MARTIN",
+        type: "Proches",
+        categoryKey: "remboursements",
+        amount: -20,
+        date: "2026-12-14",
+        month: "2026-12",
+        isInternalTransfer: true,
+        excludeFromSpending: true,
+        excludeFromIncome: true,
+      } as Transaction,
+    ],
+  });
+  const peer = payload.transactions.find((t) => t.id === "peer");
+  assert.equal(peer?.categoryKey, "remboursements");
+  assert.equal(peer?.isInternalTransfer, false);
+  assert.equal(peer?.excludeFromSpending, false);
+});
