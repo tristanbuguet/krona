@@ -105,9 +105,9 @@ Autres problèmes :
 
 - Environ 130 classes `border*` dans les composants (61 × `border-[#2b2b2d]`), alors que la règle est « sans bordures ». À trier : cartes principales tolérées ou pas ? Beaucoup de couleurs hexadécimales en dur au lieu des tokens.
 - Aucun `font-mono` ni emoji : **OK**.
-- 44 `console.log` dans `src/`, pas de `any`, pas de TODO.
+- [CORRIGÉ] `console.log` : 44 → 4 (résumés de synchro uniquement) ; le log de connexion qui affichait un extrait de la clé privée Enable Banking est supprimé. Pas de `any`, pas de TODO.
 - Fichiers de plus de 1 200 lignes : `financialEngine.ts`, `bankPipeline.ts`, `bankDeduplication.ts`, `InvestmentOrderModal.tsx`, `FinanceProvider.tsx`.
-- **Interface à vide** : « Reste à vivre 0 € ▲ 0,0 % » en vert sans aucune donnée. Mieux vaut un état vide explicite.
+- **[CORRIGÉ] Interface à vide** : message « Aucune opération ce mois-ci », plus de flèche de tendance sans point de comparaison. Constat d'origine : « Reste à vivre 0 € ▲ 0,0 % » en vert sans aucune donnée. Mieux vaut un état vide explicite.
 - **Git** : suppressions non commitées (`.cursorrules`, `DESIGN_SYSTEM.md`, `OVERLAYS_SPEC.md`, `VIEWPORT_LAYOUT.md`, `app/AGENTS.md`), et `CLAUDE.md` non suivi.
 
 ---

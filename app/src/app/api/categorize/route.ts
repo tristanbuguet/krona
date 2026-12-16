@@ -114,7 +114,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ results: fallbackResults, mapping: fallbackResults, fallback: true }, { status: 200 });
     }
 
-    console.log(`[AI Categorization] Transactions reçues pour catégorisation : ${items.length}`);
     const resolvedMap = await enrichOrphansWithGemini(items, rawRules);
 
     const finalResults: Array<{ id: string; category: string }> = items.map((item) => {

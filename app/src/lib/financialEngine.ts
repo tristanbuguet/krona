@@ -351,6 +351,12 @@ export function computeMonthSummary(
   };
 }
 
+/** Variation affichée sur l'accueil : vide quand il n'y a rien à comparer (pas de flèche). */
+function formatHomeDelta(current: number, previous: number, hasData: boolean): string {
+  if (!hasData || previous === 0) return "";
+  return formatSignedDeltaPercent(current, previous);
+}
+
 function formatSignedDeltaPercent(current: number, previous: number): string {
   if (previous === 0) return "0,0 %";
   const pct = ((current - previous) / Math.abs(previous)) * 100;
@@ -1463,6 +1469,7 @@ export function computeHomeData({
             (p) => p.net + investmentsData.patrimoineInvesti.value
           )
         );
+  const monthHasOperations = transactions.some((tx) => (tx.date || "").startsWith(selectedMonth));
   const resteHistogram = hasTransactions
     ? buildDailyCashflowHistogram(transactions, selectedMonth, getEffectiveExclusionRules(settings))
     : { histogram: [], highlightStart: 0, highlightEnd: 0 };
@@ -1472,16 +1479,24 @@ export function computeHomeData({
     monthLabel: formatMonthLabel(selectedMonth),
     patrimoineNet: {
       value: patrimoineNetValue,
-      delta: formatSignedDeltaPercent(patrimoineNetValue, prevPatrimoineNet),
-      subtitle: "Liquidités + investissements",
+      delta: formatHomeDelta(
+        patrimoineNetValue,
+        prevPatrimoineNet,
+        hasTransactions || accounts.length > 0 || investmentsData.patrimoineInvesti.value > 0
+      ),
+      subtitle:
+        hasTransactions || accounts.length > 0 || investmentsData.patrimoineInvesti.value > 0
+          ? "Liquidités + investissements"
+          : "Connecte ta banque pour commencer",
       ...patrimoineDots,
     },
     resteAVivre: {
       value: current.resteAVivre,
       remainingFixedCharges: current.remainingFixedCharges,
-      delta: formatSignedDeltaPercent(current.resteAVivre, prev.resteAVivre),
-      deltaContext:
-        current.remainingFixedCharges > 0
+      delta: formatHomeDelta(current.resteAVivre, prev.resteAVivre, monthHasOperations),
+      deltaContext: !monthHasOperations
+        ? "Aucune opération ce mois-ci"
+        : current.remainingFixedCharges > 0
           ? `après ${Math.round(current.remainingFixedCharges)} € de charges à venir`
           : "sur un mois",
       ...resteHistogram,
@@ -1489,12 +1504,12 @@ export function computeHomeData({
     depense: {
       value: current.depenses,
       ratioPercent,
-      subtitle: "des revenus dépensés",
+      subtitle: monthHasOperations ? "des revenus dépensés" : "aucune dépense ce mois-ci",
       segments: depenseSegments,
     },
     tauxEpargne: {
       value: current.savingsRate,
-      subtitle: "des revenus épargnés",
+      subtitle: monthHasOperations ? "des revenus épargnés" : "aucun revenu ce mois-ci",
       sparkline: savingsSparkline,
     },
     cashflowHeadline: {

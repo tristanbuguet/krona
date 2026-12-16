@@ -84,17 +84,19 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
               Patrimoine net
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
-            <TrendTriangle
-              direction={patrimoineNet.delta.startsWith("-") ? "down" : "up"}
-              className={
-                patrimoineNet.delta.startsWith("-")
-                  ? "h-2 w-2 text-[#ff6908]"
-                  : "h-2 w-2 text-[#02d05c]"
-              }
-            />
-            {patrimoineNet.delta.replace(/^[+-]/, "")}
-          </span>
+          {patrimoineNet.delta ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+              <TrendTriangle
+                direction={patrimoineNet.delta.startsWith("-") ? "down" : "up"}
+                className={
+                  patrimoineNet.delta.startsWith("-")
+                    ? "h-2 w-2 text-[#ff6908]"
+                    : "h-2 w-2 text-[#02d05c]"
+                }
+              />
+              {patrimoineNet.delta.replace(/^[+-]/, "")}
+            </span>
+          ) : null}
         </div>
 
         <div className="space-y-1">
@@ -172,16 +174,18 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             {formatEuro(resteAVivre.value)}
           </p>
           <div className="flex h-5 items-center gap-2 text-[14px] leading-5">
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 font-medium tabular-nums ${
-                resteAVivre.delta.startsWith("-") ? "text-[#ff6908]" : "text-[#02d05c]"
-              }`}
-            >
-              <TrendTriangle
-                direction={resteAVivre.delta.startsWith("-") ? "down" : "up"}
-              />
-              <span>{resteAVivre.delta.replace(/^[+-]/, "")}</span>
-            </span>
+            {resteAVivre.delta ? (
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 font-medium tabular-nums ${
+                  resteAVivre.delta.startsWith("-") ? "text-[#ff6908]" : "text-[#02d05c]"
+                }`}
+              >
+                <TrendTriangle
+                  direction={resteAVivre.delta.startsWith("-") ? "down" : "up"}
+                />
+                <span>{resteAVivre.delta.replace(/^[+-]/, "")}</span>
+              </span>
+            ) : null}
             <span className="truncate text-[#a0a0a2]">{resteAVivre.deltaContext}</span>
           </div>
         </div>
@@ -286,9 +290,11 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
-                    {depense.ratioPercent} %
-                  </span>
+                  {depense.value > 0 || depense.ratioPercent > 0 ? (
+                    <span className="font-medium text-[#f5f5f5] tabular-nums">
+                      {depense.ratioPercent} %
+                    </span>
+                  ) : null}
                   <span className="truncate text-[#a0a0a2]">{depense.subtitle}</span>
                 </motion.div>
               )}

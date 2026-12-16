@@ -279,17 +279,10 @@ async function runGeminiOrphanEnrichment(
 ): Promise<{ map: Map<string, string>; aiError?: string }> {
   const resultMap = new Map<string, string>();
   if (orphans.length === 0) {
-    console.log("[Bank AI] Nombre d'opérations envoyées à l'IA : 0");
-    console.log("[Bank AI] Nombre de lots : 0");
-    console.log("[Bank AI] Nombre de catégories attribuées : 0");
-    console.log("[Bank AI] Nombre restant en « Autre » : 0");
     return { map: resultMap };
   }
 
   const totalBatches = Math.ceil(orphans.length / AI_BATCH_SIZE);
-  console.log(`[BankPipeline AI] Transactions envoyées à l'IA : ${orphans.length}`);
-  console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : ${orphans.length}`);
-  console.log(`[Bank AI] Nombre de lots : ${totalBatches}`);
 
   const fewShotSection = buildFewShotSection(learningRules);
 
@@ -312,9 +305,6 @@ async function runGeminiOrphanEnrichment(
     }
     const assignedCount = resultMap.size;
     const remainingAutre = orphans.length - assignedCount;
-    console.log(`[BankPipeline AI] Catégories attribuées par l'IA : ${assignedCount}`);
-    console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
-    console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
     return {
       map: resultMap,
       aiError: "Clé API Gemini (GEMINI_API_KEY) absente côté serveur.",
@@ -362,9 +352,6 @@ async function runGeminiOrphanEnrichment(
 
   const assignedCount = Array.from(resultMap.values()).filter((c) => c && c !== "Autre").length;
   const remainingAutre = orphans.length - assignedCount;
-  console.log(`[BankPipeline AI] Catégories attribuées par l'IA : ${assignedCount}`);
-  console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
-  console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
 
   return {
     map: resultMap,
@@ -485,11 +472,6 @@ export async function executeBankIngestionPipeline({
 
   const nowIso = new Date().toISOString();
   const rulesCopy: LearningRuleMap = { ...learningRules };
-
-  console.log(
-    `[BankPipeline] Démarrage du pipeline : ${effectiveRaw.length} opérations entrantes, ${baseExisting.length} existantes` +
-      (purgedCsvCount > 0 ? ` (${purgedCsvCount} CSV purgées).` : ".")
-  );
 
   // Étape A & B sur les opérations entrantes (Regex locales + MCC + LearningRules)
   const candidateMapById = new Map<string, Transaction>();
@@ -779,18 +761,10 @@ export async function executeBankIngestionPipeline({
 
   if (!skipAiEnrichment) {
     if (orphans.length === 0) {
-      console.log(`[BankPipeline AI] Transactions envoyées à l'IA : 0`);
-      console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : 0`);
-      console.log(`[Bank AI] Nombre de lots : 0`);
-      console.log(`[Bank AI] Nombre de catégories attribuées : 0`);
-      console.log(`[Bank AI] Nombre restant en « Autre » : 0`);
     } else {
       try {
         if (aiCategorizer) {
           const totalBatches = Math.ceil(orphans.length / AI_BATCH_SIZE);
-          console.log(`[BankPipeline AI] Transactions envoyées à l'IA : ${orphans.length}`);
-          console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : ${orphans.length}`);
-          console.log(`[Bank AI] Nombre de lots : ${totalBatches}`);
 
           // Traitement séquentiel par lots de 30 avec 1 réessai pour les lots en échec
           for (let i = 0; i < orphans.length; i += AI_BATCH_SIZE) {
@@ -819,9 +793,6 @@ export async function executeBankIngestionPipeline({
 
           const assignedCount = Array.from(aiCategories.values()).filter((c) => c && c !== "Autre").length;
           const remainingAutre = orphans.length - assignedCount;
-          console.log(`[BankPipeline AI] Catégories attribuées par l'IA : ${assignedCount}`);
-          console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
-          console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
         } else {
           aiCategories = await enrichOrphansWithGemini(orphans, rulesCopy);
         }
@@ -831,14 +802,8 @@ export async function executeBankIngestionPipeline({
           aiErr
         );
         const remainingAutre = orphans.length - aiCategories.size;
-        console.log(`[Bank AI] Nombre de catégories attribuées : ${aiCategories.size}`);
-        console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
       }
     }
-  } else {
-    console.log(
-      `[BankPipeline AI] Enrichissement IA ignoré côté serveur (délégué au client) : ${orphans.length} orpheline(s) transmise(s).`
-    );
   }
 
   if (aiCategories.size > 0) {
@@ -1035,16 +1000,10 @@ export async function recategorizeOrphanBankTransactions({
   let aiMap = new Map<string, string>();
   let aiError: string | undefined;
   if (orphanItems.length === 0) {
-    console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : 0`);
-    console.log(`[Bank AI] Nombre de lots : 0`);
-    console.log(`[Bank AI] Nombre de catégories attribuées : 0`);
-    console.log(`[Bank AI] Nombre restant en « Autre » : 0`);
   } else {
     try {
       if (aiCategorizer) {
         const totalBatches = Math.ceil(orphanItems.length / AI_BATCH_SIZE);
-        console.log(`[Bank AI] Nombre d'opérations envoyées à l'IA : ${orphanItems.length}`);
-        console.log(`[Bank AI] Nombre de lots : ${totalBatches}`);
 
         for (let i = 0; i < orphanItems.length; i += AI_BATCH_SIZE) {
           const batch = orphanItems.slice(i, i + AI_BATCH_SIZE);
@@ -1073,8 +1032,6 @@ export async function recategorizeOrphanBankTransactions({
 
         const assignedCount = Array.from(aiMap.values()).filter((c) => c && c !== "Autre").length;
         const remainingAutre = orphanItems.length - assignedCount;
-        console.log(`[Bank AI] Nombre de catégories attribuées : ${assignedCount}`);
-        console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
       } else {
         const enriched = await runGeminiOrphanEnrichment(orphanItems, rulesCopy);
         aiMap = enriched.map;
@@ -1084,8 +1041,6 @@ export async function recategorizeOrphanBankTransactions({
       aiError = aiErr instanceof Error ? aiErr.message : String(aiErr);
       console.error("[Bank AI] Erreur lors de la catégorisation IA :", aiErr);
       const remainingAutre = orphanItems.length - aiMap.size;
-      console.log(`[Bank AI] Nombre de catégories attribuées : ${aiMap.size}`);
-      console.log(`[Bank AI] Nombre restant en « Autre » : ${remainingAutre}`);
     }
   }
 
