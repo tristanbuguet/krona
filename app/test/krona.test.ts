@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { cleanMerchantName, categorizeLocally, buildManualLearningRulesForCorrection } from "../src/lib/categorization";
+import { getEffectiveExclusionRules } from "../src/lib/settings";
 import { executeBankIngestionPipeline } from "../src/lib/bankPipeline";
 import {
   CATEGORIES,
@@ -161,6 +162,10 @@ test("cloudSync normalise les régularisations et résout l'avatar utilisateur",
   assert.strictEqual(resolveUserAvatarUrl({ photoURL: "https://example.com/a.png" }), "https://example.com/a.png");
 });
 
+// Réglage « Mes noms » fictif : aucun nom réel dans les tests.
+const OWNER_NAMES = ["Camille Titulaire"];
+const OWNER_RULES = getEffectiveExclusionRules({ exclusionRules: [], ownerNames: OWNER_NAMES });
+
 test("Virements internes vs remboursements à des amis vs avoirs commerçants", () => {
   // 1. Virements internes propres (strictement exclus)
   for (const label of [
@@ -168,14 +173,14 @@ test("Virements internes vs remboursements à des amis vs avoirs commerçants", 
     "Virement vers Livret A",
     "VIR SEPA LDDS",
     "Virement PEA BoursoBank",
-    "VIR SEPA TRISTAN BUGUET",
+    "VIR SEPA CAMILLE TITULAIRE",
   ]) {
     assert.strictEqual(
-      isInternalTransferTransaction({ name: label, rawLabel: label, type: "Autre" }),
+      isInternalTransferTransaction({ name: label, rawLabel: label, type: "Autre" }, OWNER_RULES),
       true,
       `Doit exclure le virement interne : ${label}`
     );
-    const cat = categorizeLocally({ label, rawLabel: label, amount: -100 });
+    const cat = categorizeLocally({ label, rawLabel: label, amount: -100, ownerNames: OWNER_NAMES });
     assert.strictEqual(cat.isInternalTransfer, true, `categorizeLocally doit exclure : ${label}`);
   }
 
@@ -238,11 +243,12 @@ test("Pipeline bancaire : virements amis classés en Remboursements et apprentis
       {
         id: "tx-self-1",
         date: "2026-12-10",
-        label: "VIR SEPA TRISTAN BUGUET",
-        rawLabel: "VIR SEPA TRISTAN BUGUET",
+        label: "VIR SEPA CAMILLE TITULAIRE",
+        rawLabel: "VIR SEPA CAMILLE TITULAIRE",
         amount: -200,
       },
     ],
+    ownerNames: OWNER_NAMES,
     enableSandboxFallback: false,
     aiCategorizer: async (items) => {
       for (const it of items) aiSeenIds.push(it.id);

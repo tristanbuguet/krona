@@ -37,7 +37,7 @@ import {
   type MarketQuote,
 } from "@/lib/investmentCalculations";
 import { SEED_ACCOUNTS, SEED_INVESTMENTS_BY_MONTH, SEED_TRANSACTIONS, type SeedInvestmentsMonth } from "@/lib/seedData";
-import { formatSyncTime } from "@/lib/settings";
+import { formatSyncTime, getEffectiveExclusionRules } from "@/lib/settings";
 import {
   createEmptyInvestmentsData,
   type AccountInfo,
@@ -657,15 +657,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     ]
   );
 
+  const effectiveExclusionRules = useMemo(
+    () => getEffectiveExclusionRules(settings),
+    [settings]
+  );
+
   const operations = useMemo(
     () =>
       toOperationItems(
         transactions,
         selectedMonth,
-        settings.exclusionRules,
+        effectiveExclusionRules,
         referenceDateIso
       ),
-    [transactions, selectedMonth, settings.exclusionRules, referenceDateIso]
+    [transactions, selectedMonth, effectiveExclusionRules, referenceDateIso]
   );
 
   const previousOperations = useMemo(() => {
@@ -673,11 +678,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const prevOps = toOperationItems(
       transactions,
       prevKey,
-      settings.exclusionRules,
+      effectiveExclusionRules,
       referenceDateIso
     );
     return prevOps.length > 0 ? prevOps : undefined;
-  }, [transactions, selectedMonth, settings.exclusionRules, referenceDateIso]);
+  }, [transactions, selectedMonth, effectiveExclusionRules, referenceDateIso]);
 
   const operationsMeta = useMemo(
     () =>

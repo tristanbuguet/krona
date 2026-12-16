@@ -308,6 +308,8 @@ export function mergeCloudAndLocalData(
 
   const cloudRulesPre = cloud?.learningRules || cloud?.merchantKnowledge || {};
   const localRulesPre = local.learningRules || local.merchantKnowledge || {};
+  const ownerNamesPre = local.kronaSettings?.ownerNames || cloud?.kronaSettings?.ownerNames;
+  const hasOwnerNamesPre = Array.isArray(ownerNamesPre) && ownerNamesPre.length > 0;
 
   const localTxs = Array.isArray(local.transactions) ? local.transactions : [];
   const cloudTxs = cloud && Array.isArray(cloud.transactions) ? cloud.transactions : [];
@@ -325,7 +327,11 @@ export function mergeCloudAndLocalData(
     }
 
     const explicitOverride = mergedOverrides[tx.id];
+    // Sans « Mes noms », un virement déjà neutralisé peut être un virement à soi-même :
+    // on ne le reclasse pas en « Proches » (il serait compté en dépense).
+    const canReclassifyInternal = !tx.isInternalTransfer || hasOwnerNamesPre;
     if (
+      canReclassifyInternal &&
       explicitOverride?.categoryKey !== "autre" &&
       resolveCategoryKey(tx.type) === "autre" &&
       !isInternalTransferCategory(tx.type) &&
@@ -334,6 +340,7 @@ export function mergeCloudAndLocalData(
         rawLabel: tx.rawLabel || tx.rawName,
         counterpartyName: tx.counterpartyName,
         amount: tx.amount,
+        ownerNames: ownerNamesPre,
       })
     ) {
       const combinedRules = { ...cloudRulesPre, ...localRulesPre };

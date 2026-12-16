@@ -1,10 +1,13 @@
 import {
   ArrowDownLeft,
+  Banknote,
   Gift,
   HeartPulse,
   Home,
+  Landmark,
   type LucideIcon,
   Repeat,
+  Receipt,
   ShoppingBag,
   ShoppingCart,
   Store,
@@ -25,6 +28,9 @@ export type CategoryKey =
   | "sante"
   | "loisirs"
   | "remboursements"
+  | "impots"
+  | "frais_bancaires"
+  | "retraits"
   | "autre"
   | "revenus"
   | "revenus_annexes"
@@ -116,6 +122,33 @@ export const CATEGORIES: Record<CategoryKey, CategoryDefinition> = {
     type: "expense",
     icon: Users,
   },
+  // Impôts, taxes, URSSAF, amendes (débits) ; le remboursement d'impôts est un revenu exceptionnel.
+  impots: {
+    key: "impots",
+    label: "Impôts & taxes",
+    color: "#c084fc",
+    textColor: "#2a0f3d",
+    type: "expense",
+    icon: Landmark,
+  },
+  // Cotisations de carte, commissions, agios ; une régularisation de frais réduit cette catégorie.
+  frais_bancaires: {
+    key: "frais_bancaires",
+    label: "Frais bancaires",
+    color: "#94a3b8",
+    textColor: "#111827",
+    type: "expense",
+    icon: Receipt,
+  },
+  // Retraits d'espèces au distributeur.
+  retraits: {
+    key: "retraits",
+    label: "Retraits",
+    color: "#f59e0b",
+    textColor: "#2b1a03",
+    type: "expense",
+    icon: Banknote,
+  },
   autre: {
     key: "autre",
     label: "Autre",
@@ -162,6 +195,9 @@ export const EXPENSE_CATEGORY_KEYS: CategoryKey[] = [
   "sante",
   "loisirs",
   "remboursements",
+  "impots",
+  "frais_bancaires",
+  "retraits",
   "autre",
 ];
 
@@ -191,6 +227,9 @@ export const OFFICIAL_CATEGORIES = [
   "Santé",
   "Loisirs",
   "Proches",
+  "Impôts & taxes",
+  "Frais bancaires",
+  "Retraits",
   "Autre",
   "Revenus",
   "Revenus annexes",
@@ -236,6 +275,15 @@ const LEGACY_AND_ALIAS_TO_KEY: Record<string, CategoryKey> = {
   revenus_annexes: "revenus_annexes",
   "revenus exceptionnels": "revenus_exceptionnels",
   revenus_exceptionnels: "revenus_exceptionnels",
+  impots: "impots",
+  "impots & taxes": "impots",
+  "impots et taxes": "impots",
+  taxes: "impots",
+  frais_bancaires: "frais_bancaires",
+  "frais bancaires": "frais_bancaires",
+  retraits: "retraits",
+  retrait: "retraits",
+  "retraits especes": "retraits",
   autre: "autre",
   "virements proches & remboursements": "remboursements",
   "epargne & tresorerie": "autre",
@@ -254,6 +302,16 @@ export function resolveCategoryKey(raw?: string | null): CategoryKey {
 
   const exact = LEGACY_AND_ALIAS_TO_KEY[slug];
   if (exact) return exact;
+
+  if (slug.includes("impot") || slug.includes("taxe") || slug.includes("urssaf")) {
+    return "impots";
+  }
+  if (slug.includes("frais banc") || slug.includes("agios") || slug.includes("commission")) {
+    return "frais_bancaires";
+  }
+  if (slug.includes("retrait") || slug.includes("especes")) {
+    return "retraits";
+  }
 
   if (slug.includes("logem") || slug.includes("maison") || slug.includes("loyer")) {
     return "logement";

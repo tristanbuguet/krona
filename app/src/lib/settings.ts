@@ -1,3 +1,5 @@
+import { buildOwnerNameVariants } from "./ownerNames";
+
 export type SpendingCeilingMode = "percent" | "fixed";
 
 export interface FixedChargeItem {
@@ -14,6 +16,8 @@ export interface KronaSettings {
   fixedCharges: FixedChargeItem[];
   monthlyDcaGoal: number;
   exclusionRules: string[];
+  /** « Mes noms » : prénom et nom du titulaire, pour reconnaître les virements entre ses comptes. */
+  ownerNames: string[];
   bankLastSyncTime: string;
   bankConnected: boolean;
   bankRefreshesRemaining: number;
@@ -30,6 +34,7 @@ export const DEFAULT_SETTINGS: KronaSettings = {
   fixedCharges: [],
   monthlyDcaGoal: 0,
   exclusionRules: ["Livret A", "PEA", "Trade Republic", "Virement interne"],
+  ownerNames: [],
   bankLastSyncTime: "—",
   bankConnected: false,
   bankRefreshesRemaining: 4,
@@ -79,6 +84,17 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
       )
     : DEFAULT_SETTINGS.exclusionRules;
 
+  const ownerNames: string[] = Array.isArray(obj.ownerNames)
+    ? Array.from(
+        new Set(
+          obj.ownerNames
+            .filter((name): name is string => typeof name === "string")
+            .map((name) => name.trim().replace(/\s+/g, " "))
+            .filter((name) => name.length > 0)
+        )
+      )
+    : DEFAULT_SETTINGS.ownerNames;
+
   const bankLastSyncTime =
     typeof obj.bankLastSyncTime === "string" && obj.bankLastSyncTime.trim().length > 0
       ? obj.bankLastSyncTime.trim()
@@ -100,6 +116,7 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
       clampNumber(obj.monthlyDcaGoal, 0, 1000000, DEFAULT_SETTINGS.monthlyDcaGoal)
     ),
     exclusionRules,
+    ownerNames,
     bankLastSyncTime,
     bankConnected:
       typeof obj.bankConnected === "boolean"
@@ -124,4 +141,14 @@ export function formatSyncTime(date: Date = new Date()): string {
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${hours}h${minutes}`;
+}
+
+/**
+ * Règles d'exclusion réellement appliquées par le moteur : celles de l'utilisateur, plus ses
+ * propres noms (dans les deux ordres) pour neutraliser les virements entre ses comptes.
+ */
+export function getEffectiveExclusionRules(
+  settings: Pick<KronaSettings, "exclusionRules" | "ownerNames">
+): string[] {
+  return [...settings.exclusionRules, ...buildOwnerNameVariants(settings.ownerNames)];
 }

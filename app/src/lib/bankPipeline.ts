@@ -108,6 +108,9 @@ Règles d'association expertes :
 - Médecins, pharmacie, spécialistes, dentiste, optique, hôpital, laboratoires, Doctolib, Livi, Kry, soins médicaux, CPAM, Ameli, mutuelle -> "Santé"
 - Loyer, électricité, EDF, Engie, TotalEnergies, gaz, eau, charges de copropriété, syndic, bricolage, Leroy Merlin, Castorama, Ikea, meubles -> "Logement"
 - Salaires (virements employeur), allocations CAF, Pôle Emploi/France Travail, CROUS, aides de l'État, intérêts livrets -> "Revenus"
+- Impôts sur le revenu, prélèvement à la source, taxe foncière, taxe d'habitation, URSSAF, amendes (ANTAI) en DEBIT -> "Impôts & taxes"
+- Cotisation de carte bancaire, commissions d'intervention, agios, frais de tenue de compte, frais à l'étranger -> "Frais bancaires"
+- Retraits d'espèces au distributeur (DAB, GAB, "RETRAIT") -> "Retraits"
 - Virements internes, épargne ou opérations impossibles à déduire -> "Autre"
 
 Opérations à catégoriser (avec ID, libellé brut d'origine, MCC, tiers, montant et sens) :
@@ -403,6 +406,8 @@ export interface BankPipelineOptions {
   /** Début de la fenêtre couverte par l'extraction bancaire (YYYY-MM-DD). Défaut : plus ancienne date entrante. */
   historyStartDate?: string;
   aiCategorizer?: (items: Array<AiOrphanItem>) => Promise<Map<string, string>>;
+  /** Réglage « Mes noms » : virements au nom du titulaire = virements internes. */
+  ownerNames?: readonly string[];
 }
 
 export interface BankPipelineResult {
@@ -458,6 +463,7 @@ export async function executeBankIngestionPipeline({
   purgeCsv = true,
   historyStartDate,
   aiCategorizer,
+  ownerNames,
 }: BankPipelineOptions): Promise<BankPipelineResult> {
   const cleanAspspLabel = formatBankDisplayName(aspspLabel);
   let effectiveRaw = [...rawTransactions];
@@ -502,6 +508,7 @@ export async function executeBankIngestionPipeline({
       amount: raw.amount,
       mcc: raw.mcc,
       cache: rulesCopy,
+        ownerNames,
     });
 
     const resolvedKey =
@@ -579,9 +586,17 @@ export async function executeBankIngestionPipeline({
         amount: ex.amount,
         mcc: ex.mcc || matchingCandidate?.mcc,
         cache: rulesCopy,
+        ownerNames,
       });
 
-      const resolvedCategory = ex.type !== "Autre" ? ex.type : localCat.category || "Autre";
+      // Sans « Mes noms », une opération déjà neutralisée peut être un virement à soi-même :
+      // elle reste neutre plutôt que de devenir une dépense « Proches ».
+      const keepNeutral =
+        Boolean(ex.isInternalTransfer) &&
+        !(Array.isArray(ownerNames) && ownerNames.length > 0) &&
+        !localCat.isInternalTransfer;
+      const resolvedCategory =
+        ex.type !== "Autre" ? ex.type : keepNeutral ? "Autre" : localCat.category || "Autre";
       const updated = applyCategoryToTransaction(
         {
           ...ex,
@@ -919,10 +934,12 @@ export async function recategorizeOrphanBankTransactions({
   transactions,
   learningRules = {},
   aiCategorizer,
+  ownerNames,
 }: {
   transactions: Transaction[];
   learningRules?: LearningRuleMap;
   aiCategorizer?: (items: Array<AiOrphanItem>) => Promise<Map<string, string>>;
+  ownerNames?: readonly string[];
 }): Promise<{
   updatedTransactions: Transaction[];
   recategorizedCount: number;
@@ -950,8 +967,15 @@ export async function recategorizeOrphanBankTransactions({
         rawLabel: tx.rawLabel || tx.rawName,
         counterpartyName: tx.counterpartyName,
         amount: tx.amount,
+        ownerNames,
       });
-    if (isBank && tx.type === "Autre" && (!tx.isInternalTransfer || isLegacyPeerTransfer)) {
+    // Sans « Mes noms », un virement neutralisé peut être un virement à soi-même : on le laisse.
+    const hasOwnerNames = Array.isArray(ownerNames) && ownerNames.length > 0;
+    if (
+      isBank &&
+      tx.type === "Autre" &&
+      (!tx.isInternalTransfer || (isLegacyPeerTransfer && hasOwnerNames))
+    ) {
       const cleaned = cleanOpenBankingMerchantLabel(tx.rawName || tx.name, true) || tx.name;
       const matchedRule = findLearnedRule(
         cleaned,
@@ -968,6 +992,7 @@ export async function recategorizeOrphanBankTransactions({
         amount: tx.amount,
         mcc: tx.mcc,
         cache: rulesCopy,
+        ownerNames,
       });
 
       if (local.category && local.category !== "Autre" && !(tx.amount < 0 && isIncomeCategory(resolveCategoryKey(local.category)))) {

@@ -239,6 +239,7 @@ export async function GET(req: NextRequest) {
       rawTransactions: cleanRawList,
       existingTransactions,
       learningRules: existingRules,
+      ownerNames: existingCloud?.kronaSettings?.ownerNames,
       aspspLabel: aspspName,
       enableSandboxFallback: isSandboxSession,
       skipAiEnrichment: false,

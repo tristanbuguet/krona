@@ -40,6 +40,7 @@ import {
   type PortfolioHistoryPoint,
 } from "./investmentCalculations";
 import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData";
+import { getEffectiveExclusionRules } from "./settings";
 import {
   type AccountInfo,
   type InvestmentEnvelope,
@@ -189,23 +190,47 @@ export function toOperationItems(
 }
 
 const FIXED_CHARGE_SYNONYMS: Record<string, string[]> = {
-  loyer: ["loyer", "bail", "foncier", "agence", "habitation"],
+  loyer: ["loyer", "bail", "foncier", "habitation"],
   assurance: ["assurance", "axa", "maif", "macif", "allianz", "gmf", "matmut", "mutuelle"],
-  emprunt: ["emprunt", "credit", "pret", "echeance", "mensualite"],
-  internet: ["internet", "fibre", "orange", "freebox", "sfr", "bouygues"],
+  emprunt: ["emprunt", "credit immobilier", "pret immobilier", "echeance pret", "mensualite"],
+  internet: ["internet", "fibre", "freebox", "livebox", "sfr", "bouygues telecom", "sosh", "red by sfr"],
   electricite: ["electricite", "edf", "engie", "totalenergies", "gaz"],
 };
 
-function isFixedChargeAlreadyPaid(
-  chargeLabel: string,
-  monthDebits: readonly Transaction[]
-): boolean {
-  const normCharge = normalizeMatch(chargeLabel);
-  if (!normCharge) return false;
+/** Mots trop génériques pour prouver à eux seuls qu'une charge est payée. */
+const FIXED_CHARGE_STOPWORDS = new Set([
+  "les", "des", "une", "pour", "mon", "mes", "son", "ses", "avec", "sur", "par",
+  "charge", "charges", "fixe", "fixes", "mensuel", "mensuelle", "paiement", "prelevement",
+  "virement", "agence", "frais", "compte", "facture", "abonnement",
+]);
+
+/** Écart de montant toléré entre la charge déclarée et le débit (variations de facture). */
+function fixedChargeAmountMatches(chargeAmount: number, debitAmount: number): boolean {
+  const debit = Math.abs(debitAmount);
+  const tolerance = Math.max(5, chargeAmount * 0.2);
+  return Math.abs(debit - chargeAmount) <= tolerance;
+}
+
+function toWordHaystack(value: string): string {
+  return ` ${normalizeMatch(value).replace(/[^a-z0-9+]+/g, " ").replace(/\s+/g, " ").trim()} `;
+}
+
+/**
+ * Une charge fixe est considérée payée si un débit du mois porte un de ses mots-clés
+ * (mot entier, jamais une sous-chaîne) ET un montant proche du montant déclaré.
+ * Chaque débit ne peut solder qu'une seule charge.
+ */
+function findFixedChargePayment(
+  charge: { label: string; amount: number },
+  monthDebits: readonly Transaction[],
+  usedIds: Set<string>
+): Transaction | null {
+  const normCharge = toWordHaystack(charge.label).trim();
+  if (!normCharge) return null;
 
   const keywords = new Set<string>([normCharge]);
-  for (const token of normCharge.split(/\s+/)) {
-    if (token.length >= 3) keywords.add(token);
+  for (const token of normCharge.split(" ")) {
+    if (token.length >= 3 && !FIXED_CHARGE_STOPWORDS.has(token)) keywords.add(token);
   }
   for (const [stem, aliases] of Object.entries(FIXED_CHARGE_SYNONYMS)) {
     if (normCharge.includes(stem)) {
@@ -213,13 +238,15 @@ function isFixedChargeAlreadyPaid(
     }
   }
 
-  return monthDebits.some((tx) => {
-    const haystack = normalizeMatch(`${tx.name} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
+  for (const tx of monthDebits) {
+    if (usedIds.has(tx.id)) continue;
+    if (!fixedChargeAmountMatches(charge.amount, tx.amount)) continue;
+    const haystack = toWordHaystack(`${tx.name} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
     for (const kw of keywords) {
-      if (haystack.includes(kw)) return true;
+      if (haystack.includes(` ${kw} `)) return tx;
     }
-    return false;
-  });
+  }
+  return null;
 }
 
 export function computeRemainingFixedCharges(
@@ -236,9 +263,13 @@ export function computeRemainingFixedCharges(
   );
 
   let remaining = 0;
+  const usedIds = new Set<string>();
   for (const charge of settings.fixedCharges) {
     if (charge.amount <= 0) continue;
-    if (!isFixedChargeAlreadyPaid(charge.label, activeDebits)) {
+    const payment = findFixedChargePayment(charge, activeDebits, usedIds);
+    if (payment) {
+      usedIds.add(payment.id);
+    } else {
       remaining += charge.amount;
     }
   }
@@ -289,7 +320,7 @@ export function computeMonthSummary(
   // Avoirs et remboursements réduisent leur catégorie ; un crédit « Autre » non qualifié reste neutre.
   const { revenus, depenses, categoryTotals } = aggregateCashflow(
     monthTxs
-      .filter((tx) => !isTransactionExcluded(tx, settings.exclusionRules))
+      .filter((tx) => !isTransactionExcluded(tx, getEffectiveExclusionRules(settings)))
       .map((tx) => ({ amount: tx.amount, categoryKey: resolveTransactionCategoryKey(tx) }))
   );
   const cashflowNet = round2(revenus - depenses);
@@ -299,7 +330,7 @@ export function computeMonthSummary(
     monthTxs,
     settings,
     isCurrentMonth,
-    settings.exclusionRules
+    getEffectiveExclusionRules(settings)
   );
   const resteAVivre = round2(cashflowNet - remainingFixedCharges);
   const dailyAverage = elapsedDays > 0 ? round2(depenses / elapsedDays) : 0;
@@ -1033,7 +1064,7 @@ export function computeOperationsMeta({
 
   const monthExpenseOps = transactions.filter((tx) => {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
-    if (isTransactionExcluded(tx, settings.exclusionRules)) return false;
+    if (isTransactionExcluded(tx, getEffectiveExclusionRules(settings))) return false;
     return spendingDelta(tx.amount, resolveTransactionCategoryKey(tx)) !== 0;
   });
 
@@ -1324,7 +1355,7 @@ export function computeHomeData({
   // Abonnements détectés dans les opérations du mois + projection des abonnements récurrents des mois précédents
   const subTxList = transactions.filter((tx) => {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
-    if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
+    if (tx.amount >= 0 || isTransactionExcluded(tx, getEffectiveExclusionRules(settings))) return false;
     return Boolean(tx.isSubscription);
   });
 
@@ -1352,7 +1383,7 @@ export function computeHomeData({
     .filter((tx) => {
       const txMonth = tx.month || tx.date.slice(0, 7);
       if (!txMonth || txMonth >= selectedMonth || txMonth < minHistoryMonth) return false;
-      if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
+      if (tx.amount >= 0 || isTransactionExcluded(tx, getEffectiveExclusionRules(settings))) return false;
       return Boolean(tx.isSubscription);
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -1382,7 +1413,7 @@ export function computeHomeData({
   const latestOps = toOperationItems(
     transactions,
     selectedMonth,
-    settings.exclusionRules,
+    getEffectiveExclusionRules(settings),
     referenceDateIso
   )
     .filter((op) => !op.isExcluded)
@@ -1433,7 +1464,7 @@ export function computeHomeData({
           )
         );
   const resteHistogram = hasTransactions
-    ? buildDailyCashflowHistogram(transactions, selectedMonth, settings.exclusionRules)
+    ? buildDailyCashflowHistogram(transactions, selectedMonth, getEffectiveExclusionRules(settings))
     : { histogram: [], highlightStart: 0, highlightEnd: 0 };
 
   return {

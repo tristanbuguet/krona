@@ -121,6 +121,7 @@ export function SettingsModal({
 
   // Exclusion rule creation state
   const [newRuleTag, setNewRuleTag] = useState("");
+  const [newOwnerName, setNewOwnerName] = useState("");
 
   // Only sync drafts when the modal transitions from closed to open
   useEffect(() => {
@@ -300,6 +301,29 @@ export function SettingsModal({
       exclusionRules: [...prev.exclusionRules, trimmed],
     }));
     setNewRuleTag("");
+  }
+
+  // Prénom et nom : un seul mot (prénom seul) exclurait aussi des virements de proches.
+  const newOwnerNameValid = newOwnerName.trim().split(/\s+/).filter(Boolean).length >= 2;
+
+  function handleAddOwnerName(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = newOwnerName.trim().replace(/\s+/g, " ");
+    if (!newOwnerNameValid) return;
+    const exists = settings.ownerNames.some(
+      (name) => name.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (!exists) {
+      updateSettings((prev) => ({ ...prev, ownerNames: [...prev.ownerNames, trimmed] }));
+    }
+    setNewOwnerName("");
+  }
+
+  function handleRemoveOwnerName(nameToRemove: string) {
+    updateSettings((prev) => ({
+      ...prev,
+      ownerNames: prev.ownerNames.filter((name) => name !== nameToRemove),
+    }));
   }
 
   function handleRemoveExclusionRule(tagToRemove: string) {
@@ -783,6 +807,69 @@ export function SettingsModal({
                   </div>
                 </div>
               )}
+
+              {/* Mes noms : virements entre ses propres comptes */}
+              <div className={SUBCARD_CLASS}>
+                <div className="space-y-3 p-3.5">
+                  <div className="space-y-0.5">
+                    <span className="block text-[13px] font-medium text-[#f5f5f5]">
+                      Mes noms
+                    </span>
+                    <p className="text-[12px] text-[#8e8e92]">
+                      Un virement à ton nom est un virement entre tes comptes : il n&apos;est
+                      compté ni en dépense ni en revenu.
+                    </p>
+                  </div>
+
+                  {settings.ownerNames.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {settings.ownerNames.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#1c1c1e] px-2.5 py-1 text-[12px] text-[#e4e4e7]"
+                        >
+                          <span>{name}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOwnerName(name)}
+                            aria-label={`Supprimer le nom ${name}`}
+                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-[#8e8e92] transition-colors hover:bg-[#2c2c30] hover:text-[#f5f5f5] cursor-pointer"
+                          >
+                            <X className="h-3 w-3 stroke-[2]" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-2 text-center text-[12px] text-[#858589]">
+                      Aucun nom renseigné
+                    </p>
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleAddOwnerName}
+                  className="flex items-center gap-2 border-t border-white/[0.06] px-3.5 py-3"
+                >
+                  <input
+                    type="text"
+                    value={newOwnerName}
+                    onChange={(e) => setNewOwnerName(e.target.value)}
+                    onKeyDown={stopInputKeyPropagation}
+                    placeholder="Prénom Nom"
+                    aria-label="Ajouter un nom du titulaire"
+                    className={`${INPUT_BASE_CLASS} min-w-0 flex-1`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newOwnerNameValid}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} flex h-[34px] items-center gap-1 px-2.5`}
+                  >
+                    <Plus className="h-3.5 w-3.5 stroke-[2]" />
+                    <span>Ajouter</span>
+                  </button>
+                </form>
+              </div>
 
               {/* Virements internes à ignorer */}
               <div className={SUBCARD_CLASS}>

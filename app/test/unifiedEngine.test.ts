@@ -91,7 +91,7 @@ test("Règles métier : exclusionRules excluent les virements internes et Reste 
     ...DEFAULT_SETTINGS,
     fixedCharges: [
       { id: "fc-1", label: "Loyer", amount: 980 },
-      { id: "fc-2", label: "Assurance", amount: 65 }, // déjà prélevée via Assurance AXA en avril
+      { id: "fc-2", label: "Assurance", amount: 190 }, // déjà prélevée via Assurance AXA en avril
       { id: "fc-3", label: "Emprunt", amount: 280 },
     ],
     exclusionRules: ["Livret A", "Revolut"],

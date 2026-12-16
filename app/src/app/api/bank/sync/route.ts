@@ -320,6 +320,7 @@ export async function POST(req: NextRequest) {
       rawTransactions: cleanRawList,
       existingTransactions: combinedExisting,
       learningRules,
+      ownerNames: existingPayload?.kronaSettings?.ownerNames,
       aspspLabel,
       enableSandboxFallback: isSandboxSession,
       skipAiEnrichment: skipAi,

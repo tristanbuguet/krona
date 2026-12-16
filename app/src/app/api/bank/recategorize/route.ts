@@ -110,6 +110,7 @@ async function handleRecategorize(req: NextRequest) {
     const result = await recategorizeOrphanBankTransactions({
       transactions: payload.transactions,
       learningRules: currentRules,
+      ownerNames: payload.kronaSettings?.ownerNames,
     });
 
     // Établir la liste détaillée des opérations recatégorisées

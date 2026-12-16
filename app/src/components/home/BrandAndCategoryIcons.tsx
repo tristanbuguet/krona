@@ -17,6 +17,9 @@ import {
   Star,
   Cloud,
   Sparkles,
+  Landmark,
+  Receipt,
+  Banknote,
 } from "lucide-react";
 import { CATEGORIES, CategoryKey } from "@/lib/categories";
 import { buildBrandLogoApiUrl } from "@/lib/brandLogos";
@@ -68,6 +71,12 @@ export function CategoryBadgeIcon({
       return <Ticket {...props} />;
     case "remboursements":
       return <Users {...props} />;
+    case "impots":
+      return <Landmark {...props} />;
+    case "frais_bancaires":
+      return <Receipt {...props} />;
+    case "retraits":
+      return <Banknote {...props} />;
     case "revenus":
       return <ArrowDownLeft {...props} />;
     case "revenus_annexes":

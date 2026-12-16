@@ -1,4 +1,5 @@
 import test from "node:test";
+import { DEFAULT_SETTINGS } from "../src/lib/settings";
 import assert from "node:assert";
 import { NextRequest } from "next/server";
 import {
@@ -469,6 +470,8 @@ test("Scénario 6 : Reclassement immédiat des virements proches Autre·Exclu ve
   const testUserId = "user-scenario-6-peer-migration";
 
   const seeded = normalizeUserFinancialPayload({
+    // « Mes noms » renseigné : sans lui, un virement neutralisé n'est jamais reclassé en dépense.
+    kronaSettings: { ...DEFAULT_SETTINGS, ownerNames: ["Camille Titulaire"] },
     transactions: [
       {
         id: "tx-legacy-peer-1",
@@ -486,9 +489,9 @@ test("Scénario 6 : Reclassement immédiat des virements proches Autre·Exclu ve
       },
       {
         id: "tx-legacy-self-1",
-        name: "Tristan Buguet",
-        rawName: "VIR SEPA TRISTAN BUGUET",
-        rawLabel: "VIR SEPA TRISTAN BUGUET",
+        name: "Camille Titulaire",
+        rawName: "VIR SEPA CAMILLE TITULAIRE",
+        rawLabel: "VIR SEPA CAMILLE TITULAIRE",
         type: "Autre",
         categoryKey: "autre",
         amount: -150,

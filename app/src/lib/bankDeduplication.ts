@@ -510,6 +510,29 @@ function extractMeaningfulTokens(tx: Transaction): string[] {
     .filter((w) => w.length >= 4 && !GENERIC_CREDIT_TOKENS.has(w));
 }
 
+/**
+ * Moyens de paiement entre particuliers et plateformes : partager l'un de ces mots ne prouve
+ * pas qu'il s'agit de la même opération (deux amis peuvent rembourser 20 € via Lydia).
+ */
+const PAYMENT_RAIL_TOKENS = new Set([
+  "lydia",
+  "wero",
+  "paylib",
+  "paypal",
+  "revolut",
+  "sumeria",
+  "vinted",
+  "leboncoin",
+  "sepa",
+]);
+
+function normalizeCounterparty(tx: Transaction): string {
+  return normalizeText(tx.counterpartyName || "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function isGenericCreditLabel(tx: Transaction): boolean {
   return extractMeaningfulTokens(tx).length === 0;
 }
@@ -550,9 +573,14 @@ export function areLikelyDriftedCreditDuplicates(a: Transaction, b: Transaction)
     return false;
   }
 
+  // Deux contreparties connues et différentes : deux personnes, deux opérations.
+  const counterA = normalizeCounterparty(a);
+  const counterB = normalizeCounterparty(b);
+  if (counterA && counterB && counterA !== counterB) return false;
+
   const tokensA = extractMeaningfulTokens(a);
   const tokensB = new Set(extractMeaningfulTokens(b));
-  const sharedToken = tokensA.some((t) => tokensB.has(t));
+  const sharedToken = tokensA.some((t) => tokensB.has(t) && !PAYMENT_RAIL_TOKENS.has(t));
   const eitherGeneric = isGenericCreditLabel(a) || isGenericCreditLabel(b);
   // Seuls les revenus réguliers (salaires) : deux ventes Vinted de même montant restent distinctes.
   const bothIncomeCat = resolveCategoryKey(a.type) === "revenus" && resolveCategoryKey(b.type) === "revenus";

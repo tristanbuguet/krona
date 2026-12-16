@@ -1,3 +1,4 @@
+import { matchesOwnerName } from "./ownerNames";
 import {
   CATEGORIES,
   CategoryKey,
@@ -48,7 +49,7 @@ function makeResult(
 }
 
 const PEER_TRANSFER_INTERNAL_KEYWORDS_RX =
-  /\b(tristan\s+buguet|buguet\s+tristan|livret|ldds|pea|epargne|virement\s+interne|transfert\s+interne|comptes?\s+a\s+comptes?|mouvements?\s+internes?|regularisation|ajustement)\b|bourso\+/i;
+  /\b(livret|ldds|pea|epargne|virement\s+interne|transfert\s+interne|comptes?\s+a\s+comptes?|mouvements?\s+internes?|regularisation|ajustement)\b|bourso\+/i;
 
 const PEER_TRANSFER_ENTITY_BLOCKLIST_RX =
   /\b(sarl|sas|sasu|eurl|sci|scp|association|asso|syndic|copropriete|copro|edf|engie|veolia|suez|impots|tresor|dgfip|caf|urssaf|ameli|cpam|mutuelle|assurance|loyer|bailleur|agence|immobilier|foncia|nexity|citya|orange|free|sfr|bouygues|amazon|paypal|stripe|boursorama|boursobank|revolut|trade\s*republic|bnp|credit\s+agricole|societe\s+generale|caisse\s+d\s*epargne|lcl|banque|poste|sncf|ratp|uber|carrefour|leclerc|auchan|monoprix|franprix|picard)\b/i;
@@ -58,20 +59,25 @@ const PEER_TRANSFER_PREFIX_RX =
 
 /**
  * Détecte un virement sortant (VIR INST / VIR SEPA négatif) adressé à une personne physique
- * (hors virements internes vers Tristan Buguet ou comptes d'épargne).
+ * (hors virements internes vers le titulaire, réglage « Mes noms », ou comptes d'épargne).
  */
 export function isOutgoingPeerTransfer({
   label,
   rawLabel,
   counterpartyName,
   amount,
+  ownerNames,
 }: {
   label?: string;
   rawLabel?: string;
   counterpartyName?: string;
   amount: number;
+  ownerNames?: readonly string[];
 }): boolean {
   if (typeof amount !== "number" || amount >= 0) return false;
+  if (matchesOwnerName(`${label || ""} ${rawLabel || ""} ${counterpartyName || ""}`, ownerNames)) {
+    return false;
+  }
 
   const combined = normalizeText(`${label || ""} ${rawLabel || ""} ${counterpartyName || ""}`)
     .replace(/[*_/|]+/g, " ")
@@ -350,10 +356,7 @@ export function mapCaisseEpargneCategory(
 
   // 10. FRAIS BANCAIRES
   if (cat.includes("frais bancaire") || cat.includes("cotisation") || cat.includes("banque")) {
-    if (sub.includes("cotisation") || sub.includes("carte") || sub.includes("forfait")) {
-      return { category: CATEGORIES.abonnements.label as OfficialCategory, isSubscription: true };
-    }
-    return { category: CATEGORIES.autre.label as OfficialCategory, isSubscription: false };
+    return { category: CATEGORIES.frais_bancaires.label as OfficialCategory, isSubscription: false };
   }
 
   // 11. Analyse directe de la sous-catégorie
@@ -542,6 +545,12 @@ export function mapMccToCategory(mcc?: string, amount?: number): CategorizationR
   if (["4900", "6513"].includes(code)) {
     return makeResult("logement");
   }
+  if (["6010", "6011"].includes(code) && typeof amount === "number" && amount < 0) {
+    return makeResult("retraits");
+  }
+  if (["9311"].includes(code)) {
+    return makeResult("impots");
+  }
   if (["7832", "7922", "7929", "7991", "7996", "7998", "7999"].includes(code)) {
     return makeResult("loisirs");
   }
@@ -567,6 +576,7 @@ export function categorizeLocally({
   subCategory,
   mcc,
   cache = {},
+  ownerNames,
 }: {
   label: string;
   rawLabel?: string;
@@ -576,6 +586,8 @@ export function categorizeLocally({
   subCategory?: string;
   mcc?: string;
   cache?: LearningRuleMap;
+  /** Réglage « Mes noms » : un virement à son propre nom est un virement interne. */
+  ownerNames?: readonly string[];
 }): CategorizationResult {
   const normLabel = normalizeText(label);
   const normRaw = normalizeText(rawLabel || "");
@@ -679,8 +691,7 @@ export function categorizeLocally({
     (/\bepargne\b/.test(combined) &&
       !combined.includes("caisse d epargne") &&
       !combined.includes("caisse d'epargne")) ||
-    combined.includes("tristan buguet") ||
-    combined.includes("buguet tristan") ||
+    matchesOwnerName(combined, ownerNames) ||
     normCat.includes("epargne") ||
     normSub.includes("epargne") ||
     normSub.includes("livret")
@@ -746,6 +757,31 @@ export function categorizeLocally({
     ) {
       return makeResult("revenus_exceptionnels");
     }
+  }
+
+  // --- IMPÔTS & TAXES (débits ; un remboursement d'impôts est traité plus haut en revenu) ---
+  if (
+    amount < 0 &&
+    (/\b(dgfip|impots?|tresor public|finances publiques|urssaf|antai|amendes?)\b/.test(combined) ||
+      /\b(taxe fonciere|taxe d habitation|taxe habitation|prelevement a la source|impot sur le revenu)\b/.test(
+        combined.replace(/'/g, " ")
+      ))
+  ) {
+    return makeResult("impots");
+  }
+
+  // --- FRAIS BANCAIRES (débit, ou régularisation de frais en crédit qui réduit la catégorie) ---
+  if (
+    /\b(frais bancaires?|commissions? d ?intervention|agios|frais de tenue|tenue de compte|cotisation (carte|offre|forfait|compte|bancaire)|frais (de |sur )?(paiement|retrait|operation|change)s?( hors zone| a l etranger| etranger)?|frais hors zone|commission (sur|de) (change|paiement|retrait)|interets debiteurs)\b/.test(
+      combined.replace(/'/g, " ")
+    )
+  ) {
+    return makeResult("frais_bancaires");
+  }
+
+  // --- RETRAITS D'ESPÈCES ---
+  if (amount < 0 && /\b(retrait|retraits|ret dab|dab|gab)\b/.test(combined)) {
+    return makeResult("retraits");
   }
 
   // --- LOGEMENT & ÉNERGIE ---
@@ -982,7 +1018,7 @@ export function categorizeLocally({
   }
 
   // --- VIREMENTS SORTANTS VERS DES PROCHES -> Proches (clé « remboursements ») ---
-  if (isOutgoingPeerTransfer({ label, rawLabel, amount })) {
+  if (isOutgoingPeerTransfer({ label, rawLabel, amount, ownerNames })) {
     return makeResult("remboursements", {
       isInternalTransfer: false,
       excludeFromSpending: false,
@@ -1038,6 +1074,15 @@ export function categorizeLocally({
     }
     if (normCat.includes("loyer") || normCat.includes("habitation")) {
       return makeResult("logement");
+    }
+    if (normCat.includes("impot") || normCat.includes("taxe")) {
+      return makeResult("impots");
+    }
+    if (normCat.includes("frais bancaire") || normCat.includes("agios")) {
+      return makeResult("frais_bancaires");
+    }
+    if (normCat.includes("retrait")) {
+      return makeResult("retraits");
     }
   }
 

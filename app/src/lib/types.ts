@@ -336,8 +336,6 @@ export const isInternalTransferTransaction = (
     /\bldds\b/.test(combined) ||
     /\bpea\b/.test(combined) ||
     combined.includes("bourso+") ||
-    combined.includes("tristan buguet") ||
-    combined.includes("buguet tristan") ||
     combined.includes("virement depuis boursobank") ||
     combined.includes("virement vers boursobank") ||
     combined.includes("vir depuis boursobank") ||
