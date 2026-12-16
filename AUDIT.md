@@ -99,7 +99,7 @@ Autres problèmes :
 - **[CORRIGÉ] Les tests écrivent dans la vraie base locale** : chemin centralisé dans `lib/localStore.ts` (`KRONA_DATA_DIR`, dossier temporaire sous `node --test`). Les utilisateurs de test ont disparu du store ; restent deux anciennes entrées Google (`google-tristan-bgt`, 45 opérations, et un identifiant numérique vide). Constat d'origine : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
 - **[CORRIGÉ] Données personnelles en dur dans le code** : réglage « Mes noms » dans les paramètres (`ownerNames`, `lib/ownerNames.ts`), utilisé par le moteur, le pipeline bancaire et la sync. Tant qu'il est vide, un virement déjà neutralisé n'est jamais reclassé en dépense. Constat d'origine : « tristan buguet » dans les règles internes (`types.ts`, `categorization.ts`), et des noms d'amis réels dans le prompt Gemini (`bankPipeline.ts:93`), envoyé à Google à chaque catégorisation. À remplacer par des réglages (« mes noms / mes comptes ») et des exemples fictifs.
 - **Aucune authentification sur les routes API** : l'identité vient de `?userId=` ou de l'en-tête `x-krona-user-id`, avec `personal_tristan` par défaut. N'importe qui ayant accès au serveur peut lire et modifier les données financières ou déconnecter la banque. Le `state` OAuth Enable Banking est du JSON base64 non signé. Usage strictement personnel : priorité basse, à traiter seulement si l'app est exposée hors de la machine.
-- **Neon non configuré** : `DATABASE_URL` est absent de `.env.local`, donc tout passe par le fichier local. Variables Google retirées de `.env.local` le 16/12/2026.
+- **Neon** : utilisé par le site en ligne (Vercel), qui garde les données d'un appareil à l'autre. En local, `DATABASE_URL` est absent de `.env.local`, donc le serveur de dev lit un fichier séparé (`.krona-cloud/`). Brancher le local sur Neon : reporté (choix du 16/12/2026). Variables Google retirées de `.env.local` le 16/12/2026.
 
 ## P3 — Design system et dette
 
@@ -114,7 +114,7 @@ Autres problèmes :
   - `FinanceProvider.tsx` 1 229 → 801 (hooks `components/finance/` : useMarketData, usePortfolioNews, useBankActions).
   - `InvestmentOrderModal.tsx` 1 344 → 793 (orderForm, KronaDropdown, KronaDatePicker).
 - **[CORRIGÉ] Interface à vide** : message « Aucune opération ce mois-ci », plus de flèche de tendance sans point de comparaison. Constat d'origine : « Reste à vivre 0 € ▲ 0,0 % » en vert sans aucune donnée. Mieux vaut un état vide explicite.
-- **Git** : suppressions non commitées (`.cursorrules`, `DESIGN_SYSTEM.md`, `OVERLAYS_SPEC.md`, `VIEWPORT_LAYOUT.md`, `app/AGENTS.md`), et `CLAUDE.md` non suivi.
+- **[CORRIGÉ] Git** : anciennes specs supprimées et `CLAUDE.md` suivi (commit `e9bf0c4`).
 
 ---
 
