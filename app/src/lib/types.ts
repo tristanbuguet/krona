@@ -1,3 +1,4 @@
+import { OWNER_RULE_PREFIX, matchesOwnerName } from "./ownerNames";
 import {
   CategoryKey,
   OFFICIAL_CATEGORIES,
@@ -284,6 +285,7 @@ export const matchesExclusionRules = (
     rawLabel?: string;
     counterpartyName?: string;
     type?: string;
+    amount?: number;
   },
   exclusionRules?: readonly string[]
 ): boolean => {
@@ -297,8 +299,25 @@ export const matchesExclusionRules = (
   // exclure un achat réglé avec la carte Trade Republic.
   if (isCardPaymentLabel(tx)) return false;
 
+  // Règles « Mes noms » : un virement à son propre nom, en tenant compte du sens
+  // (sur un débit, « Virement de <titulaire> » n'est que l'émetteur).
+  const ownerNames = exclusionRules
+    .filter((rule) => rule.startsWith(OWNER_RULE_PREFIX))
+    .map((rule) => rule.slice(OWNER_RULE_PREFIX.length));
+  if (
+    ownerNames.length > 0 &&
+    matchesOwnerName(
+      `${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""} ${tx.counterpartyName || ""}`,
+      ownerNames,
+      tx.amount
+    )
+  ) {
+    return true;
+  }
+
   // Correspondance sur mots entiers : « PEA » n'exclut ni « Pearl Street Bar » ni « Pearson ».
   return exclusionRules.some((rule) => {
+    if (rule.startsWith(OWNER_RULE_PREFIX)) return false;
     const normRule = toWordSpace(rule).trim();
     return normRule.length > 0 && haystack.includes(` ${normRule} `);
   });

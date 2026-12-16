@@ -75,7 +75,7 @@ export function isOutgoingPeerTransfer({
   ownerNames?: readonly string[];
 }): boolean {
   if (typeof amount !== "number" || amount >= 0) return false;
-  if (matchesOwnerName(`${label || ""} ${rawLabel || ""} ${counterpartyName || ""}`, ownerNames)) {
+  if (matchesOwnerName(`${label || ""} ${rawLabel || ""} ${counterpartyName || ""}`, ownerNames, amount)) {
     return false;
   }
 
@@ -100,6 +100,8 @@ export function isOutgoingPeerTransfer({
     counterpartyName || cleanMerchantName(rawLabel || label || "")
   )
     .replace(/^(?:m|mme|mr|mlle)\.?\s+/i, "")
+    // « VIR INST CLAIRE MARTIN Virement de <émetteur> » : seul le bénéficiaire compte.
+    .replace(/\s+(?:virement|vir)\s+(?:de|depuis)\s+.*$/i, "")
     .replace(/[^a-z\s-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -691,7 +693,7 @@ export function categorizeLocally({
     (/\bepargne\b/.test(combined) &&
       !combined.includes("caisse d epargne") &&
       !combined.includes("caisse d'epargne")) ||
-    matchesOwnerName(combined, ownerNames) ||
+    matchesOwnerName(combined, ownerNames, amount) ||
     normCat.includes("epargne") ||
     normSub.includes("epargne") ||
     normSub.includes("livret")

@@ -230,3 +230,43 @@ test("Proches : une ancienne opération « Proches · Exclu » redevient une dé
   assert.equal(peer?.isInternalTransfer, false);
   assert.equal(peer?.excludeFromSpending, false);
 });
+
+test("Mes noms : « Virement de <titulaire> » sur un débit vers un proche n'est pas interne", () => {
+  const owner = ["Camille Titulaire"];
+  const label = "VIR INST CLAIRE MARTIN Virement de CAMILLE TITULAIRE";
+  const rules = getEffectiveExclusionRules({ exclusionRules: [], ownerNames: owner });
+
+  assert.equal(isOutgoingPeerTransfer({ label, amount: -12, ownerNames: owner }), true);
+  const cat = categorizeLocally({ label, amount: -12, ownerNames: owner });
+  assert.equal(cat.isInternalTransfer, false);
+  assert.equal(cat.categoryKey, "remboursements");
+  assert.equal(isInternalTransferTransaction({ name: "Claire Martin", rawLabel: label, amount: -12 }, rules), false);
+
+  // Un crédit « Virement de <titulaire> » vient bien d'un de ses comptes.
+  assert.equal(
+    isInternalTransferTransaction({ name: "VIR DE CAMILLE TITULAIRE", amount: 200 }, rules),
+    true
+  );
+
+  // Ancienne donnée stockée exclue : reclassée en Proches avec « Mes noms ».
+  const payload = normalizeUserFinancialPayload({
+    kronaSettings: { ...DEFAULT_SETTINGS, ownerNames: owner },
+    transactions: [
+      {
+        id: "old",
+        name: "Claire Martin",
+        rawLabel: label,
+        type: "Épargne & Trésorerie",
+        amount: -10,
+        date: "2026-09-07",
+        month: "2026-09",
+        isInternalTransfer: true,
+        excludeFromSpending: true,
+        excludeFromIncome: true,
+      } as Transaction,
+    ],
+  });
+  const old = payload.transactions.find((t) => t.id === "old");
+  assert.equal(old?.categoryKey, "remboursements");
+  assert.equal(old?.isInternalTransfer, false);
+});

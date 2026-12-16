@@ -334,7 +334,9 @@ export function mergeCloudAndLocalData(
       canReclassifyInternal &&
       explicitOverride?.categoryKey !== "autre" &&
       resolveCategoryKey(tx.type) === "autre" &&
-      !isInternalTransferCategory(tx.type) &&
+      // Avec « Mes noms », même un ancien libellé « Épargne & Trésorerie » sur un virement
+      // à une personne est reclassé : on sait distinguer soi-même d'un proche.
+      (hasOwnerNamesPre || !isInternalTransferCategory(tx.type)) &&
       isOutgoingPeerTransfer({
         label: tx.name,
         rawLabel: tx.rawLabel || tx.rawName,

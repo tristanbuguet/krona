@@ -28,10 +28,30 @@ export function buildOwnerNameVariants(ownerNames?: readonly string[]): string[]
   return Array.from(variants);
 }
 
-/** Vrai si le texte contient un des noms du titulaire, sur mots entiers. */
-export function matchesOwnerName(text: string, ownerNames?: readonly string[]): boolean {
+/** Préfixe des règles d'exclusion générées depuis « Mes noms » (voir matchesExclusionRules). */
+export const OWNER_RULE_PREFIX = "owner:";
+
+/**
+ * Vrai si le texte contient un des noms du titulaire comme contrepartie, sur mots entiers.
+ * Pour un débit (amount < 0), « Virement de <titulaire> » désigne l'émetteur, toujours le
+ * titulaire : ce n'est pas un virement vers soi-même, on ignore cette mention.
+ */
+export function matchesOwnerName(
+  text: string,
+  ownerNames?: readonly string[],
+  amount?: number
+): boolean {
   const variants = buildOwnerNameVariants(ownerNames);
   if (variants.length === 0) return false;
-  const haystack = ` ${toWords(text)} `;
+  let haystack = ` ${toWords(text)} `;
+  if (typeof amount === "number" && amount < 0) {
+    for (const variant of variants) {
+      haystack = haystack
+        .split(` de ${variant} `).join(" ")
+        .split(` depuis ${variant} `).join(" ")
+        .split(` par ${variant} `).join(" ")
+        .split(` from ${variant} `).join(" ");
+    }
+  }
   return variants.some((variant) => haystack.includes(` ${variant} `));
 }

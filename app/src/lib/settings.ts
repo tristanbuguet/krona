@@ -1,4 +1,4 @@
-import { buildOwnerNameVariants } from "./ownerNames";
+import { OWNER_RULE_PREFIX } from "./ownerNames";
 
 export type SpendingCeilingMode = "percent" | "fixed";
 
@@ -150,5 +150,8 @@ export function formatSyncTime(date: Date = new Date()): string {
 export function getEffectiveExclusionRules(
   settings: Pick<KronaSettings, "exclusionRules" | "ownerNames">
 ): string[] {
-  return [...settings.exclusionRules, ...buildOwnerNameVariants(settings.ownerNames)];
+  return [
+    ...settings.exclusionRules,
+    ...(settings.ownerNames || []).map((name) => `${OWNER_RULE_PREFIX}${name}`),
+  ];
 }
