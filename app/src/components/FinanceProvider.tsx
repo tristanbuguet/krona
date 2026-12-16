@@ -98,7 +98,8 @@ interface FinanceContextValue {
   refreshMarketData: () => Promise<void>;
   updateOperation: (
     id: string,
-    updates: { merchant: string; categoryKey: CategoryKey }
+    updates: { merchant: string; categoryKey: CategoryKey },
+    options?: { scope?: "merchant" | "single" }
   ) => void;
   orphanBankCount: number;
   isRecategorizing: boolean;
@@ -813,13 +814,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   );
 
   const updateOperation = useCallback(
-    (id: string, updates: { merchant: string; categoryKey: CategoryKey }) => {
+    (
+      id: string,
+      updates: { merchant: string; categoryKey: CategoryKey },
+      options?: { scope?: "merchant" | "single" }
+    ) => {
       const nowIso = new Date().toISOString();
       const nextName = updates.merchant.trim();
+      const singleScope = options?.scope === "single";
       const targetTx = transactions.find((tx) => tx.id === id);
-      const matchedIds = targetTx
-        ? findMatchingMerchantTransactionIds(targetTx, transactions)
-        : [id];
+      // « single » : rattachement d'un remboursement, sans propagation au marchand ni règle apprise.
+      const matchedIds =
+        targetTx && !singleScope
+          ? findMatchingMerchantTransactionIds(targetTx, transactions)
+          : [id];
       const matchedSet = new Set(matchedIds);
 
       const nextOverride = {
@@ -872,6 +880,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           userId: DEFAULT_USER_ID,
           merchant: nextName,
           categoryKey: updates.categoryKey,
+          scope: singleScope ? "single" : "merchant",
         }),
       }).catch(() => {
         // Offline / transient network error safely ignored; localStorage keeps the edit

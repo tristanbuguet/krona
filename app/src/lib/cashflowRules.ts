@@ -1,8 +1,8 @@
-import type { CategoryKey } from "./categories";
+import { isIncomeCategory, type CategoryKey } from "./categories";
 
 /**
  * Rôle d'une opération dans le cashflow (source unique pour le moteur et les vues) :
- * - `income`  : opération en « Revenus ». Un débit en Revenus (reprise de salaire) réduit les revenus.
+ * - `income`  : opération dans une catégorie de revenu (Revenus, annexes, exceptionnels). Un débit en Revenus (reprise de salaire) réduit les revenus.
  * - `expense` : débit dans une catégorie de dépense.
  * - `offset`  : crédit dans une catégorie de dépense (avoir commerçant, remboursement santé,
  *               remboursement d'un proche) : réduit la dépense de cette catégorie.
@@ -13,7 +13,7 @@ export type CashflowRole = "income" | "expense" | "offset" | "neutral";
 
 export function classifyCashflowRole(amount: number, categoryKey: CategoryKey): CashflowRole {
   if (!Number.isFinite(amount) || amount === 0) return "neutral";
-  if (categoryKey === "revenus") return "income";
+  if (isIncomeCategory(categoryKey)) return "income";
   if (amount < 0) return "expense";
   return categoryKey === "autre" ? "neutral" : "offset";
 }

@@ -503,7 +503,7 @@ test("Scénario 6 : Reclassement immédiat des virements proches Autre·Exclu ve
 
   const peer = seeded.transactions.find((t) => t.id === "tx-legacy-peer-1");
   const self = seeded.transactions.find((t) => t.id === "tx-legacy-self-1");
-  assert.strictEqual(peer?.type, "Remboursements");
+  assert.strictEqual(peer?.type, "Proches");
   assert.strictEqual(peer?.categoryKey, "remboursements");
   assert.strictEqual(peer?.isInternalTransfer, false);
   assert.strictEqual(peer?.excludeFromSpending, false);

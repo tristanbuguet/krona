@@ -375,6 +375,8 @@ export const isSalaryTransaction = (
   if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
   const key = resolveCategoryKey(tx.type);
   if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  // Ventes d'occasion, impôts remboursés, primes ponctuelles : revenus, jamais un salaire.
+  if (key === "revenus_annexes" || key === "revenus_exceptionnels") return false;
   // « REMUNERATION LIVRET » contient « remuneration » mais n'est pas un salaire.
   if (isSavingsInterestCredit(tx)) return false;
   const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);

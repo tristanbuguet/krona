@@ -40,7 +40,11 @@ AJUSTEMENT LOYER (−120 €) et CARREFOUR AJUSTEMENT CAISSE (−45 €) sont ex
 
 ---
 
-## P1 — Règles de remboursement incohérentes
+## P1 — Règles de remboursement incohérentes — CORRIGÉ le 16/12/2026
+
+> Choix validés : ventes d'occasion en « Revenus annexes », impôts remboursés / primes / cadeaux en « Revenus exceptionnels », remboursements de proches par suggestion à valider, « Remboursements » renommé « Proches » (clé `remboursements` conservée pour les données existantes).
+> Implémenté : catégories de revenus (`isIncomeCategory`), règles locales et prompt Gemini (sans noms réels), état « À classer » dans Opérations, rapprochement `lib/refundMatching.ts` (avance à la même personne, part exacte, dépense récente) avec bouton « Rattacher » dans l'édition. Le rattachement ne touche que l'opération concernée, sans règle apprise ; classer un crédit en revenu apprend l'employeur pour les versements suivants. Tests : `app/test/p1RefundRules.test.ts`.
+> Note : `isSalaryTransaction` n'est utilisé que par les tests. Le seuil de 500 € n'influence aucun chiffre affiché.
 
 Situation actuelle :
 
@@ -106,7 +110,7 @@ Autres problèmes :
 ## Ordre de correction proposé
 
 1. ~~P0-1 à P0-4 (moteur et exclusions)~~ : fait.
-2. Règles de remboursement (bac « À classer », rapprochement, renommage), après validation des choix 5 et 6.
+2. ~~Règles de remboursement~~ : fait.
 3. Investissements : DCA, signe de la plus-value, clés des actualités.
 4. Isolation des tests et retrait des données personnelles du code et du prompt.
 5. Authentification, avant tout déploiement.

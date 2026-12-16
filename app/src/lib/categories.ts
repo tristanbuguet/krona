@@ -1,15 +1,17 @@
 import {
   ArrowDownLeft,
-  ArrowLeftRight,
+  Gift,
   HeartPulse,
   Home,
   type LucideIcon,
   Repeat,
   ShoppingBag,
   ShoppingCart,
+  Store,
   Tag,
   Ticket,
   Train,
+  Users,
   Utensils,
 } from "lucide-react";
 
@@ -24,7 +26,9 @@ export type CategoryKey =
   | "loisirs"
   | "remboursements"
   | "autre"
-  | "revenus";
+  | "revenus"
+  | "revenus_annexes"
+  | "revenus_exceptionnels";
 
 export type CategoryType = "expense" | "income";
 
@@ -102,13 +106,15 @@ export const CATEGORIES: Record<CategoryKey, CategoryDefinition> = {
     type: "expense",
     icon: Ticket,
   },
+  // Clé historique conservée pour la compatibilité des données : avances envoyées à des proches
+  // (dépense) et remboursements reçus d'eux (réduisent cette même catégorie).
   remboursements: {
     key: "remboursements",
-    label: "Remboursements",
+    label: "Proches",
     color: "#ec4899",
     textColor: "#f5f5f5",
     type: "expense",
-    icon: ArrowLeftRight,
+    icon: Users,
   },
   autre: {
     key: "autre",
@@ -126,6 +132,24 @@ export const CATEGORIES: Record<CategoryKey, CategoryDefinition> = {
     type: "income",
     icon: ArrowDownLeft,
   },
+  // Ventes d'occasion (Leboncoin, Vinted…) : revenu, jamais un salaire.
+  revenus_annexes: {
+    key: "revenus_annexes",
+    label: "Revenus annexes",
+    color: "#84cc16",
+    textColor: "#1a2e05",
+    type: "income",
+    icon: Store,
+  },
+  // Remboursement d'impôts, prime ponctuelle, cadeau reçu : revenu ponctuel.
+  revenus_exceptionnels: {
+    key: "revenus_exceptionnels",
+    label: "Revenus exceptionnels",
+    color: "#10b981",
+    textColor: "#052e1f",
+    type: "income",
+    icon: Gift,
+  },
 };
 
 export const EXPENSE_CATEGORY_KEYS: CategoryKey[] = [
@@ -141,7 +165,16 @@ export const EXPENSE_CATEGORY_KEYS: CategoryKey[] = [
   "autre",
 ];
 
-export const INCOME_CATEGORY_KEYS: CategoryKey[] = ["revenus"];
+export const INCOME_CATEGORY_KEYS: CategoryKey[] = [
+  "revenus",
+  "revenus_annexes",
+  "revenus_exceptionnels",
+];
+
+/** Catégorie de revenu (Revenus, Revenus annexes, Revenus exceptionnels). */
+export function isIncomeCategory(key: CategoryKey): boolean {
+  return CATEGORIES[key]?.type === "income";
+}
 
 export const ALL_CATEGORY_KEYS: CategoryKey[] = [
   ...EXPENSE_CATEGORY_KEYS,
@@ -157,9 +190,11 @@ export const OFFICIAL_CATEGORIES = [
   "Shopping",
   "Santé",
   "Loisirs",
-  "Remboursements",
+  "Proches",
   "Autre",
   "Revenus",
+  "Revenus annexes",
+  "Revenus exceptionnels",
 ] as const;
 
 export type OfficialCategory = (typeof OFFICIAL_CATEGORIES)[number];
@@ -196,6 +231,11 @@ const LEGACY_AND_ALIAS_TO_KEY: Record<string, CategoryKey> = {
   "revenus & aides": "revenus",
   remboursements: "remboursements",
   remboursement: "remboursements",
+  proches: "remboursements",
+  "revenus annexes": "revenus_annexes",
+  revenus_annexes: "revenus_annexes",
+  "revenus exceptionnels": "revenus_exceptionnels",
+  revenus_exceptionnels: "revenus_exceptionnels",
   autre: "autre",
   "virements proches & remboursements": "remboursements",
   "epargne & tresorerie": "autre",
@@ -253,8 +293,14 @@ export function resolveCategoryKey(raw?: string | null): CategoryKey {
   ) {
     return "loisirs";
   }
-  if (slug.includes("rembours")) {
+  if (slug.includes("rembours") || slug.includes("proche")) {
     return "remboursements";
+  }
+  if (slug.includes("annexe") || slug.includes("vente") || slug.includes("occasion")) {
+    return "revenus_annexes";
+  }
+  if (slug.includes("exceptionnel") || slug.includes("cadeau") || slug.includes("prime")) {
+    return "revenus_exceptionnels";
   }
   if (slug.includes("revenu") || slug.includes("salair") || slug.includes("aide") || slug.includes("caf")) {
     return "revenus";

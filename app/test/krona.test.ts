@@ -67,7 +67,7 @@ test("Registre unique des catégories : dépenses (dont Loisirs, Remboursements,
   assert.strictEqual(EXPENSE_CATEGORY_KEYS.includes("remboursements"), true);
   assert.strictEqual(EXPENSE_CATEGORY_KEYS.includes("autre"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Loisirs"), true);
-  assert.strictEqual(OFFICIAL_CATEGORIES.includes("Remboursements"), true);
+  assert.strictEqual(OFFICIAL_CATEGORIES.includes("Proches"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Autre"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Revenus"), true);
   assert.strictEqual(CATEGORIES.loisirs.type, "expense");
@@ -195,7 +195,7 @@ test("Virements internes vs remboursements à des amis vs avoirs commerçants", 
     assert.strictEqual(cat.isInternalTransfer, false);
     assert.strictEqual(Boolean(cat.excludeFromSpending), false);
     assert.strictEqual(cat.categoryKey, "remboursements");
-    assert.strictEqual(cat.category, "Remboursements");
+    assert.strictEqual(cat.category, "Proches");
   }
 
   // 3. Avoir carte commerçant classé dans sa catégorie de dépense et jamais en Revenus
@@ -254,7 +254,7 @@ test("Pipeline bancaire : virements amis classés en Remboursements et apprentis
   assert.deepStrictEqual(aiSeenIds, []);
   const friendTx = res1.allMergedTransactions.find((t) => t.id === "tx-friend-1");
   const selfTx = res1.allMergedTransactions.find((t) => t.id === "tx-self-1");
-  assert.strictEqual(friendTx?.type, "Remboursements");
+  assert.strictEqual(friendTx?.type, "Proches");
   assert.strictEqual(friendTx?.categoryKey, "remboursements");
   assert.strictEqual(friendTx?.isInternalTransfer, false);
   assert.strictEqual(Boolean(friendTx?.excludeFromSpending), false);

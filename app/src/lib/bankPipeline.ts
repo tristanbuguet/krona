@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   OFFICIAL_CATEGORIES,
   getCategoryLabel,
+  isIncomeCategory,
   resolveCategoryKey,
 } from "./categories";
 import {
@@ -87,17 +88,19 @@ Tu DOIS obligatoirement renvoyer une catégorie pour CHAQUE opération reçue, c
 ${OFFICIAL_CATEGORIES.map((c) => `- ${c}`).join("\n")}
 ${fewShotSection}
 Règles comptables impératives (sens DEBIT / CREDIT) :
-- Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus".
+- Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus", "Revenus annexes" ou "Revenus exceptionnels".
 - Les remboursements de santé (CPAM, Ameli, Sécurité sociale, mutuelle) doivent être classés en "Santé" (jamais en "Revenus").
 - Les avoirs et remboursements commerçants en CREDIT (ex. "AVOIR ...", "REMBOURSEMENT ...", Zara, Amazon, Fnac, SNCF, Uber, Sephora, etc.) doivent OBLIGATOIREMENT être classés dans leur catégorie de dépense correspondante ("Shopping", "Transports", "Courses", "Restaurants & Sorties", "Logement", "Loisirs", "Santé", "Abonnements") et JAMAIS en "Revenus" (utilise "Autre" uniquement si l'enseigne est impossible à identifier).
-- Les virements émis en DEBIT vers une personne physique / un ami ("VIR INST ...", "VIR SEPA ...", ex. Inès Dabernat, Romain Nollinger, Ilan Sarrantonio — hors virements internes vers Tristan Buguet) sont des dépenses réelles : classe-les obligatoirement dans "Remboursements" (en respectant en priorité les préférences apprises de l'utilisateur si ce contact a déjà été reclassé).
-- Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches ou ventes Leboncoin/Vinted en CREDIT doivent être classés en "Autre" (jamais en "Revenus").
-- Seuls les salaires employeur, primes/paies, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus".
+- Les virements émis en DEBIT vers une personne physique / un ami ("VIR INST ...", "VIR SEPA ...", ex. "VIR INST CAMILLE MARTIN" — hors virements internes vers le titulaire du compte) sont des dépenses réelles : classe-les obligatoirement dans "Proches" (en respectant en priorité les préférences apprises de l'utilisateur si ce contact a déjà été reclassé).
+- Les virements reçus de particuliers, amis, famille, Lydia, Wero, PayPal entre proches en CREDIT doivent être classés en "Autre" : l'utilisateur les rattache lui-même à la dépense d'origine (jamais en "Revenus").
+- Les ventes d'occasion en CREDIT (Leboncoin, Vinted, Vestiaire Collective, Back Market, eBay) sont des "Revenus annexes".
+- Les remboursements d'impôts (DGFIP, Trésor public), primes ponctuelles et cadeaux reçus en CREDIT sont des "Revenus exceptionnels".
+- Seuls les salaires employeur, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus".
 
 Règles d'association expertes :
 - Supermarchés, hypermarchés, épiceries, supérettes, Picard, Monoprix, Coccinelle, U Express, Franprix, Carrefour, Leclerc, Lidl, Auchan, Intermarché, boulangeries -> "Courses"
 - Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks -> "Restaurants & Sorties"
-- Virements émis vers des particuliers / amis (VIR INST / VIR SEPA à une personne physique, hors virements internes) -> "Remboursements"
+- Virements émis vers des particuliers / amis (VIR INST / VIR SEPA à une personne physique, hors virements internes) -> "Proches"
 - Cinémas, théâtres, spectacles, billetterie, Shotgun, concerts, musées, parcs, escape game, activités de loisirs -> "Loisirs"
 - Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT ou avoir), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping"
 - Train, RATP, métro, SNCF, Navigo, Imagine R, TER, TGV, avion, péages, parkings, carburant, stations Total/BP/Shell, Uber, Bolt, taxi, trottinettes -> "Transports"
@@ -300,7 +303,7 @@ async function runGeminiOrphanEnrichment(
         cache: learningRules,
       });
       if (local.category && local.category !== "Autre") {
-        if ((item.amount ?? 0) < 0 && resolveCategoryKey(local.category) === "revenus") continue;
+        if ((item.amount ?? 0) < 0 && isIncomeCategory(resolveCategoryKey(local.category))) continue;
         resultMap.set(item.id, local.category);
       }
     }
@@ -329,7 +332,7 @@ async function runGeminiOrphanEnrichment(
     }
     for (const [id, cat] of batchMap.entries()) {
       const srcItem = batch.find((b) => b.id === id);
-      if (srcItem && typeof srcItem.amount === "number" && srcItem.amount < 0 && resolveCategoryKey(cat) === "revenus") {
+      if (srcItem && typeof srcItem.amount === "number" && srcItem.amount < 0 && isIncomeCategory(resolveCategoryKey(cat))) {
         continue;
       }
       resultMap.set(id, cat);
@@ -348,7 +351,7 @@ async function runGeminiOrphanEnrichment(
         cache: learningRules,
       });
       if (local.category && local.category !== "Autre") {
-        if ((item.amount ?? 0) < 0 && resolveCategoryKey(local.category) === "revenus") continue;
+        if ((item.amount ?? 0) < 0 && isIncomeCategory(resolveCategoryKey(local.category))) continue;
         resultMap.set(item.id, local.category);
       }
     }
@@ -502,7 +505,7 @@ export async function executeBankIngestionPipeline({
     });
 
     const resolvedKey =
-      raw.amount < 0 && localCat.categoryKey === "revenus"
+      raw.amount < 0 && isIncomeCategory(localCat.categoryKey)
         ? "autre"
         : localCat.categoryKey || "autre";
     const resolvedCat = CATEGORIES[resolvedKey].label;
@@ -831,7 +834,7 @@ export async function executeBankIngestionPipeline({
         const newCat = aiCategories.get(tx.id);
         if (newCat && newCat !== "Autre") {
           // Garde-fou comptable : un débit ne peut jamais devenir "Revenus"
-          if (tx.amount < 0 && resolveCategoryKey(newCat) === "revenus") continue;
+          if (tx.amount < 0 && isIncomeCategory(resolveCategoryKey(newCat))) continue;
           const updatedTx = applyCategoryToTransaction(tx, newCat, nowIso);
           list[i] = updatedTx;
 
@@ -967,7 +970,7 @@ export async function recategorizeOrphanBankTransactions({
         cache: rulesCopy,
       });
 
-      if (local.category && local.category !== "Autre" && !(tx.amount < 0 && resolveCategoryKey(local.category) === "revenus")) {
+      if (local.category && local.category !== "Autre" && !(tx.amount < 0 && isIncomeCategory(resolveCategoryKey(local.category)))) {
         const updated = applyCategoryToTransaction(
           { ...tx, name: nextName },
           local.category,
@@ -1066,7 +1069,7 @@ export async function recategorizeOrphanBankTransactions({
       const tx = updatedTransactions[idx];
       const newCat = aiMap.get(tx.id);
       if (newCat && newCat !== "Autre") {
-        if (tx.amount < 0 && resolveCategoryKey(newCat) === "revenus") continue;
+        if (tx.amount < 0 && isIncomeCategory(resolveCategoryKey(newCat))) continue;
         const updated = applyCategoryToTransaction(tx, newCat, nowIso);
         updatedTransactions[idx] = updated;
         recategorizedCount++;

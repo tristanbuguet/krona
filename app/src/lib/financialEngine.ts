@@ -1,5 +1,6 @@
 import { CATEGORIES, CategoryKey, resolveCategoryKey } from "./categories";
-import { aggregateCashflow, spendingDelta } from "./cashflowRules";
+import { aggregateCashflow, classifyCashflowRole, spendingDelta } from "./cashflowRules";
+import { findRefundSuggestion, isPeerCreditLabel } from "./refundMatching";
 import {
   formatDayGroupLabel,
   formatDayShort,
@@ -158,6 +159,13 @@ export function toOperationItems(
       const accountId = tx.accountId || tx.bankAccountHash || tx.bankAccountUid || "courant";
       const accountLabel =
         tx.account || (accountId === "carte" ? "Carte Bourso" : "Compte courant");
+      const isExcluded = isTransactionExcluded(tx, exclusionRules);
+      // Crédit « Autre » : à classer (neutre). S'il vient d'un proche, proposer la dépense d'origine.
+      const needsReview = !isExcluded && tx.amount > 0 && classifyCashflowRole(tx.amount, categoryKey) === "neutral";
+      const refundSuggestion =
+        needsReview && isPeerCreditLabel(tx)
+          ? findRefundSuggestion(tx, transactions, (c) => isTransactionExcluded(c, exclusionRules)) ?? undefined
+          : undefined;
       return {
         id: tx.id,
         merchant: tx.name,
@@ -168,10 +176,12 @@ export function toOperationItems(
         month: monthKey,
         amount: round2(tx.amount),
         isCredit: tx.amount > 0,
-        isExcluded: isTransactionExcluded(tx, exclusionRules),
+        isExcluded,
         isSubscription: Boolean(tx.isSubscription || categoryKey === "abonnements"),
         accountId,
         accountLabel,
+        needsReview,
+        refundSuggestion,
       };
     })
     .sort((a, b) => b.dateIso.localeCompare(a.dateIso));

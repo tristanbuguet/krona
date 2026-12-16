@@ -16,6 +16,7 @@ import {
 } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import { aggregateCashflow } from "@/lib/cashflowRules";
+import { isIncomeCategory } from "@/lib/categories";
 import type {
   MonthKey,
   OperationItem,
@@ -55,7 +56,7 @@ export function OperationsKpiGrid({
   } = useMemo(() => {
     const activeOps = operations.filter((op) => !op.isExcluded);
     const credits = activeOps.filter(
-      (op) => (op.isCredit || op.amount > 0) && op.categoryKey === "revenus"
+      (op) => (op.isCredit || op.amount > 0) && isIncomeCategory(op.categoryKey)
     );
     // Même agrégation que le moteur : avoirs par catégorie, crédits « Autre » neutres.
     const { revenus: revSum, depenses: depSum } = aggregateCashflow(activeOps);

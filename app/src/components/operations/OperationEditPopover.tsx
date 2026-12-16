@@ -14,7 +14,10 @@ import {
   CATEGORIES,
   CategoryKey,
   EXPENSE_CATEGORY_KEYS,
+  isIncomeCategory,
 } from "@/lib/categories";
+import { Link2 } from "lucide-react";
+import { formatDayShort, formatEuro } from "@/lib/format";
 import type { OperationItem } from "@/lib/financeTypes";
 import { CloseButton } from "@/components/ui/CloseButton";
 import {
@@ -31,8 +34,16 @@ interface OperationEditPopoverProps {
   onClose: () => void;
   onSave: (
     id: string,
-    updates: { merchant: string; categoryKey: CategoryKey }
+    updates: { merchant: string; categoryKey: CategoryKey },
+    options?: { scope?: "merchant" | "single" }
   ) => void;
+}
+
+function describeRefundSuggestion(s: NonNullable<OperationItem["refundSuggestion"]>): string {
+  const date = formatDayShort(s.dateIso);
+  if (s.reason === "avance") return `Compense ton virement « ${s.merchant} » du ${date}`;
+  if (s.reason === "partage") return `Ta part de « ${s.merchant} » du ${date}`;
+  return `Dépense « ${s.merchant} » du ${date}`;
 }
 
 interface PopoverCoords {
@@ -185,7 +196,22 @@ export function OperationEditPopover({
     if (!operation) return;
     const trimmed = merchant.trim();
     if (!trimmed) return;
-    onSave(operation.id, { merchant: trimmed, categoryKey });
+    // Crédit « À classer » rattaché à une dépense : cette opération seulement, sans règle apprise
+    // (un remboursement de Marc pour un resto ne doit pas classer tous ses futurs virements).
+    // Classé en revenu (ex. employeur) : propagé et appris pour les prochains versements.
+    const scope =
+      operation.needsReview && !isIncomeCategory(categoryKey) ? "single" : "merchant";
+    onSave(operation.id, { merchant: trimmed, categoryKey }, { scope });
+    onClose();
+  }
+
+  function handleAttachSuggestion() {
+    if (!operation?.refundSuggestion) return;
+    onSave(
+      operation.id,
+      { merchant: merchant.trim() || operation.merchant, categoryKey: operation.refundSuggestion.categoryKey },
+      { scope: "single" }
+    );
     onClose();
   }
 
@@ -256,6 +282,35 @@ export function OperationEditPopover({
               className="w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-2.5 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
             />
 
+            {operation.refundSuggestion ? (
+              <div className="flex flex-col gap-2 rounded-[10px] bg-[#1c1c1e] p-2.5">
+                <div className="flex items-start gap-2">
+                  <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#a0a0a2]" />
+                  <p className="text-[11.5px] leading-snug text-[#d4d4d8]">
+                    Remboursement probable.{" "}
+                    <span className="text-[#a0a0a2]">
+                      {describeRefundSuggestion(operation.refundSuggestion)}
+                      {" · "}
+                      <span className="tabular-nums">
+                        {formatEuro(operation.refundSuggestion.expenseAmount, { decimals: 2 })}
+                      </span>
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAttachSuggestion}
+                  className={`${MODAL_BUTTON_SECONDARY_CLASS} !px-2.5 !py-1.5 !text-[12px]`}
+                >
+                  Rattacher à {CATEGORIES[operation.refundSuggestion.categoryKey].label}
+                </button>
+              </div>
+            ) : operation.needsReview ? (
+              <p className="text-[11px] leading-snug text-[#8e8e92]">
+                Non compté dans tes totaux tant qu&apos;il n&apos;est pas classé.
+              </p>
+            ) : null}
+
             {/* Compact 5-col category grid (9 expenses / 10 total) */}
             <div
               role="radiogroup"
@@ -299,7 +354,7 @@ export function OperationEditPopover({
               })}
             </div>
 
-            {similarCount > 0 && (
+            {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
               <p className="text-[11px] leading-snug text-[#8e8e92]">
                 S&apos;appliquera aussi à{" "}
                 <span className="tabular-nums text-[#d4d4d8]">{similarCount}</span>{" "}

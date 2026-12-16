@@ -8,6 +8,7 @@ import {
   ALL_CATEGORY_KEYS,
   CATEGORIES,
   CategoryKey,
+  isIncomeCategory,
 } from "@/lib/categories";
 import type { OperationItem } from "@/lib/financeTypes";
 import { DataRow } from "@/components/ui/DataRow";
@@ -97,7 +98,7 @@ export function OperationsListCard({
     return operations
       .filter((op) => {
         const isPositive = Boolean(op.isCredit || op.amount > 0);
-        const isIncomeOp = isPositive && op.categoryKey === "revenus";
+        const isIncomeOp = isPositive && isIncomeCategory(op.categoryKey);
         if (typeFilter === "expenses" && (isIncomeOp || op.isExcluded)) return false;
         if (typeFilter === "income" && (!isIncomeOp || op.isExcluded)) return false;
 
@@ -428,14 +429,20 @@ export function OperationsListCard({
                         accentColor={catMeta.color}
                         title={op.merchant}
                         subtitle={
-                          op.isExcluded ? `${catMeta.label} · Exclu` : catMeta.label
+                          op.isExcluded
+                            ? `${catMeta.label} · Exclu`
+                            : op.needsReview
+                              ? op.refundSuggestion
+                                ? "À classer · remboursement probable"
+                                : "À classer · non compté"
+                              : catMeta.label
                         }
                         rightPrimary={formatEuro(op.amount, {
                           decimals: 2,
                           signed: true,
                         })}
                         rightPrimaryClassName={
-                          op.isExcluded
+                          op.isExcluded || op.needsReview
                             ? "text-[#8e8e92]"
                             : isPositive
                               ? "text-[#02d05c]"

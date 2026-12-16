@@ -1,4 +1,5 @@
 import type { CategoryKey } from "./categories";
+import type { RefundSuggestion } from "./refundMatching";
 
 export type MonthKey = string; // ISO YYYY-MM (ex. "2026-04")
 export type AccountFilterKey = string; // "all" | accountId
@@ -36,6 +37,10 @@ export interface OperationItem {
   isSubscription?: boolean;
   accountId: string;
   accountLabel: string;
+  /** Crédit non qualifié (« Autre ») : neutre dans les totaux tant qu'il n'est pas classé. */
+  needsReview?: boolean;
+  /** Dépense d'origine proposée pour un remboursement reçu d'un proche. */
+  refundSuggestion?: RefundSuggestion;
 }
 
 export interface CategoryUtilizationItem {

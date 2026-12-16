@@ -5,6 +5,7 @@ import {
   OFFICIAL_CATEGORIES,
   OfficialCategory,
   getCategoryLabel,
+  isIncomeCategory,
   resolveCategoryKey,
 } from "./categories";
 import {
@@ -417,7 +418,7 @@ function ruleMatchesDirectionAndContext(
 
   const resolvedKey = resolveCategoryKey(cat);
 
-  if (amount < 0 && resolvedKey === "revenus") {
+  if (amount < 0 && isIncomeCategory(resolvedKey)) {
     return false;
   }
   if (amount > 0 && SPENDING_ONLY_KEYS.has(resolvedKey)) {
@@ -718,6 +719,35 @@ export function categorizeLocally({
 
   // 4. MOTEUR HEURISTIQUE TEXTUEL
 
+  // --- REVENUS ANNEXES & EXCEPTIONNELS (crédits uniquement) ---
+  if (amount > 0) {
+    const isRefundOrCredit = /\b(remboursement|rembt|avoir|annulation)\b/.test(combined);
+    // Ventes d'occasion : revenu annexe (un remboursement d'achat Leboncoin reste un avoir Shopping).
+    if (
+      !isRefundOrCredit &&
+      /\b(leboncoin|vinted|vestiaire collective|back market|backmarket|ebay|rakuten|selency)\b/.test(combined)
+    ) {
+      return makeResult("revenus_annexes");
+    }
+    // Remboursement d'impôts / trésor public.
+    if (
+      /\b(dgfip|impots?|tresor public|finances publiques|sip)\b/.test(combined) &&
+      /\b(remboursement|rembt|restitution|degrevement|trop percu)\b/.test(combined)
+    ) {
+      return makeResult("revenus_exceptionnels");
+    }
+    // Prime ponctuelle (hors prime d'activité CAF et abonnements « Prime »), cadeau reçu.
+    if (
+      (/\bprimes?\b/.test(combined) &&
+        !/\b(caf|activite|video|amazon|assurance)\b/.test(combined)) ||
+      /\b(cadeau|etrennes)\b/.test(combined) ||
+      normCat.includes("cadeau") ||
+      /\bdons?\b/.test(normCat)
+    ) {
+      return makeResult("revenus_exceptionnels");
+    }
+  }
+
   // --- LOGEMENT & ÉNERGIE ---
   if (
     combined.includes("total direct energie") ||
@@ -807,6 +837,7 @@ export function categorizeLocally({
     combined.includes("subway") ||
     combined.includes("kfc") ||
     combined.includes("big mamma") ||
+    combined.includes("pret a manger") ||
     combined.includes("goodnews") ||
     combined.includes("good news") ||
     combined.includes("vic co") ||
@@ -828,6 +859,7 @@ export function categorizeLocally({
   // --- ABONNEMENTS (Télécoms & Internet) ---
   if (
     combined.includes("free mobile") ||
+    combined.includes("free fibre") ||
     combined.includes("freebox") ||
     combined.includes("red by sfr") ||
     combined.includes("bouygues") ||
@@ -859,6 +891,7 @@ export function categorizeLocally({
     combined.includes("laboratoire") ||
     combined.includes("dentiste") ||
     combined.includes("optique") ||
+    combined.includes("opticien") ||
     combined.includes("optic 2000") ||
     combined.includes("livi") ||
     combined.includes("kry.fr") ||
@@ -948,7 +981,7 @@ export function categorizeLocally({
     return makeResult("transports");
   }
 
-  // --- VIREMENTS SORTANTS VERS DES PROCHES -> Remboursements ---
+  // --- VIREMENTS SORTANTS VERS DES PROCHES -> Proches (clé « remboursements ») ---
   if (isOutgoingPeerTransfer({ label, rawLabel, amount })) {
     return makeResult("remboursements", {
       isInternalTransfer: false,
@@ -957,7 +990,7 @@ export function categorizeLocally({
     });
   }
 
-  // --- VIREMENTS PROCHES & REMBOURSEMENTS -> Autre ---
+  // --- CRÉDITS DE PROCHES & REMBOURSEMENTS NON QUALIFIÉS -> Autre (« À classer », neutre) ---
   if (
     combined.includes("lydia") ||
     combined.includes("paylib") ||
@@ -1108,7 +1141,7 @@ export function buildManualLearningRulesForCorrection({
   nowIso: string;
 }): LearningRuleMap {
   const resolvedKey: CategoryKey =
-    amount < 0 && categoryKey === "revenus" ? "autre" : categoryKey;
+    amount < 0 && isIncomeCategory(categoryKey) ? "autre" : categoryKey;
   const label = CATEGORIES[resolvedKey].label;
   const isSub = resolvedKey === "abonnements";
   const direction: "debit" | "credit" = amount < 0 ? "debit" : "credit";

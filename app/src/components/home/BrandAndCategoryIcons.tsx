@@ -5,7 +5,9 @@ import {
   ShoppingCart,
   Train,
   ArrowDownLeft,
-  ArrowLeftRight,
+  Gift,
+  Store,
+  Users,
   ShoppingBag,
   Home,
   HeartPulse,
@@ -65,9 +67,13 @@ export function CategoryBadgeIcon({
     case "loisirs":
       return <Ticket {...props} />;
     case "remboursements":
-      return <ArrowLeftRight {...props} />;
+      return <Users {...props} />;
     case "revenus":
       return <ArrowDownLeft {...props} />;
+    case "revenus_annexes":
+      return <Store {...props} />;
+    case "revenus_exceptionnels":
+      return <Gift {...props} />;
     default:
       return <Star {...props} />;
   }

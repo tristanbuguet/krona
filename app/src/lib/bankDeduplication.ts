@@ -554,6 +554,7 @@ export function areLikelyDriftedCreditDuplicates(a: Transaction, b: Transaction)
   const tokensB = new Set(extractMeaningfulTokens(b));
   const sharedToken = tokensA.some((t) => tokensB.has(t));
   const eitherGeneric = isGenericCreditLabel(a) || isGenericCreditLabel(b);
+  // Seuls les revenus réguliers (salaires) : deux ventes Vinted de même montant restent distinctes.
   const bothIncomeCat = resolveCategoryKey(a.type) === "revenus" && resolveCategoryKey(b.type) === "revenus";
 
   return sharedToken || eitherGeneric || bothIncomeCat;

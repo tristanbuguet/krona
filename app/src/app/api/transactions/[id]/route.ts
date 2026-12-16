@@ -57,7 +57,10 @@ export async function PATCH(
       name?: string;
       categoryKey?: CategoryKey;
       category?: string;
+      /** « single » : n'applique qu'à cette opération, sans règle apprise (rattachement d'un remboursement). */
+      scope?: "merchant" | "single";
     };
+    const singleScope = body.scope === "single";
 
     const userId = (
       body?.userId ||
@@ -103,14 +106,15 @@ export async function PATCH(
     }
 
     const targetTx = payload.transactions.find((tx) => tx.id === txId);
-    const matchedIds = targetTx
-      ? new Set(findMatchingMerchantTransactionIds(targetTx, payload.transactions))
-      : new Set([txId]);
+    const matchedIds =
+      targetTx && !singleScope
+        ? new Set(findMatchingMerchantTransactionIds(targetTx, payload.transactions))
+        : new Set([txId]);
 
     const nextOverrides = { ...(payload.operationOverrides || {}) };
     const nextRules = { ...(payload.learningRules || {}) };
 
-    if (targetTx) {
+    if (targetTx && !singleScope) {
       const resolvedKey =
         categoryKey ?? targetTx.categoryKey ?? resolveCategoryKey(targetTx.type);
       const nextName = merchant || targetTx.name;
