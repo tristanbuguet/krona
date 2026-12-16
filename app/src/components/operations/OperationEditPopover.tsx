@@ -263,7 +263,7 @@ export function OperationEditPopover({
           <div className="flex items-center justify-between gap-2">
             <h2
               id="operation-edit-title"
-              className="text-[13.5px] font-semibold tracking-tight text-[#f5f5f5]"
+              className="text-[13.5px] font-semibold tracking-tight text-foreground"
             >
               Modifier l&apos;opération
             </h2>
@@ -279,16 +279,16 @@ export function OperationEditPopover({
               autoFocus
               aria-label="Nom de l'opération"
               placeholder="Nom de l'opération"
-              className="w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-2.5 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
+              className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
             />
 
             {operation.refundSuggestion ? (
-              <div className="flex flex-col gap-2 rounded-[10px] bg-[#1c1c1e] p-2.5">
+              <div className="flex flex-col gap-2 rounded-[10px] bg-control p-2.5">
                 <div className="flex items-start gap-2">
-                  <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-[#a0a0a2]" />
-                  <p className="text-[11.5px] leading-snug text-[#d4d4d8]">
+                  <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted-foreground" />
+                  <p className="text-[11.5px] leading-snug text-text-soft">
                     Remboursement probable.{" "}
-                    <span className="text-[#a0a0a2]">
+                    <span className="text-muted-foreground">
                       {describeRefundSuggestion(operation.refundSuggestion)}
                       {" · "}
                       <span className="tabular-nums">
@@ -306,7 +306,7 @@ export function OperationEditPopover({
                 </button>
               </div>
             ) : operation.needsReview ? (
-              <p className="text-[11px] leading-snug text-[#8e8e92]">
+              <p className="text-[11px] leading-snug text-subtle">
                 Non compté dans tes totaux tant qu&apos;il n&apos;est pas classé.
               </p>
             ) : null}
@@ -342,7 +342,7 @@ export function OperationEditPopover({
                     className={`flex aspect-square items-center justify-center rounded-lg transition-all duration-150 active:scale-[0.95] cursor-pointer ${
                       isSelected
                         ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                        : "bg-[#1c1c1e] hover:bg-[#242428]"
+                        : "bg-control hover:bg-control-hover"
                     }`}
                   >
                     <CategoryBadgeIcon
@@ -355,9 +355,9 @@ export function OperationEditPopover({
             </div>
 
             {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
-              <p className="text-[11px] leading-snug text-[#8e8e92]">
+              <p className="text-[11px] leading-snug text-subtle">
                 S&apos;appliquera aussi à{" "}
-                <span className="tabular-nums text-[#d4d4d8]">{similarCount}</span>{" "}
+                <span className="tabular-nums text-text-soft">{similarCount}</span>{" "}
                 autre{similarCount > 1 ? "s" : ""} opération
                 {similarCount > 1 ? "s" : ""} de ce marchand.
               </p>

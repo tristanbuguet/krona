@@ -124,10 +124,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
       className="grid grid-cols-1 gap-4 lg:grid-cols-3"
     >
       {/* 1. Abonnements */}
-      <article className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6">
+      <article className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6">
         <div className="flex min-h-[32px] items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <h2 className="shrink-0 text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+            <h2 className="shrink-0 text-[17px] font-semibold tracking-tight text-foreground">
               Abonnements
             </h2>
             <div className="relative h-5 min-w-0 flex-1 overflow-hidden pt-[1px]">
@@ -146,10 +146,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                       style={{ backgroundColor: hoveredDaySubs[0].accentColor }}
                       className="h-1.5 w-1.5 shrink-0 rounded-full"
                     />
-                    <span className="truncate font-medium text-[#f5f5f5]">
+                    <span className="truncate font-medium text-foreground">
                       {hoveredDaySubs.map((s) => s.name).join(", ")}
                     </span>
-                    <span className="shrink-0 text-[#a0a0a2]">
+                    <span className="shrink-0 text-muted-foreground">
                       · {hoveredDaySubs.every((s) => s.isProjected) ? "Prévu le" : "Payé le"}{" "}
                       {hoveredDayDateLabel} ·{" "}
                       {formatEuro(hoveredDayTotal, { decimals: 2 })}
@@ -162,9 +162,9 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.14, ease: "easeOut" }}
-                    className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
+                    className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
                   >
-                    <span className="font-medium text-[#f5f5f5]">
+                    <span className="font-medium text-foreground">
                       {formatEuro(abonnements.totalMonthly, { decimals: 2 })}
                     </span>{" "}
                     / mois
@@ -202,7 +202,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 className="h-full"
               >
                 {abonnements.items.length === 0 ? (
-                  <div className="flex h-full items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+                  <div className="flex h-full items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
                     {settings.bankConnected
                       ? "Aucun abonnement détecté ce mois-ci."
                       : "Connectez votre banque pour détecter vos abonnements."}
@@ -243,7 +243,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 className="flex h-full flex-col gap-1.5 pt-1"
               >
                 {/* Weekday header */}
-                <div className="grid shrink-0 grid-cols-7 gap-1.5 pb-0.5 text-center text-[11px] font-medium text-[#6f6f75]">
+                <div className="grid shrink-0 grid-cols-7 gap-1.5 pb-0.5 text-center text-[11px] font-medium text-faint">
                   {WEEKDAY_LABELS.map((lbl, idx) => (
                     <span key={`${lbl}-${idx}`}>{lbl}</span>
                   ))}
@@ -282,10 +282,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                           <span
                             className={
                               isToday
-                                ? "inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#f5f5f5] font-semibold leading-none text-[#121214]"
+                                ? "inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-foreground font-semibold leading-none text-surface"
                                 : isPast
                                   ? "leading-none text-[#525259]"
-                                  : "leading-none text-[#8e8e92]"
+                                  : "leading-none text-subtle"
                             }
                           >
                             {dayNum}
@@ -329,10 +329,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         <span
                           className={`shrink-0 text-[11px] leading-none tabular-nums ${
                             isToday
-                              ? "inline-flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#f5f5f5] font-semibold text-[#121214]"
+                              ? "inline-flex h-[20px] w-[20px] items-center justify-center rounded-full bg-foreground font-semibold text-surface"
                               : isSettledPaid
                                 ? "text-[#5f5f67]"
-                                : "font-semibold text-[#f5f5f5]"
+                                : "font-semibold text-foreground"
                           }`}
                         >
                           {dayNum}
@@ -356,7 +356,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         </span>
 
                         {extraCount > 0 && (
-                          <span className="absolute bottom-[2px] right-[3px] text-[8.5px] font-semibold leading-none text-[#d4d4d8] tabular-nums">
+                          <span className="absolute bottom-[2px] right-[3px] text-[8.5px] font-semibold leading-none text-text-soft tabular-nums">
                             +{extraCount}
                           </span>
                         )}
@@ -371,21 +371,21 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
       </article>
 
       {/* 2. Dernières opérations */}
-      <article className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6">
+      <article className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6">
         <div className="flex min-h-[32px] items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Dernières opérations
           </h2>
           <Link
             href="/operations"
-            className="text-[12px] font-medium text-[#a0a0a2] transition-colors duration-150 hover:text-[#f5f5f5]"
+            className="text-[12px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             Voir tout
           </Link>
         </div>
 
         {dernieresOperations.length === 0 ? (
-          <div className="flex flex-1 min-h-[160px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+          <div className="flex flex-1 min-h-[160px] items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
             {settings.bankConnected
               ? "Aucune opération sur ce mois."
               : "Aucune opération importée."}
@@ -409,7 +409,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                   signed: true,
                 })}
                 rightPrimaryClassName={
-                  op.isCredit ? "text-[#02d05c]" : "text-[#f5f5f5]"
+                  op.isCredit ? "text-positive" : "text-foreground"
                 }
               />
             ))}
@@ -418,9 +418,9 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
       </article>
 
       {/* 3. Investissement */}
-      <article className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6">
+      <article className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Investissement
           </h2>
 
@@ -442,7 +442,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
 
         {/* Portfolio valuation (updated inline on hover without layout shift) */}
         <div className="flex h-8 items-baseline gap-3">
-          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(displayInvValue)}
           </p>
           <div className="relative h-5 flex-1 min-w-0 overflow-hidden">
@@ -459,8 +459,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                   <span
                     className={`inline-flex items-center gap-1 font-medium ${
                       hoveredInvDeltaPct >= 0
-                        ? "text-[#02d05c]"
-                        : "text-[#ff6908]"
+                        ? "text-positive"
+                        : "text-negative"
                     }`}
                   >
                     <TrendTriangle
@@ -468,7 +468,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                     />
                     <span>{formatPercent(Math.abs(hoveredInvDeltaPct), 1)}</span>
                   </span>
-                  <span className="truncate text-[#a0a0a2]">
+                  <span className="truncate text-muted-foreground">
                     · {activeInvPt.label}
                   </span>
                 </motion.div>
@@ -481,8 +481,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                   transition={{ duration: 0.14, ease: "easeOut" }}
                   className={`inline-flex h-5 items-center gap-1 truncate text-[12px] font-medium leading-5 tabular-nums ${
                     activeInvSeries.isPositive
-                      ? "text-[#02d05c]"
-                      : "text-[#ff6908]"
+                      ? "text-positive"
+                      : "text-negative"
                   }`}
                 >
                   <TrendTriangle
@@ -499,7 +499,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
 
         {/* Compact portfolio curve aligned with the 4-row height of sibling cards */}
         {!hasInvPoints ? (
-          <div className="flex flex-1 min-h-[136px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+          <div className="flex flex-1 min-h-[136px] items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
             Aucune donnée de portefeuille sur cette période.
           </div>
         ) : (
@@ -582,7 +582,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                     left: `${displayDotPt.xPct}%`,
                     top: `${displayDotPt.yPct}%`,
                   }}
-                  className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#4566ff]/30 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-brand-blue/30 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 >
                   <span className="h-2 w-2 rounded-full bg-[#9eb2ff]" />
                 </span>
@@ -611,7 +611,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
               <span
                 key={`${lbl}-${idx}`}
                 className={
-                  hoveredInvIdx === idx ? "font-medium text-[#f5f5f5]" : ""
+                  hoveredInvIdx === idx ? "font-medium text-foreground" : ""
                 }
               >
                 {lbl}

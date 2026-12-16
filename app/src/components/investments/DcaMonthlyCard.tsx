@@ -39,20 +39,20 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
   return (
     <article
       onMouseLeave={() => setHoveredMonthIdx(null)}
-      className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex min-h-[32px] items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Suivi DCA mensuel
         </h2>
         <span
           className={`inline-flex items-center gap-1.5 text-[13px] font-medium tabular-nums ${
             !hasGoal
-              ? "text-[#8e8e92]"
+              ? "text-subtle"
               : isComplete
-                ? "text-[#02d05c]"
-                : "text-[#a0a0a2]"
+                ? "text-positive"
+                : "text-muted-foreground"
           }`}
         >
           <span>{hasGoal ? `${progressPct} % réalisé` : "Sans objectif"}</span>
@@ -69,10 +69,10 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         {/* Headline & inline hover subtitle */}
       <div className="space-y-2">
         <div className="flex items-baseline gap-2">
-          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(hoveredMonth ? hoveredMonth.invested : dca.invested)}
           </p>
-          <span className="text-[14px] text-[#a0a0a2] tabular-nums">
+          <span className="text-[14px] text-muted-foreground tabular-nums">
             / {formatEuro(hoveredMonth ? hoveredMonth.planned : plannedTarget)}{" "}
             prévus
           </span>
@@ -87,9 +87,9 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14, ease: "easeOut" }}
-                className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
+                className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
               >
-                <strong className="font-medium text-[#f5f5f5]">
+                <strong className="font-medium text-foreground">
                   {hoveredMonth.fullLabel}
                 </strong>{" "}
                 ·{" "}
@@ -106,7 +106,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.14, ease: "easeOut" }}
-                className="h-5 truncate text-[13px] leading-5 text-[#a0a0a2] tabular-nums"
+                className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
               >
                 {plannedTarget === 0
                   ? dca.invested > 0
@@ -143,22 +143,22 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
               transition={CHART_TRANSITION}
               style={{ width: `${progressPct}%` }}
               className={`relative z-10 h-full origin-left rounded-[6px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isComplete ? "bg-[#02d05c]" : "bg-[#4566ff]"
+                isComplete ? "bg-positive" : "bg-brand-blue"
               }`}
             />
           )}
         </div>
 
-        <div className="flex items-center justify-between text-[12px] text-[#8e8e92] tabular-nums">
+        <div className="flex items-center justify-between text-[12px] text-subtle tabular-nums">
           <span>
             Réalisé{" "}
-            <strong className="font-medium text-[#d4d4d8]">
+            <strong className="font-medium text-text-soft">
               {formatEuro(dca.invested)}
             </strong>
             {(dca.oneOffInvested ?? 0) > 0 && (
               <>
                 {" · "}Ponctuel{" "}
-                <strong className="font-medium text-[#d4d4d8]">
+                <strong className="font-medium text-text-soft">
                   {formatEuro(dca.oneOffInvested ?? 0)}
                 </strong>
               </>
@@ -166,7 +166,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           </span>
           <span>
             Restant{" "}
-            <strong className="font-medium text-[#d4d4d8]">
+            <strong className="font-medium text-text-soft">
               {formatEuro(remaining)}
             </strong>
           </span>
@@ -183,7 +183,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         </div>
 
         {historyItems.length === 0 ? (
-          <div className="flex h-12 items-center justify-center rounded-[8px] border border-dashed border-[#2b2b2d] text-[12px] text-[#858589]">
+          <div className="flex h-12 items-center justify-center rounded-[8px] border border-dashed border-line text-[12px] text-[#858589]">
             Aucun historique DCA disponible.
           </div>
         ) : (
@@ -231,11 +231,11 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                             : ""
                       } ${
                         !hasItemGoal
-                          ? "bg-[#4566ff]/55"
+                          ? "bg-brand-blue/55"
                           : itemComplete
-                            ? "bg-[#02d05c]"
+                            ? "bg-positive"
                             : isCurrent
-                              ? "bg-[#4566ff]"
+                              ? "bg-brand-blue"
                               : "bg-[#6b8aff]"
                       }`}
                     />
@@ -244,7 +244,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 <span
                   className={`text-[11px] tabular-nums transition-colors duration-150 ${
                     isHovered || isCurrent
-                      ? "font-medium text-[#f5f5f5]"
+                      ? "font-medium text-foreground"
                       : "text-[#858589]"
                   }`}
                 >

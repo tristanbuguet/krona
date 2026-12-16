@@ -142,19 +142,19 @@ export function TopMerchantsCard({
   return (
     <article
       aria-label="Top commerçants"
-      className="flex flex-col gap-3.5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Top commerçants
         </h2>
-        <span className="text-[12px] font-medium text-[#a0a0a2]">
+        <span className="text-[12px] font-medium text-muted-foreground">
           {hasActiveMerchant ? "Filtre actif" : "Top 6 · Cliquer pour filtrer"}
         </span>
       </div>
 
       {topMerchants.length === 0 ? (
-        <p className="py-4 text-[13px] text-[#8e8e92]">
+        <p className="py-4 text-[13px] text-subtle">
           Aucune dépense enregistrée ce mois-ci.
         </p>
       ) : (
@@ -177,21 +177,21 @@ export function TopMerchantsCard({
 
             const rankEvolution =
               item.rankDelta === null ? (
-                <span className="text-[11px] font-medium text-[#02d05c]">
+                <span className="text-[11px] font-medium text-positive">
                   Nouveau
                 </span>
               ) : item.rankDelta > 0 ? (
-                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-[#02d05c] tabular-nums">
+                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-positive tabular-nums">
                   <TrendTriangle direction="up" className="h-[7px] w-[7px]" />
                   <span>{item.rankDelta}</span>
                 </span>
               ) : item.rankDelta < 0 ? (
-                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-[#ff6908] tabular-nums">
+                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-negative tabular-nums">
                   <TrendTriangle direction="down" className="h-[7px] w-[7px]" />
                   <span>{Math.abs(item.rankDelta)}</span>
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-[#6f6f75] tabular-nums">
+                <span className="text-[11px] font-medium text-faint tabular-nums">
                   Stable
                 </span>
               );
@@ -217,7 +217,7 @@ export function TopMerchantsCard({
                 }
                 className={`py-2 ${
                   isActive
-                    ? "bg-[#1c1c1e] hover:bg-[#1c1c1e]"
+                    ? "bg-control hover:bg-control"
                     : isDimmed
                       ? "opacity-50"
                       : ""

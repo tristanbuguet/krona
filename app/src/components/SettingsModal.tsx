@@ -44,10 +44,10 @@ const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
 ];
 
 const SUBCARD_CLASS =
-  "rounded-[14px] border border-[#2b2b2d] bg-[#17171a] overflow-hidden";
+  "rounded-[14px] border border-line bg-[#17171a] overflow-hidden";
 
 const INPUT_BASE_CLASS =
-  "rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#6f6f75] focus:border-[#4b4b52] focus:outline-none";
+  "rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-[#4b4b52] focus:outline-none";
 
 function stopInputKeyPropagation(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key !== "Escape") {
@@ -353,7 +353,7 @@ export function SettingsModal({
         <div className="flex shrink-0 items-center justify-between gap-3">
           <h2
             id="krona-settings-title"
-            className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]"
+            className="text-[17px] font-semibold tracking-tight text-foreground"
           >
             Paramètres
           </h2>
@@ -387,7 +387,7 @@ export function SettingsModal({
                   <div className="flex items-center justify-between gap-3">
                     <label
                       htmlFor="settings-spending-ceiling"
-                      className="text-[13px] font-medium text-[#f5f5f5]"
+                      className="text-[13px] font-medium text-foreground"
                     >
                       Plafond de dépenses mensuel
                     </label>
@@ -436,12 +436,12 @@ export function SettingsModal({
                         }
                         className={`${INPUT_BASE_CLASS} w-full pr-8 tabular-nums`}
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-[#8e8e92]">
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-subtle">
                         {settings.spendingCeilingMode === "percent" ? "%" : "€"}
                       </span>
                     </div>
 
-                    <span className="text-right text-[12px] text-[#8e8e92] tabular-nums">
+                    <span className="text-right text-[12px] text-subtle tabular-nums">
                       {settings.spendingCeilingMode === "percent"
                         ? `≈ ${formatEuro(ceilingEquivalentEuro)}`
                         : `≈ ${ceilingEquivalentPercent} % des revenus`}
@@ -453,7 +453,7 @@ export function SettingsModal({
                 <div className="space-y-2 p-3.5">
                   <label
                     htmlFor="settings-alert-threshold"
-                    className="block text-[13px] font-medium text-[#f5f5f5]"
+                    className="block text-[13px] font-medium text-foreground"
                   >
                     Seuil d&apos;alerte catégories
                   </label>
@@ -472,7 +472,7 @@ export function SettingsModal({
                         updateSettings({ categoryAlertThreshold: val });
                       }}
                       onKeyDown={stopInputKeyPropagation}
-                      className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[4px] bg-[#2a2a2e] accent-[#f5f5f5]"
+                      className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[4px] bg-[#2a2a2e] accent-foreground"
                     />
                     <div className="relative w-20 shrink-0">
                       <input
@@ -489,7 +489,7 @@ export function SettingsModal({
                         }
                         className={`${INPUT_BASE_CLASS} w-full pr-6 tabular-nums`}
                       />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-[#8e8e92]">
+                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-subtle">
                         %
                       </span>
                     </div>
@@ -500,7 +500,7 @@ export function SettingsModal({
                 <div className="flex items-center justify-between gap-3 p-3.5">
                   <label
                     htmlFor="settings-dca-goal"
-                    className="text-[13px] font-medium text-[#f5f5f5]"
+                    className="text-[13px] font-medium text-foreground"
                   >
                     Objectif DCA mensuel
                   </label>
@@ -518,7 +518,7 @@ export function SettingsModal({
                       }
                       className={`${INPUT_BASE_CLASS} w-full pr-16 tabular-nums`}
                     />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-[#8e8e92]">
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-subtle">
                       € / mois
                     </span>
                   </div>
@@ -530,10 +530,10 @@ export function SettingsModal({
                 className={`${SUBCARD_CLASS} flex min-h-[220px] flex-1 flex-col`}
               >
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-3">
-                  <span className="text-[13px] font-medium text-[#f5f5f5]">
+                  <span className="text-[13px] font-medium text-foreground">
                     Charges fixes mensuelles
                   </span>
-                  <span className="text-[12px] text-[#8e8e92] tabular-nums">
+                  <span className="text-[12px] text-subtle tabular-nums">
                     {formatEuro(totalFixedCharges, {
                       decimals: fixedChargesHasDecimals ? 2 : 0,
                     })}{" "}
@@ -565,7 +565,7 @@ export function SettingsModal({
                               type="button"
                               onClick={() => handleRemoveFixedCharge(charge.id)}
                               aria-label={`Supprimer ${charge.label}`}
-                              className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[#8e8e92] opacity-100 transition-all duration-150 hover:bg-[#1c1c1e] hover:text-[#ff6908] sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                              className="flex h-6 w-6 items-center justify-center rounded-[6px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                             </button>
@@ -610,7 +610,7 @@ export function SettingsModal({
                       aria-label="Montant mensuel en euros"
                       className={`${INPUT_BASE_CLASS} w-full pr-6 tabular-nums`}
                     />
-                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-[#8e8e92]">
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12px] text-subtle">
                       €
                     </span>
                   </div>
@@ -637,7 +637,7 @@ export function SettingsModal({
               <div className={`${SUBCARD_CLASS} p-3.5`}>
                 <div className="px-2.5">
                   <DataRow
-                    icon={<BoursoBankLogo className="h-4 w-4 text-[#f5f5f5]" />}
+                    icon={<BoursoBankLogo className="h-4 w-4 text-foreground" />}
                     accentColor={
                       !settings.bankConnected
                         ? "#71717a"
@@ -669,7 +669,7 @@ export function SettingsModal({
                         className={`${MODAL_BUTTON_PRIMARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
                       >
                         <RefreshCw
-                          className={`h-3.5 w-3.5 stroke-[1.75] text-[#101010] ${
+                          className={`h-3.5 w-3.5 stroke-[1.75] text-background ${
                             isSyncingBank ? "animate-spin" : ""
                           }`}
                         />
@@ -687,12 +687,12 @@ export function SettingsModal({
                 </div>
 
                 {settings.bankConnected && (
-                  <div className="mt-2 flex items-center gap-1.5 px-2.5 text-[11.5px] text-[#8e8e92] tabular-nums">
+                  <div className="mt-2 flex items-center gap-1.5 px-2.5 text-[11.5px] text-subtle tabular-nums">
                     <Clock
                       className={`h-3 w-3 shrink-0 stroke-[2] ${
                         settings.bankRefreshesRemaining <= 0
                           ? "text-amber-400"
-                          : "text-[#8e8e92]"
+                          : "text-subtle"
                       }`}
                     />
                     <span>
@@ -704,9 +704,9 @@ export function SettingsModal({
                 {bankSyncError && (
                   <div
                     role="alert"
-                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-[#ff6908]/30 bg-[#ff6908]/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#ffb085]"
+                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#ffb085]"
                   >
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
                     <span>{bankSyncError}</span>
                   </div>
                 )}
@@ -730,10 +730,10 @@ export function SettingsModal({
               <div className={`${SUBCARD_CLASS} p-3.5`}>
                 <div className="flex items-center justify-between gap-3 px-2.5">
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-[#f5f5f5]">
+                    <p className="text-[13px] font-medium text-foreground">
                       Catégorisation IA (Gemini)
                     </p>
-                    <p className="text-[12px] text-[#8e8e92] tabular-nums">
+                    <p className="text-[12px] text-subtle tabular-nums">
                       {!isLiveBankData
                         ? "Connectez votre banque pour analyser vos opérations."
                         : orphanBankCount > 0
@@ -756,7 +756,7 @@ export function SettingsModal({
                     className={`${MODAL_BUTTON_SECONDARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
                   >
                     <Sparkles
-                      className={`h-3.5 w-3.5 stroke-[1.75] text-[#a0a0a2] ${
+                      className={`h-3.5 w-3.5 stroke-[1.75] text-muted-foreground ${
                         isRecategorizing ? "animate-pulse" : ""
                       }`}
                     />
@@ -771,14 +771,14 @@ export function SettingsModal({
                     role={recatFeedback.ok ? "status" : "alert"}
                     className={`mt-2.5 flex items-start gap-2 rounded-[8px] border px-2.5 py-2 text-[11.5px] leading-relaxed ${
                       recatFeedback.ok
-                        ? "border-[#02d05c]/30 bg-[#02d05c]/10 text-[#b7f5cf]"
-                        : "border-[#ff6908]/30 bg-[#ff6908]/10 text-[#ffb085]"
+                        ? "border-positive/30 bg-positive/10 text-[#b7f5cf]"
+                        : "border-negative/30 bg-negative/10 text-[#ffb085]"
                     }`}
                   >
                     {recatFeedback.ok ? (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#02d05c]" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-positive" />
                     ) : (
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
                     )}
                     <span>{recatFeedback.message}</span>
                   </div>
@@ -790,10 +790,10 @@ export function SettingsModal({
                 <div className={`${SUBCARD_CLASS} p-3.5`}>
                   <div className="flex items-center justify-between gap-3 px-2.5">
                     <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-[#f5f5f5]">
+                      <p className="text-[13px] font-medium text-foreground">
                         Mode démonstration
                       </p>
-                      <p className="text-[12px] text-[#8e8e92]">
+                      <p className="text-[12px] text-subtle">
                         Afficher des comptes et opérations fictifs sans banque liée.
                       </p>
                     </div>
@@ -812,8 +812,8 @@ export function SettingsModal({
               <div className={SUBCARD_CLASS}>
                 <div className="flex items-center justify-between gap-3 p-3.5">
                   <div className="space-y-0.5">
-                    <p className="text-[13px] font-medium text-[#f5f5f5]">Session</p>
-                    <p className="text-[12px] text-[#8e8e92]">
+                    <p className="text-[13px] font-medium text-foreground">Session</p>
+                    <p className="text-[12px] text-subtle">
                       Tu restes connecté un an sur cet appareil.
                     </p>
                   </div>
@@ -836,10 +836,10 @@ export function SettingsModal({
               <div className={SUBCARD_CLASS}>
                 <div className="space-y-3 p-3.5">
                   <div className="space-y-0.5">
-                    <span className="block text-[13px] font-medium text-[#f5f5f5]">
+                    <span className="block text-[13px] font-medium text-foreground">
                       Mes noms
                     </span>
-                    <p className="text-[12px] text-[#8e8e92]">
+                    <p className="text-[12px] text-subtle">
                       Un virement à ton nom est un virement entre tes comptes : il n&apos;est
                       compté ni en dépense ni en revenu.
                     </p>
@@ -850,14 +850,14 @@ export function SettingsModal({
                       {settings.ownerNames.map((name) => (
                         <span
                           key={name}
-                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#1c1c1e] px-2.5 py-1 text-[12px] text-[#e4e4e7]"
+                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-control px-2.5 py-1 text-[12px] text-[#e4e4e7]"
                         >
                           <span>{name}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveOwnerName(name)}
                             aria-label={`Supprimer le nom ${name}`}
-                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-[#8e8e92] transition-colors hover:bg-[#2c2c30] hover:text-[#f5f5f5] cursor-pointer"
+                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>
@@ -898,7 +898,7 @@ export function SettingsModal({
               {/* Virements internes à ignorer */}
               <div className={SUBCARD_CLASS}>
                 <div className="space-y-3 p-3.5">
-                  <span className="block text-[13px] font-medium text-[#f5f5f5]">
+                  <span className="block text-[13px] font-medium text-foreground">
                     Virements internes à ignorer
                   </span>
 
@@ -907,14 +907,14 @@ export function SettingsModal({
                       {settings.exclusionRules.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#1c1c1e] px-2.5 py-1 text-[12px] text-[#e4e4e7]"
+                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-control px-2.5 py-1 text-[12px] text-[#e4e4e7]"
                         >
                           <span>{tag}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveExclusionRule(tag)}
                             aria-label={`Supprimer la règle ${tag}`}
-                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-[#8e8e92] transition-colors hover:bg-[#2c2c30] hover:text-[#f5f5f5] cursor-pointer"
+                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>

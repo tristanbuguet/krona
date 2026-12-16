@@ -10,6 +10,22 @@
   --border: rgba(255, 255, 255, 0.08);
   --card: #131315;
   --card-foreground: #f5f5f5;
+
+  /* Surfaces (dark mode sans bordures : la hiérarchie passe par le contraste) */
+  --surface: #121214; /* cartes principales */
+  --surface-raised: #141416; /* modales, popovers */
+  --control: #1c1c1e; /* contrôles et sous-blocs internes */
+  --control-hover: #242428;
+  /* Bordures existantes (conservées telles quelles) */
+  --line: #2b2b2d;
+  /* Textes secondaires */
+  --text-soft: #d4d4d8;
+  --subtle: #8e8e92;
+  --faint: #6f6f75;
+  /* Couleurs de sens */
+  --positive: #02d05c;
+  --negative: #ff6908;
+  --brand-blue: #4566ff;
 }
 
 @theme inline {
@@ -20,6 +36,17 @@
   --color-border: var(--border);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
+  --color-line: var(--line);
+  --color-text-soft: var(--text-soft);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-brand-blue: var(--brand-blue);
   --font-sans: var(--font-space-grotesk);
   --font-serif: var(--font-recoleta), Georgia, serif;
 }

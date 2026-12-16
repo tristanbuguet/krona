@@ -24,7 +24,7 @@ export const CloseButton = ({
       onClick={onClick}
       aria-label="Fermer"
       className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#a0a0a2] transition-colors duration-150 hover:bg-black/5 dark:hover:bg-[#1c1c1e] hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 cursor-pointer",
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-black/5 dark:hover:bg-control hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 cursor-pointer",
         className
       )}
       {...props}

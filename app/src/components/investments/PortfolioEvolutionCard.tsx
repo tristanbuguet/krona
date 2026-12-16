@@ -173,15 +173,15 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   return (
     <section
       aria-label="Évolution du portefeuille"
-      className="flex flex-col gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Évolution du portefeuille
           </h2>
-          <p className="text-[14px] text-[#a0a0a2]">{activeSeries.subtitle}</p>
+          <p className="text-[14px] text-muted-foreground">{activeSeries.subtitle}</p>
         </div>
 
         {/* Period segmented control */}
@@ -199,26 +199,26 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       {/* Headline inline valuation (updated on hover without layout shift) */}
       <div className="flex shrink-0 items-baseline justify-between gap-3">
         <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
-          <p className="shrink-0 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="shrink-0 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(displayPoint.value)}
           </p>
           <span
             className={`inline-flex shrink-0 items-center gap-1 text-[14px] font-medium tabular-nums ${
-              isDeltaPositive ? "text-[#02d05c]" : "text-[#ff6908]"
+              isDeltaPositive ? "text-positive" : "text-negative"
             }`}
           >
             <TrendTriangle direction={isDeltaPositive ? "up" : "down"} />
             <span>{formatPercent(Math.abs(displayDeltaPct), 1)}</span>
           </span>
-          <span className="truncate text-[14px] text-[#a0a0a2] tabular-nums">
+          <span className="truncate text-[14px] text-muted-foreground tabular-nums">
             · {displayPoint.fullLabel}
           </span>
         </div>
 
-        <div className="hidden sm:flex shrink-0 items-center gap-3 text-[13px] text-[#a0a0a2] tabular-nums">
+        <div className="hidden sm:flex shrink-0 items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
           <span>
             Capital{" "}
-            <strong className="font-medium text-[#f5f5f5]">
+            <strong className="font-medium text-foreground">
               {formatEuro(displayPoint.invested)}
             </strong>
           </span>
@@ -227,7 +227,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
             {displayGain >= 0 ? "Plus-value" : "Moins-value"}{" "}
             <strong
               className={`inline-flex items-center gap-1 font-medium ${
-                displayGain >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
+                displayGain >= 0 ? "text-positive" : "text-negative"
               }`}
             >
               <TrendTriangle direction={displayGain >= 0 ? "up" : "down"} />
@@ -245,7 +245,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       >
         {!hasPoints && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <span className="rounded-[8px] border border-[#2b2b2d] bg-[#141416]/90 px-3.5 py-2 text-[13px] text-[#8e8e92]">
+            <span className="rounded-[8px] border border-line bg-surface-raised/90 px-3.5 py-2 text-[13px] text-subtle">
               Aucune donnée d&apos;évolution disponible.
             </span>
           </div>
@@ -448,21 +448,21 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
       {/* Legend */}
       <div className="flex shrink-0 flex-wrap items-center gap-5 pt-1">
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <span
             aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full bg-[#4566ff]"
+            className="h-2.5 w-2.5 rounded-full bg-brand-blue"
           />
           <span>Valorisation</span>
         </div>
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <span
             aria-hidden="true"
             className="h-2.5 w-2.5 rounded-full bg-[#a163f0]"
           />
           <span>Capital investi</span>
         </div>
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <span aria-hidden="true" className="flex items-center gap-[3px]">
             <span className="h-[2.5px] w-[2.5px] rounded-full bg-white/40" />
             <span className="h-[2.5px] w-[2.5px] rounded-full bg-white/40" />

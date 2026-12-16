@@ -101,15 +101,15 @@ export function PositionsCard({
   return (
     <section
       aria-label="Mes positions"
-      className="flex flex-col gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div className="space-y-1 min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Mes positions
           </h2>
-          <p className="text-[14px] text-[#a0a0a2] tabular-nums">
+          <p className="text-[14px] text-muted-foreground tabular-nums">
             {count} {count > 1 ? "positions" : "position"} ·{" "}
             {formatEuro(filteredTotal)}
             {isLoadingMarket ? " · Actualisation…" : ""}
@@ -123,11 +123,11 @@ export function PositionsCard({
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
           >
             <span>{selectedLabel}</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+              className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
                 menuOpen ? "rotate-180" : ""
               }`}
             />
@@ -138,7 +138,7 @@ export function PositionsCard({
               <motion.div
                 {...POPOVER_MOTION}
                 style={{ transformOrigin: "top right" }}
-                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
               >
                 {envelopeOptions.map((opt) => {
                   const isSelected = opt.key === effectiveEnvelope;
@@ -152,13 +152,13 @@ export function PositionsCard({
                       }}
                       className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                         isSelected
-                          ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                          : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                          ? "bg-control font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-control hover:text-foreground"
                       }`}
                     >
                       <span>{opt.label}</span>
                       {isSelected && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                       )}
                     </button>
                   );
@@ -174,7 +174,7 @@ export function PositionsCard({
               onClick={onManagePositions}
               aria-label="Gérer les ordres et positions"
               title="Ajouter un ordre / Gérer les positions"
-              className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5] active:scale-[0.98] cursor-pointer"
+              className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer"
             >
               <Plus className="h-4 w-4 stroke-[1.75]" />
             </button>
@@ -189,7 +189,7 @@ export function PositionsCard({
         }`}
       >
         {filteredPositions.length === 0 ? (
-          <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+          <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
             <p>
               {data.positions.length === 0
                 ? "Aucune position en portefeuille."
@@ -202,7 +202,7 @@ export function PositionsCard({
               <button
                 type="button"
                 onClick={onManagePositions}
-                className="rounded-[8px] bg-[#1c1c1e] px-3 py-1.5 text-[12px] font-medium text-[#f5f5f5] transition-colors hover:bg-[#242428] cursor-pointer"
+                className="rounded-[8px] bg-control px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-control-hover cursor-pointer"
               >
                 Ajouter un ordre
               </button>
@@ -268,16 +268,16 @@ export function PositionsCard({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium leading-tight text-[#f5f5f5]">
+                      <p className="truncate text-[14px] font-medium leading-tight text-foreground">
                         {pos.name}
                       </p>
-                      <p className="mt-0.5 truncate text-[12px] leading-tight text-[#8e8e92] tabular-nums">
+                      <p className="mt-0.5 truncate text-[12px] leading-tight text-subtle tabular-nums">
                         {pos.ticker} · {displayEnvelope}
                       </p>
                     </div>
                   </div>
 
-                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-[#8e8e92] tabular-nums">
+                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums">
                     <span>{portfolioWeight} %</span>
                     <MiniProgressRing
                       percentage={portfolioWeight}
@@ -290,7 +290,7 @@ export function PositionsCard({
                 {/* Middle: Value + Perf directly under header (matching Détail par catégorie) */}
                 <div className="flex shrink-0 items-baseline justify-between gap-2">
                   <p
-                    className={`font-serif font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums ${
+                    className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
                       isSixMode
                         ? "text-[19px]"
                         : "text-[22px] sm:text-[24px]"

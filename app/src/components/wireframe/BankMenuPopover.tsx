@@ -99,24 +99,24 @@ export function BankMenuPopover({
               <div className="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e] text-[#f5f5f5]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e] text-foreground"
                 >
                   <BoursoBankLogo className="h-4 w-4" />
                 </span>
-                <span className="truncate text-[14px] font-semibold tracking-tight text-[#f5f5f5]">
+                <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">
                   {bankName}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 pt-0.5 text-[12px] text-[#a0a0a2]">
+              <div className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                     syncError
-                      ? "bg-[#ff6908]"
+                      ? "bg-negative"
                       : syncWarnings.length > 0
                         ? "bg-amber-400"
-                        : "bg-[#02d05c]"
+                        : "bg-positive"
                   }`}
                 />
                 <span className="truncate tabular-nums">
@@ -128,10 +128,10 @@ export function BankMenuPopover({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 text-[11.5px] text-[#8e8e92] tabular-nums">
+              <div className="flex items-center gap-1.5 text-[11.5px] text-subtle tabular-nums">
                 <Clock
                   className={`h-3 w-3 shrink-0 stroke-[2] ${
-                    isQuotaReached ? "text-amber-400" : "text-[#8e8e92]"
+                    isQuotaReached ? "text-amber-400" : "text-subtle"
                   }`}
                 />
                 <span className="truncate">
@@ -155,9 +155,9 @@ export function BankMenuPopover({
           {syncError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[8px] border border-[#ff6908]/30 bg-[#ff6908]/10 px-2.5 py-2 text-[11px] leading-relaxed text-[#ffb085]"
+              className="flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11px] leading-relaxed text-[#ffb085]"
             >
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
               <span>{syncError}</span>
             </div>
           )}
@@ -188,7 +188,7 @@ export function BankMenuPopover({
               className={`${MODAL_BUTTON_PRIMARY_CLASS} flex w-full items-center justify-center gap-2 py-2 text-[13px] disabled:pointer-events-none`}
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 shrink-0 stroke-[2] text-[#101010] ${
+                className={`h-3.5 w-3.5 shrink-0 stroke-[2] text-background ${
                   isSyncing ? "animate-spin" : ""
                 }`}
               />
@@ -200,9 +200,9 @@ export function BankMenuPopover({
             {isQuotaReached && (
               <p
                 role="status"
-                className="rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-2.5 py-2 text-[11px] leading-relaxed text-[#8e8e92]"
+                className="rounded-[8px] border border-line bg-surface px-2.5 py-2 text-[11px] leading-relaxed text-subtle"
               >
-                Limite quotidienne de <span className="tabular-nums text-[#d4d4d8]">4</span> consultations atteinte.
+                Limite quotidienne de <span className="tabular-nums text-text-soft">4</span> consultations atteinte.
               </p>
             )}
 
@@ -214,7 +214,7 @@ export function BankMenuPopover({
               }}
               className={`${MODAL_BUTTON_SECONDARY_CLASS} flex w-full items-center justify-center gap-2 py-2 text-[13px]`}
             >
-              <Settings className="h-3.5 w-3.5 shrink-0 text-[#a0a0a2] stroke-[1.75]" />
+              <Settings className="h-3.5 w-3.5 shrink-0 text-muted-foreground stroke-[1.75]" />
               <span className="truncate">Paramètres bancaires</span>
             </button>
 

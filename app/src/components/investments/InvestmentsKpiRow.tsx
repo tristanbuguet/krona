@@ -90,24 +90,24 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       {/* 1. Patrimoine investi */}
       <article
         onMouseLeave={() => setHoveredEnvelope(null)}
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Landmark className="h-[17px] w-[17px] shrink-0 text-[#4566ff] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <Landmark className="h-[17px] w-[17px] shrink-0 text-brand-blue stroke-[1.75]" />
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Patrimoine investi
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             <TrendTriangle
               direction={
                 patrimoineInvesti.yearlyDelta.startsWith("-") ? "down" : "up"
               }
               className={
                 patrimoineInvesti.yearlyDelta.startsWith("-")
-                  ? "h-2 w-2 text-[#ff6908]"
-                  : "h-2 w-2 text-[#02d05c]"
+                  ? "h-2 w-2 text-negative"
+                  : "h-2 w-2 text-positive"
               }
             />
             {patrimoineInvesti.yearlyDelta.replace(/^[+-]/, "")}
@@ -115,7 +115,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(patrimoineInvesti.value)}
           </p>
           <div className="relative h-5 overflow-hidden">
@@ -134,10 +134,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                     style={{ backgroundColor: activeEnvelope.color }}
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(activeEnvelope.amount)}
                   </span>
-                  <span className="truncate text-[#a0a0a2] tabular-nums">
+                  <span className="truncate text-muted-foreground tabular-nums">
                     {activeEnvelope.label} · {activeEnvelope.sharePct} %
                   </span>
                 </motion.div>
@@ -148,7 +148,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   {envelopesSubtitle}
                 </motion.p>
@@ -174,7 +174,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={CHART_TRANSITION}
-                className="relative z-10 flex h-full w-full origin-left items-center gap-[3px] bg-[#121214]"
+                className="relative z-10 flex h-full w-full origin-left items-center gap-[3px] bg-surface"
               >
                 {envelopeSegments.map((seg) => {
                   const isHovered = hoveredEnvelope === seg.id;
@@ -206,24 +206,24 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       {/* 2. Plus-value latente */}
       <article
         onMouseLeave={() => setHoveredGainIdx(null)}
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {plusValueLatente.value >= 0 ? (
-              <TrendingUp className="h-[17px] w-[17px] shrink-0 text-[#02d05c] stroke-[1.75]" />
+              <TrendingUp className="h-[17px] w-[17px] shrink-0 text-positive stroke-[1.75]" />
             ) : (
-              <TrendingDown className="h-[17px] w-[17px] shrink-0 text-[#ff6908] stroke-[1.75]" />
+              <TrendingDown className="h-[17px] w-[17px] shrink-0 text-negative stroke-[1.75]" />
             )}
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               {plusValueLatente.value >= 0 ? "Plus-value latente" : "Moins-value latente"}
             </h2>
           </div>
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium tabular-nums ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium tabular-nums ${
               plusValueLatente.percent >= 0
-                ? "text-[#02d05c]"
-                : "text-[#ff6908]"
+                ? "text-positive"
+                : "text-negative"
             }`}
           >
             <TrendTriangle
@@ -234,11 +234,11 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
         </div>
 
         <div className="space-y-1">
-          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={plusValueLatente.value >= 0 ? "up" : "down"}
               className={`h-3 w-3 self-center ${
-                plusValueLatente.value >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
+                plusValueLatente.value >= 0 ? "text-positive" : "text-negative"
               }`}
             />
             <span>{formatEuro(plusValueLatente.value, { signed: true })}</span>
@@ -257,8 +257,8 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   <span
                     className={`inline-flex items-center gap-1 font-medium tabular-nums ${
                       hoveredGainPoint.value >= 0
-                        ? "text-[#02d05c]"
-                        : "text-[#ff6908]"
+                        ? "text-positive"
+                        : "text-negative"
                     }`}
                   >
                     <TrendTriangle
@@ -266,7 +266,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                     />
                     <span>{formatEuro(Math.abs(hoveredGainPoint.value))}</span>
                   </span>
-                  <span className="text-[#a0a0a2]">
+                  <span className="text-muted-foreground">
                     · {hoveredGainPoint.month}
                   </span>
                 </motion.div>
@@ -277,7 +277,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   Sur le capital investi
                 </motion.p>
@@ -323,11 +323,11 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                         isNegative
                           ? isHovered
                             ? "bg-[#ff8533]"
-                            : "bg-[#ff6908]"
+                            : "bg-negative"
                           : isHovered
                             ? "bg-[#34e57d]"
                             : isRecent
-                              ? "bg-[#02d05c]"
+                              ? "bg-positive"
                               : "bg-[#303033] group-hover:bg-[#3f3f45]"
                       }`}
                     />
@@ -340,24 +340,24 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       </article>
 
       {/* 3. Capital investi */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Layers className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Capital investi
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             {formatEuro(settings.monthlyDcaGoal)} / mois
           </span>
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(capitalInvesti.value)}
           </p>
-          <p className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2] tabular-nums">
+          <p className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums">
             Versements cumulés · {capitalInvesti.monthsCount} mois
           </p>
         </div>
@@ -408,7 +408,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       {/* 4. Performance 30j */}
       <article
         onMouseLeave={() => setHoveredPerfIdx(null)}
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -416,17 +416,17 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               className="h-[17px] w-[17px] shrink-0 stroke-[1.75]"
               style={{ color: perfAccent }}
             />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Performance 30j
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             <TrendTriangle
               direction={performance30j.amountDelta >= 0 ? "up" : "down"}
               className={`h-2 w-2 ${
                 performance30j.amountDelta >= 0
-                  ? "text-[#02d05c]"
-                  : "text-[#ff6908]"
+                  ? "text-positive"
+                  : "text-negative"
               }`}
             />
             <span>{formatEuro(Math.abs(performance30j.amountDelta))}</span>
@@ -434,11 +434,11 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
         </div>
 
         <div className="space-y-1">
-          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={perfPositive ? "up" : "down"}
               className={`h-3 w-3 self-center ${
-                perfPositive ? "text-[#02d05c]" : "text-[#ff6908]"
+                perfPositive ? "text-positive" : "text-negative"
               }`}
             />
             <span>{formatPercent(Math.abs(performance30j.percent), 1)}</span>
@@ -454,10 +454,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(activePerfPoint.value)}
                   </span>
-                  <span className="inline-flex items-center text-[#a0a0a2] tabular-nums">
+                  <span className="inline-flex items-center text-muted-foreground tabular-nums">
                     <span>· {activePerfPoint.dateLabel} (</span>
                     <span className="inline-flex items-center gap-1">
                       <TrendTriangle
@@ -466,8 +466,8 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                         }
                         className={
                           activePerfPoint.deltaAmount >= 0
-                            ? "text-[#02d05c]"
-                            : "text-[#ff6908]"
+                            ? "text-positive"
+                            : "text-negative"
                         }
                       />
                       <span>
@@ -484,7 +484,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   Sur les 30 derniers jours
                 </motion.p>

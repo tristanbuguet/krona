@@ -150,19 +150,19 @@ export function CategoryBreakdownCard({
   return (
     <article
       aria-label="Détail par catégorie"
-      className="flex flex-col gap-3 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-3 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Détail par catégorie
         </h2>
-        <span className="text-[12px] font-medium text-[#a0a0a2]">
+        <span className="text-[12px] font-medium text-muted-foreground">
           {selectedCategory ? "Filtre actif" : "Cliquer pour filtrer"}
         </span>
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-4 text-[13px] text-[#8e8e92]">
+        <p className="py-4 text-[13px] text-subtle">
           Aucune catégorie de dépense ce mois-ci.
         </p>
       ) : (
@@ -204,10 +204,10 @@ export function CategoryBreakdownCard({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium leading-tight text-[#f5f5f5]">
+                      <p className="truncate text-[13.5px] font-medium leading-tight text-foreground">
                         {cat.label}
                       </p>
-                      <p className="mt-0.5 truncate text-[11.5px] leading-tight text-[#8e8e92] tabular-nums">
+                      <p className="mt-0.5 truncate text-[11.5px] leading-tight text-subtle tabular-nums">
                         {cat.count} {cat.count > 1 ? "opérations" : "opération"}
                       </p>
                     </div>
@@ -215,7 +215,7 @@ export function CategoryBreakdownCard({
 
                   <span
                     className={`flex shrink-0 items-center gap-1.5 text-[12px] font-medium tabular-nums ${
-                      isSelected ? "text-[#d4d4d8]" : "text-[#8e8e92]"
+                      isSelected ? "text-text-soft" : "text-subtle"
                     }`}
                   >
                     <span>{cat.sharePct} %</span>
@@ -229,7 +229,7 @@ export function CategoryBreakdownCard({
 
                 {/* Bottom: Amount on left, month-over-month triangle evolution on right */}
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="font-serif text-[19px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+                  <p className="font-serif text-[19px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
                     {formatEuro(cat.spent, { decimals: 2 })}
                   </p>
 
@@ -237,10 +237,10 @@ export function CategoryBreakdownCard({
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 text-[12px] font-medium leading-none tabular-nums ${
                         cat.deltaPct > 0
-                          ? "text-[#ff6908]"
+                          ? "text-negative"
                           : cat.deltaPct < 0
-                            ? "text-[#02d05c]"
-                            : "text-[#8e8e92]"
+                            ? "text-positive"
+                            : "text-subtle"
                       }`}
                     >
                       {cat.deltaPct !== 0 && (

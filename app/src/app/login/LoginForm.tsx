@@ -50,12 +50,12 @@ export function LoginForm() {
     >
       <div className="space-y-1.5">
         <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#1b1b1e]">
-          <Lock className="h-4 w-4 text-[#a0a0a2] stroke-[1.75]" />
+          <Lock className="h-4 w-4 text-muted-foreground stroke-[1.75]" />
         </div>
-        <h1 className="pt-2 font-serif text-[26px] font-semibold leading-tight text-[#f5f5f5]">
+        <h1 className="pt-2 font-serif text-[26px] font-semibold leading-tight text-foreground">
           krona
         </h1>
-        <p className="text-[13px] text-[#8e8e92]">Entre ton mot de passe pour accéder à tes comptes.</p>
+        <p className="text-[13px] text-subtle">Entre ton mot de passe pour accéder à tes comptes.</p>
       </div>
 
       <div className="space-y-2">
@@ -67,10 +67,10 @@ export function LoginForm() {
           autoComplete="current-password"
           placeholder="Mot de passe"
           aria-label="Mot de passe"
-          className="w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 py-2.5 text-[14px] text-[#f5f5f5] placeholder:text-[#6f6f75] focus:border-[#4b4b52] focus:outline-none"
+          className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[14px] text-foreground placeholder:text-faint focus:border-[#4b4b52] focus:outline-none"
         />
         {error ? (
-          <p role="alert" className="text-[12.5px] text-[#ff6908]">
+          <p role="alert" className="text-[12.5px] text-negative">
             {error}
           </p>
         ) : null}
@@ -85,7 +85,7 @@ export function LoginForm() {
         Se connecter
       </button>
 
-      <p className="text-center text-[12px] text-[#6f6f75]">Tu restes connecté un an sur cet appareil.</p>
+      <p className="text-center text-[12px] text-faint">Tu restes connecté un an sur cet appareil.</p>
     </motion.form>
   );
 }

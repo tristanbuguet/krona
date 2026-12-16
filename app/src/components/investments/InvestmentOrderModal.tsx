@@ -110,10 +110,10 @@ const MONTHS_LONG_FR = [
 ] as const;
 
 const INPUT_CLASS =
-  "h-[36px] w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#6f6f75] transition-colors duration-150 focus:border-[#4b4b52] focus:outline-none";
+  "h-[36px] w-full rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint transition-colors duration-150 focus:border-[#4b4b52] focus:outline-none";
 
 const SUBCARD_CLASS =
-  "rounded-[14px] border border-[#2b2b2d] bg-[#17171a] overflow-hidden";
+  "rounded-[14px] border border-line bg-[#17171a] overflow-hidden";
 
 function isBoursoMarketsEtf(
   asset: Pick<SearchOption, "symbol" | "name" | "assetClass"> | null,
@@ -293,7 +293,7 @@ function KronaDropdown<T extends string>({
 
   return (
     <div className="space-y-1">
-      <span className="block text-[11.5px] text-[#8e8e92]">{label}</span>
+      <span className="block text-[11.5px] text-subtle">{label}</span>
       <button
         ref={triggerRef}
         type="button"
@@ -301,11 +301,11 @@ function KronaDropdown<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={label}
-        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
+        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 text-[13px] font-medium text-foreground transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
       >
         <span className="whitespace-nowrap">{selectedLabel}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+          className={`h-3.5 w-3.5 shrink-0 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
@@ -325,7 +325,7 @@ function KronaDropdown<T extends string>({
               width: coords.width,
               transformOrigin: coords.placement === "top" ? "bottom left" : "top left",
             }}
-            className="z-[70] rounded-[10px] border border-[#2b2b2d] bg-[#141416] p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
+            className="z-[70] rounded-[10px] border border-line bg-surface-raised p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
           >
             {options.map((opt) => {
               const isSelected = opt.value === value;
@@ -341,13 +341,13 @@ function KronaDropdown<T extends string>({
                   }}
                   className={`flex w-full items-center justify-between gap-2 rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                     isSelected
-                      ? "bg-[#242428] font-medium text-[#f5f5f5]"
-                      : "text-[#a0a0a2] hover:bg-[#1f1f24] hover:text-[#f5f5f5]"
+                      ? "bg-control-hover font-medium text-foreground"
+                      : "text-muted-foreground hover:bg-[#1f1f24] hover:text-foreground"
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
                   {isSelected && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#02d05c]" />
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-positive" />
                   )}
                 </button>
               );
@@ -472,7 +472,7 @@ function KronaDatePicker({
 
   return (
     <div className="space-y-1">
-      <span className="block text-[11.5px] text-[#8e8e92]">Date</span>
+      <span className="block text-[11.5px] text-subtle">Date</span>
       <button
         ref={triggerRef}
         type="button"
@@ -480,10 +480,10 @@ function KronaDatePicker({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label="Date de l'opération"
-        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 text-[13px] font-medium text-[#f5f5f5] tabular-nums transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
+        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 text-[13px] font-medium text-foreground tabular-nums transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
       >
         <span className="truncate">{formatOrderDateLabel(value)}</span>
-        <Calendar className="h-3.5 w-3.5 shrink-0 text-[#d4d4d8] stroke-[1.75]" />
+        <Calendar className="h-3.5 w-3.5 shrink-0 text-text-soft stroke-[1.75]" />
       </button>
 
       <AnimatePresence>
@@ -500,11 +500,11 @@ function KronaDatePicker({
               width: coords.width,
               transformOrigin: coords.placement === "top" ? "bottom right" : "top right",
             }}
-            className="z-[70] rounded-[14px] border border-[#2b2b2d] bg-[#141416] p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
+            className="z-[70] rounded-[14px] border border-line bg-surface-raised p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
           >
             {/* Month header */}
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold tracking-tight text-[#f5f5f5]">
+              <span className="text-[13px] font-semibold tracking-tight text-foreground">
                 {MONTHS_LONG_FR[viewMonth]} {viewYear}
               </span>
               <div className="flex items-center gap-1">
@@ -512,7 +512,7 @@ function KronaDatePicker({
                   type="button"
                   onClick={() => shiftMonth(-1)}
                   aria-label="Mois précédent"
-                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-[#a0a0a2] transition-colors duration-150 hover:bg-[#2b2b31] hover:text-[#f5f5f5] active:scale-95 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-muted-foreground transition-colors duration-150 hover:bg-[#2b2b31] hover:text-foreground active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[1.75]" />
                 </button>
@@ -520,7 +520,7 @@ function KronaDatePicker({
                   type="button"
                   onClick={() => shiftMonth(1)}
                   aria-label="Mois suivant"
-                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-[#a0a0a2] transition-colors duration-150 hover:bg-[#2b2b31] hover:text-[#f5f5f5] active:scale-95 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-muted-foreground transition-colors duration-150 hover:bg-[#2b2b31] hover:text-foreground active:scale-95 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5 stroke-[1.75]" />
                 </button>
@@ -528,7 +528,7 @@ function KronaDatePicker({
             </div>
 
             {/* Weekday labels */}
-            <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[#6f6f75]">
+            <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-faint">
               {WEEKDAY_LABELS.map((lbl, idx) => (
                 <span key={`${lbl}-${idx}`}>{lbl}</span>
               ))}
@@ -560,10 +560,10 @@ function KronaDatePicker({
                     <span
                       className={`inline-flex h-7 w-7 items-center justify-center rounded-full leading-none transition-colors duration-150 ${
                         isSelected
-                          ? "bg-[#f5f5f5] font-semibold text-[#121214]"
+                          ? "bg-foreground font-semibold text-surface"
                           : isToday
-                            ? "bg-[#26262c] font-medium text-[#f5f5f5] hover:bg-[#2f2f37]"
-                            : "text-[#d4d4d8] hover:bg-[#242429] hover:text-[#f5f5f5]"
+                            ? "bg-[#26262c] font-medium text-foreground hover:bg-[#2f2f37]"
+                            : "text-text-soft hover:bg-[#242429] hover:text-foreground"
                       }`}
                     >
                       {dayNum}
@@ -944,7 +944,7 @@ export function InvestmentOrderModal({
         <div className="flex shrink-0 items-center justify-between gap-3">
           <h2
             id="investment-order-modal-title"
-            className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]"
+            className="text-[17px] font-semibold tracking-tight text-foreground"
           >
             Portefeuille &amp; ordres
           </h2>
@@ -980,8 +980,8 @@ export function InvestmentOrderModal({
           >
             {/* Asset picker */}
             <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
-              <div className="flex items-center gap-2.5 bg-[#121214]/55 px-3.5 py-2.5">
-                <Search className="h-3.5 w-3.5 shrink-0 text-[#8e8e92]" />
+              <div className="flex items-center gap-2.5 bg-surface/55 px-3.5 py-2.5">
+                <Search className="h-3.5 w-3.5 shrink-0 text-subtle" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -989,17 +989,17 @@ export function InvestmentOrderModal({
                   onKeyDown={stopInputKeyPropagation}
                   placeholder="Rechercher un titre, ETF, ISIN (CW8, WPEA, AAPL…)"
                   aria-label="Rechercher un actif"
-                  className="w-full bg-transparent text-[13px] text-[#f5f5f5] placeholder:text-[#6f6f75] focus:outline-none"
+                  className="w-full bg-transparent text-[13px] text-foreground placeholder:text-faint focus:outline-none"
                 />
               </div>
 
               {selectedAsset ? (
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-[#f5f5f5]">
+                    <p className="truncate text-[13px] font-medium text-foreground">
                       {selectedAsset.name}
                     </p>
-                    <p className="text-[11.5px] text-[#8e8e92] tabular-nums">
+                    <p className="text-[11.5px] text-subtle tabular-nums">
                       {selectedAsset.symbol} · {selectedAsset.exchange}
                     </p>
                   </div>
@@ -1009,7 +1009,7 @@ export function InvestmentOrderModal({
                       setSelectedAsset(null);
                       setReferencePriceEur(null);
                     }}
-                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 border border-[#2b2b2d] bg-[#121214] !px-2.5 !py-1 !text-[11.5px] hover:bg-[#1f1f24]`}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 border border-line bg-surface !px-2.5 !py-1 !text-[11.5px] hover:bg-[#1f1f24]`}
                   >
                     Changer
                   </button>
@@ -1024,25 +1024,25 @@ export function InvestmentOrderModal({
                       className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[#1f1f24] cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-medium text-[#f5f5f5]">
+                        <p className="truncate text-[12.5px] font-medium text-foreground">
                           {item.name}
                         </p>
-                        <p className="truncate text-[11px] text-[#8e8e92]">
+                        <p className="truncate text-[11px] text-subtle">
                           {item.symbol} · {item.exchange}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-[5px] border border-[#2b2b2d] bg-[#121214] px-2 py-0.5 text-[11px] font-medium text-[#d4d4d8]">
+                      <span className="shrink-0 rounded-[5px] border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-text-soft">
                         {item.assetClass}
                       </span>
                     </button>
                   ))}
                   {isSearching && (
-                    <p className="px-2.5 py-2 text-[12px] text-[#8e8e92]">
+                    <p className="px-2.5 py-2 text-[12px] text-subtle">
                       Recherche en cours…
                     </p>
                   )}
                   {!isSearching && searchQuery.trim() && searchResults.length === 0 && (
-                    <p className="px-2.5 py-2 text-[12px] text-[#8e8e92]">
+                    <p className="px-2.5 py-2 text-[12px] text-subtle">
                       Aucun actif trouvé.
                     </p>
                   )}
@@ -1054,7 +1054,7 @@ export function InvestmentOrderModal({
             <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
               {/* Type d'opération */}
               <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                <span className="text-[13px] font-medium text-[#f5f5f5]">
+                <span className="text-[13px] font-medium text-foreground">
                   Type d&apos;opération
                 </span>
                 <SegmentedControl
@@ -1075,7 +1075,7 @@ export function InvestmentOrderModal({
 
               {orderType === "buy" && (
                 <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                  <span className="text-[13px] font-medium text-[#f5f5f5]">
+                  <span className="text-[13px] font-medium text-foreground">
                     Nature de l&apos;achat
                   </span>
                   <SegmentedControl
@@ -1141,7 +1141,7 @@ export function InvestmentOrderModal({
               <div className="space-y-3 p-3.5">
                 {orderType !== "dividend" && (
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[13px] font-medium text-[#f5f5f5]">
+                    <span className="text-[13px] font-medium text-foreground">
                       Saisie par
                     </span>
                     <SegmentedControl
@@ -1160,7 +1160,7 @@ export function InvestmentOrderModal({
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {orderType === "dividend" || inputMode === "amount" ? (
                     <label className="space-y-1">
-                      <span className="block text-[11.5px] text-[#8e8e92]">
+                      <span className="block text-[11.5px] text-subtle">
                         {orderType === "dividend" ? "Montant reçu (€)" : "Montant investi (€)"}
                       </span>
                       <input
@@ -1175,7 +1175,7 @@ export function InvestmentOrderModal({
                     </label>
                   ) : (
                     <label className="space-y-1">
-                      <span className="block text-[11.5px] text-[#8e8e92]">
+                      <span className="block text-[11.5px] text-subtle">
                         Quantité
                       </span>
                       <input
@@ -1194,11 +1194,11 @@ export function InvestmentOrderModal({
                     <>
                       <label className="space-y-1">
                         <div className="flex items-baseline justify-between gap-1.5">
-                          <span className="shrink-0 text-[11.5px] text-[#8e8e92]">
+                          <span className="shrink-0 text-[11.5px] text-subtle">
                             Prix / part (€)
                           </span>
                           {(isFetchingDatePrice || referencePriceEur !== null) && (
-                            <span className="truncate text-[11px] text-[#6f6f75] tabular-nums">
+                            <span className="truncate text-[11px] text-faint tabular-nums">
                               {isFetchingDatePrice
                                 ? "…"
                                 : formatEuro(referencePriceEur!, { decimals: 2 })}
@@ -1218,11 +1218,11 @@ export function InvestmentOrderModal({
 
                       <label className="space-y-1">
                         <div className="flex items-baseline justify-between gap-1.5">
-                          <span className="shrink-0 text-[11.5px] text-[#8e8e92]">
+                          <span className="shrink-0 text-[11.5px] text-subtle">
                             Frais (€)
                           </span>
                           {feeRuleHint && (
-                            <span className="truncate text-[11px] text-[#6f6f75] tabular-nums">
+                            <span className="truncate text-[11px] text-faint tabular-nums">
                               {feeRuleHint}
                             </span>
                           )}
@@ -1249,17 +1249,17 @@ export function InvestmentOrderModal({
             {formError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-[8px] border border-[#ff6908]/30 bg-[#ff6908]/10 px-3 py-2 text-[12px] text-[#ffb085]"
+                className="flex items-center gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-3 py-2 text-[12px] text-[#ffb085]"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-negative" />
                 <span>{formError}</span>
               </div>
             )}
 
             <div className="flex items-center justify-between gap-3 pt-1">
               <div className="min-w-0 text-[13px] tabular-nums">
-                <span className="text-[#8e8e92]">Total </span>
-                <span className="font-semibold text-[#f5f5f5]">
+                <span className="text-subtle">Total </span>
+                <span className="font-semibold text-foreground">
                   {formatEuro(computedSummary.totalEur, { decimals: 2 })}
                 </span>
               </div>
@@ -1284,7 +1284,7 @@ export function InvestmentOrderModal({
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {orders.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center rounded-[14px] bg-[#17171a] px-4 text-center text-[13px] text-[#8e8e92]">
+              <div className="flex flex-1 items-center justify-center rounded-[14px] bg-[#17171a] px-4 text-center text-[13px] text-subtle">
                 Aucun ordre enregistré pour le moment.
               </div>
             ) : (
@@ -1302,23 +1302,23 @@ export function InvestmentOrderModal({
                       className="flex items-center justify-between gap-3 rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[#1e1e23]"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-[#f5f5f5]">
+                        <p className="truncate text-[13px] font-medium text-foreground">
                           {ord.name}
                         </p>
-                        <p className="truncate text-[11.5px] text-[#8e8e92] tabular-nums">
+                        <p className="truncate text-[11.5px] text-subtle tabular-nums">
                           {typeLabel} · {ord.symbol} · {formatEnvelopeShort(ord.envelope)} ·{" "}
                           {formatOrderDateLabel(ord.date)}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                        <span className="mr-1 text-[13px] font-medium text-[#f5f5f5]">
+                        <span className="mr-1 text-[13px] font-medium text-foreground">
                           {formatEuro(total, { decimals: 2 })}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleStartEditOrder(ord)}
                           aria-label={`Modifier l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8e8e92] transition-colors hover:bg-[#26262c] hover:text-[#f5f5f5] cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-subtle transition-colors hover:bg-[#26262c] hover:text-foreground cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5 stroke-[1.75]" />
                         </button>
@@ -1326,7 +1326,7 @@ export function InvestmentOrderModal({
                           type="button"
                           onClick={() => onDeleteOrder(ord.id)}
                           aria-label={`Supprimer l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8e8e92] transition-colors hover:bg-[#26262c] hover:text-[#ff6908] cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-subtle transition-colors hover:bg-[#26262c] hover:text-negative cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                         </button>

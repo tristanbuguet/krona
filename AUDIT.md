@@ -103,7 +103,7 @@ Autres problèmes :
 
 ## P3 — Design system et dette
 
-- Environ 130 classes `border*` dans les composants (61 × `border-[#2b2b2d]`), alors que la règle est « sans bordures ». À trier : cartes principales tolérées ou pas ? Beaucoup de couleurs hexadécimales en dur au lieu des tokens.
+- [CORRIGÉ — couleurs] Tokens ajoutés dans `globals.css` (surface, control, line, subtle, faint, positive, negative, brand-blue…) avec les mêmes valeurs : 689 couleurs en dur remplacées, ~127 teintes rares laissées telles quelles. Bordures conservées volontairement (choix du 16/12/2026). Constat d'origine : environ 130 classes `border*` dans les composants (61 × `border-[#2b2b2d]`), alors que la règle est « sans bordures ». À trier : cartes principales tolérées ou pas ? Beaucoup de couleurs hexadécimales en dur au lieu des tokens.
 - Aucun `font-mono` ni emoji : **OK**.
 - [CORRIGÉ] `console.log` : 44 → 4 (résumés de synchro uniquement) ; le log de connexion qui affichait un extrait de la clé privée Enable Banking est supprimé. Pas de `any`, pas de TODO.
 - Fichiers de plus de 1 200 lignes : `financialEngine.ts`, `bankPipeline.ts`, `bankDeduplication.ts`, `InvestmentOrderModal.tsx`, `FinanceProvider.tsx`.

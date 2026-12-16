@@ -49,7 +49,7 @@ export default function RootLayout({
       lang="fr"
       className={`dark ${spaceGrotesk.variable} ${recoleta.variable}`}
     >
-      <body className="font-sans antialiased h-full overflow-hidden bg-[#101010] text-[#f5f5f5]">
+      <body className="font-sans antialiased h-full overflow-hidden bg-background text-foreground">
         {children}
       </body>
     </html>

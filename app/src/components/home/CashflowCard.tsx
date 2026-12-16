@@ -100,15 +100,15 @@ export function CashflowCard({ data }: CashflowCardProps) {
   return (
     <section
       aria-label="Graphique Cashflow"
-      className="flex flex-col gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Graphique Cashflow
           </h2>
-          <p className="text-[14px] text-[#a0a0a2]">
+          <p className="text-[14px] text-muted-foreground">
             Revenus, dépenses et solde net · {range === "6m" ? "6 derniers mois" : "12 derniers mois"}
           </p>
         </div>
@@ -131,31 +131,31 @@ export function CashflowCard({ data }: CashflowCardProps) {
       {/* Headline net metric (updated inline on hover without layout shift) */}
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
-          <p className="inline-flex shrink-0 items-baseline gap-2 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="inline-flex shrink-0 items-baseline gap-2 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={displayNet >= 0 ? "up" : "down"}
               className={`h-3 w-3 self-center ${
-                displayNet >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
+                displayNet >= 0 ? "text-positive" : "text-negative"
               }`}
             />
             <span>{formatEuro(Math.abs(displayNet))}</span>
           </p>
-          <span className="truncate text-[14px] text-[#a0a0a2] tabular-nums">
+          <span className="truncate text-[14px] text-muted-foreground tabular-nums">
             Cashflow net · {displayMonthLabel}
           </span>
         </div>
 
-        <div className="hidden sm:flex shrink-0 items-center gap-3 text-[13px] text-[#a0a0a2] tabular-nums">
+        <div className="hidden sm:flex shrink-0 items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
           <span>
             Revenus{" "}
-            <strong className="font-medium text-[#f5f5f5]">
+            <strong className="font-medium text-foreground">
               {formatEuro(displayRevenus)}
             </strong>
           </span>
           <span className="text-[#3a3a3d]">·</span>
           <span>
             Dépenses{" "}
-            <strong className="font-medium text-[#f5f5f5]">
+            <strong className="font-medium text-foreground">
               {formatEuro(displayDepenses)}
             </strong>
           </span>
@@ -166,7 +166,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
       <div className="relative flex-1 w-full min-h-[210px]">
         {!hasSeriesData && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <span className="rounded-[8px] border border-[#2b2b2d] bg-[#141416]/90 px-3.5 py-2 text-[13px] text-[#8e8e92]">
+            <span className="rounded-[8px] border border-line bg-surface-raised/90 px-3.5 py-2 text-[13px] text-subtle">
               Aucune donnée de cashflow sur cette période.
             </span>
           </div>
@@ -352,16 +352,16 @@ export function CashflowCard({ data }: CashflowCardProps) {
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-5 pt-1">
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#3567ff]" />
           <span>Revenus</span>
         </div>
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#ff6908]" />
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-negative" />
           <span>Dépenses</span>
         </div>
-        <div className="flex items-center gap-2 text-[13px] text-[#a0a0a2]">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#02d05c]" />
+        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-positive" />
           <span>Solde net</span>
         </div>
       </div>

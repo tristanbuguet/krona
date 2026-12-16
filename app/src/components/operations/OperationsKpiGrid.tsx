@@ -179,21 +179,21 @@ export function OperationsKpiGrid({
       className="grid grid-cols-1 gap-4 sm:grid-cols-2"
     >
       {/* 1. Revenus */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <ArrowDownLeft className="h-[17px] w-[17px] shrink-0 text-[#02d05c] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <ArrowDownLeft className="h-[17px] w-[17px] shrink-0 text-positive stroke-[1.75]" />
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Revenus
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             <TrendTriangle
               direction={meta.revenusDelta.startsWith("-") ? "down" : "up"}
               className={
                 meta.revenusDelta.startsWith("-")
-                  ? "h-2 w-2 text-[#ff6908]"
-                  : "h-2 w-2 text-[#02d05c]"
+                  ? "h-2 w-2 text-negative"
+                  : "h-2 w-2 text-positive"
               }
             />
             {meta.revenusDelta.replace(/^[+-]/, "")}
@@ -201,7 +201,7 @@ export function OperationsKpiGrid({
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(totalRevenus)}
           </p>
           <div className="relative h-5 overflow-hidden">
@@ -220,10 +220,10 @@ export function OperationsKpiGrid({
                     style={{ backgroundColor: hoveredIncome.color }}
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(hoveredIncome.amount)}
                   </span>
-                  <span className="truncate text-[#a0a0a2] tabular-nums">
+                  <span className="truncate text-muted-foreground tabular-nums">
                     {hoveredIncome.label} · {Math.round(hoveredIncome.sharePct)} %
                   </span>
                 </motion.div>
@@ -236,11 +236,11 @@ export function OperationsKpiGrid({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {incomeSources.length}{" "}
                     {incomeSources.length > 1 ? "entrées" : "entrée"}
                   </span>
-                  <span className="truncate text-[#a0a0a2]">
+                  <span className="truncate text-muted-foreground">
                     sur le mois
                   </span>
                 </motion.div>
@@ -269,7 +269,7 @@ export function OperationsKpiGrid({
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={CHART_TRANSITION}
-                className="relative z-10 flex h-full w-full origin-left items-center gap-[3px] bg-[#121214]"
+                className="relative z-10 flex h-full w-full origin-left items-center gap-[3px] bg-surface"
               >
                 {incomeSources.map((src) => {
                   const isHovered = hoveredIncomeId === src.id;
@@ -300,23 +300,23 @@ export function OperationsKpiGrid({
 
       {/* 2. Dépenses nettes */}
       <article
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
         onMouseLeave={() => setHoveredWeekIdx(null)}
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <CreditCard className="h-[17px] w-[17px] shrink-0 text-[#ff6908] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <CreditCard className="h-[17px] w-[17px] shrink-0 text-negative stroke-[1.75]" />
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Dépenses nettes
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             <TrendTriangle
               direction={meta.depensesDelta.startsWith("-") ? "down" : "up"}
               className={
                 meta.depensesDelta.startsWith("-")
-                  ? "h-2 w-2 text-[#02d05c]"
-                  : "h-2 w-2 text-[#ff6908]"
+                  ? "h-2 w-2 text-positive"
+                  : "h-2 w-2 text-negative"
               }
             />
             {meta.depensesDelta.replace(/^[+-]/, "")}
@@ -324,7 +324,7 @@ export function OperationsKpiGrid({
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(totalDepenses)}
           </p>
           <div className="relative h-5 overflow-hidden">
@@ -338,10 +338,10 @@ export function OperationsKpiGrid({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(hoveredWeek.amount)}
                   </span>
-                  <span className="truncate text-[#a0a0a2] tabular-nums">
+                  <span className="truncate text-muted-foreground tabular-nums">
                     {hoveredWeek.rangeLabel}
                   </span>
                 </motion.div>
@@ -354,7 +354,7 @@ export function OperationsKpiGrid({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="truncate text-[#a0a0a2]">
+                  <span className="truncate text-muted-foreground">
                     Rythme par semaine (S1–S4)
                   </span>
                 </motion.div>
@@ -401,7 +401,7 @@ export function OperationsKpiGrid({
                         transition={CHART_TRANSITION}
                         className={`relative z-10 w-full rounded-[4px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isHovered || isPeak
-                            ? "bg-[#ff6908]"
+                            ? "bg-negative"
                             : "bg-[#343438] group-hover:bg-[#44444a]"
                         }`}
                       />
@@ -416,17 +416,17 @@ export function OperationsKpiGrid({
 
       {/* 3. Dépenses / jour */}
       <article
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
         onMouseLeave={() => setHoveredDayIdx(null)}
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Activity className="h-[17px] w-[17px] shrink-0 text-[#3567ff] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Dépenses / jour
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#a0a0a2] tabular-nums">
+          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-muted-foreground tabular-nums">
             {meta.isCurrentMonth
               ? `${meta.elapsedDays} / ${meta.daysInMonth} j`
               : `${meta.daysInMonth} j`}
@@ -434,7 +434,7 @@ export function OperationsKpiGrid({
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(dailyAverage, { decimals: 0 })}
           </p>
           <div className="relative h-5 overflow-hidden">
@@ -448,10 +448,10 @@ export function OperationsKpiGrid({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(hoveredDayItem.amount)}
                   </span>
-                  <span className="text-[#a0a0a2] tabular-nums">
+                  <span className="text-muted-foreground tabular-nums">
                     le {formatDayShort(hoveredDayItem.dateIso)}
                   </span>
                 </motion.div>
@@ -467,8 +467,8 @@ export function OperationsKpiGrid({
                   <span
                     className={`inline-flex items-center gap-1 font-medium tabular-nums ${
                       meta.dailyDelta.startsWith("-")
-                        ? "text-[#02d05c]"
-                        : "text-[#ff6908]"
+                        ? "text-positive"
+                        : "text-negative"
                     }`}
                   >
                     <TrendTriangle
@@ -476,7 +476,7 @@ export function OperationsKpiGrid({
                     />
                     <span>{meta.dailyDelta.replace(/^[+-]/, "")}</span>
                   </span>
-                  <span className="truncate text-[#a0a0a2]">
+                  <span className="truncate text-muted-foreground">
                     en moyenne par jour
                   </span>
                 </motion.div>
@@ -542,7 +542,7 @@ export function OperationsKpiGrid({
 
       {/* 4. Cashflow net */}
       <article
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
         onMouseLeave={() => setHoveredCashflowIdx(null)}
       >
         <div className="flex h-7 items-center justify-between gap-3">
@@ -551,21 +551,21 @@ export function OperationsKpiGrid({
               className="h-[17px] w-[17px] shrink-0 stroke-[1.75]"
               style={{ color: cashflowAccent }}
             />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Cashflow net
             </h2>
           </div>
-          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+          <span className="inline-flex shrink-0 items-center rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
             {formatPercent(savingsRate, 1)}
           </span>
         </div>
 
         <div className="space-y-1">
-          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="flex items-baseline gap-2 font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={netCashflow >= 0 ? "up" : "down"}
               className={`h-3 w-3 self-center ${
-                netCashflow >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
+                netCashflow >= 0 ? "text-positive" : "text-negative"
               }`}
             />
             <span>{formatEuro(Math.abs(netCashflow))}</span>
@@ -581,18 +581,18 @@ export function OperationsKpiGrid({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
-                  <span className="inline-flex items-center gap-1 font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="inline-flex items-center gap-1 font-medium text-foreground tabular-nums">
                     <TrendTriangle
                       direction={activeCfPoint.net >= 0 ? "up" : "down"}
                       className={
                         activeCfPoint.net >= 0
-                          ? "text-[#02d05c]"
-                          : "text-[#ff6908]"
+                          ? "text-positive"
+                          : "text-negative"
                       }
                     />
                     <span>{formatEuro(Math.abs(activeCfPoint.net))}</span>
                   </span>
-                  <span className="text-[#a0a0a2]">{activeCfPoint.label}</span>
+                  <span className="text-muted-foreground">{activeCfPoint.label}</span>
                 </motion.div>
               ) : (
                 <motion.div
@@ -606,8 +606,8 @@ export function OperationsKpiGrid({
                   <span
                     className={`inline-flex items-center gap-1 font-medium tabular-nums ${
                       meta.cashflowDelta.startsWith("-")
-                        ? "text-[#ff6908]"
-                        : "text-[#02d05c]"
+                        ? "text-negative"
+                        : "text-positive"
                     }`}
                   >
                     <TrendTriangle
@@ -617,7 +617,7 @@ export function OperationsKpiGrid({
                     />
                     <span>{meta.cashflowDelta.replace(/^[+-]/, "")}</span>
                   </span>
-                  <span className="truncate text-[#a0a0a2]">
+                  <span className="truncate text-muted-foreground">
                     d&apos;épargne nette ce mois
                   </span>
                 </motion.div>

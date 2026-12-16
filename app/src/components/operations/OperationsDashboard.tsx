@@ -32,46 +32,46 @@ function OperationsSkeleton() {
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+              className="flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
             >
               <div className="flex items-center justify-between">
-                <div className="h-4 w-24 rounded bg-[#1c1c1e]" />
-                <div className="h-6 w-12 rounded-[5px] bg-[#1c1c1e]" />
+                <div className="h-4 w-24 rounded bg-control" />
+                <div className="h-6 w-12 rounded-[5px] bg-control" />
               </div>
               <div className="space-y-2">
-                <div className="h-9 w-32 rounded bg-[#1c1c1e]" />
-                <div className="h-4 w-40 rounded bg-[#1c1c1e]" />
+                <div className="h-9 w-32 rounded bg-control" />
+                <div className="h-4 w-40 rounded bg-control" />
               </div>
-              <div className="h-8 w-full rounded bg-[#1c1c1e]/70" />
+              <div className="h-8 w-full rounded bg-control/70" />
             </div>
           ))}
         </div>
 
-        <div className="rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6">
-          <div className="h-5 w-36 rounded bg-[#1c1c1e]" />
+        <div className="rounded-[18px] border border-line bg-surface p-5 sm:p-6">
+          <div className="h-5 w-36 rounded bg-control" />
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="h-11 rounded-[10px] bg-[#1c1c1e]/70" />
+              <div key={idx} className="h-11 rounded-[10px] bg-control/70" />
             ))}
           </div>
         </div>
 
-        <div className="rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6">
-          <div className="h-5 w-40 rounded bg-[#1c1c1e]" />
+        <div className="rounded-[18px] border border-line bg-surface p-5 sm:p-6">
+          <div className="h-5 w-40 rounded bg-control" />
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="h-20 rounded-[14px] bg-[#1c1c1e]/70" />
+              <div key={idx} className="h-20 rounded-[14px] bg-control/70" />
             ))}
           </div>
         </div>
       </div>
 
-      <div className="flex min-h-[460px] flex-col rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 lg:h-[calc(100dvh-7.5rem)]">
-        <div className="h-5 w-28 rounded bg-[#1c1c1e]" />
-        <div className="mt-4 h-9 w-full rounded-[8px] bg-[#1c1c1e]" />
+      <div className="flex min-h-[460px] flex-col rounded-[18px] border border-line bg-surface p-5 sm:p-6 lg:h-[calc(100dvh-7.5rem)]">
+        <div className="h-5 w-28 rounded bg-control" />
+        <div className="mt-4 h-9 w-full rounded-[8px] bg-control" />
         <div className="mt-5 flex-1 space-y-2.5">
           {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="h-12 w-full rounded-[12px] bg-[#1c1c1e]/70" />
+            <div key={idx} className="h-12 w-full rounded-[12px] bg-control/70" />
           ))}
         </div>
       </div>

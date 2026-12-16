@@ -49,12 +49,12 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   return (
     <section
       aria-label="Principales catégories"
-      className="flex flex-col gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1 min-w-0 flex-1">
-          <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+          <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Principales catégories
           </h2>
           <div className="relative h-5 overflow-hidden">
@@ -73,8 +73,8 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                     style={{ backgroundColor: hoveredCat.color }}
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
-                  <span className="truncate text-[#a0a0a2]">
-                    <strong className="font-medium text-[#f5f5f5]">
+                  <span className="truncate text-muted-foreground">
+                    <strong className="font-medium text-foreground">
                       {hoveredCat.label}
                     </strong>{" "}
                     · {formatEuro(hoveredCat.spent)} ({hoveredCat.percentage} % des dépenses)
@@ -87,7 +87,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   Part dans les dépenses du mois
                 </motion.p>
@@ -102,11 +102,11 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
           >
             <span>{selectedAccountLabel}</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+              className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
                 menuOpen ? "rotate-180" : ""
               }`}
             />
@@ -117,7 +117,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
               <motion.div
                 {...POPOVER_MOTION}
                 style={{ transformOrigin: "top right" }}
-                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
               >
                 {accountOptions.map((opt) => {
                   const isSelected = opt.key === effectiveAccount;
@@ -131,13 +131,13 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                       }}
                       className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                         isSelected
-                          ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                          : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                          ? "bg-control font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-control hover:text-foreground"
                       }`}
                     >
                       <span>{opt.label}</span>
                       {isSelected && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                       )}
                     </button>
                   );
@@ -150,7 +150,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
 
       {/* Category Share Columns (stretches to fill all available height) */}
       {categories.length === 0 ? (
-        <div className="flex flex-1 min-h-[245px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+        <div className="flex flex-1 min-h-[245px] items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
           {settings.bankConnected
             ? "Aucune dépense sur ce compte ce mois-ci."
             : "Connectez votre banque pour suivre vos dépenses par catégorie."}
@@ -168,7 +168,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
             {/* Threshold label pill */}
             <div
               style={{ bottom: `calc(${alertLineBottom}% - 13px)` }}
-              className="pointer-events-none absolute right-2 z-20 rounded-[5px] bg-[#1c1c1e] px-2 py-1 text-[11px] font-normal text-[#d2d2d4] tabular-nums transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="pointer-events-none absolute right-2 z-20 rounded-[5px] bg-control px-2 py-1 text-[11px] font-normal text-[#d2d2d4] tabular-nums transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               Alerte à {alertThreshold} %
             </div>
@@ -255,7 +255,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
               <span
                 key={cat.id}
                 className={`truncate text-[13px] transition-colors duration-150 ${
-                  hoveredId === cat.id ? "text-[#f5f5f5]" : "text-[#a0a0a2]"
+                  hoveredId === cat.id ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
                 {cat.label}
@@ -266,13 +266,13 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
       )}
 
       {/* Context footer */}
-      <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-[#a0a0a2] tabular-nums">
+      <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-muted-foreground tabular-nums">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#68686d]" />
           <span>Seuil d&apos;alerte à {alertThreshold} % des dépenses</span>
         </div>
         {totalScopeSpent > 0 && (
-          <span className="text-[#8e8e92]">
+          <span className="text-subtle">
             Top {categories.length} : {formatEuro(totalScopeSpent)}
           </span>
         )}

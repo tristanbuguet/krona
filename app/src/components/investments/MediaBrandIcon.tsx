@@ -82,7 +82,7 @@ function MediaBrandFallbackSvg({ source }: { source: string }) {
       return (
         <span
           aria-hidden="true"
-          className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1f1f24] text-[10px] font-semibold tracking-tight text-[#d4d4d8]"
+          className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1f1f24] text-[10px] font-semibold tracking-tight text-text-soft"
         >
           {code || "AC"}
         </span>

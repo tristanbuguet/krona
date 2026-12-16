@@ -111,16 +111,16 @@ export function TopNavbar() {
 
   return (
     <>
-      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-[#101010]">
+      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background">
         <div className="mx-auto flex h-[72px] w-full max-w-[1920px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
           <div className="flex items-center gap-6 sm:gap-9">
             <Link
               href="/"
-              className="flex items-center gap-2 text-[#f5f5f5] shrink-0"
+              className="flex items-center gap-2 text-foreground shrink-0"
             >
-              <KronaLogo className="h-[22px] w-[22px] text-[#f5f5f5]" />
-              <span className="font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-[#f5f5f5]">
+              <KronaLogo className="h-[22px] w-[22px] text-foreground" />
+              <span className="font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-foreground">
                 krona
               </span>
             </Link>
@@ -142,8 +142,8 @@ export function TopNavbar() {
                     href={item.href}
                     className={`flex items-center gap-2 rounded-[8px] px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-colors duration-200 ${
                       isActive
-                        ? "bg-[#1c1c1e] text-[#f5f5f5]"
-                        : "text-[#a2a2a4] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                        ? "bg-control text-foreground"
+                        : "text-[#a2a2a4] hover:bg-control hover:text-foreground"
                     }`}
                   >
                     <Icon className="h-4 w-4 stroke-[1.75]" />
@@ -165,12 +165,12 @@ export function TopNavbar() {
                   setMonthMenuOpen((prev) => !prev);
                 }}
                 aria-expanded={monthMenuOpen}
-                className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3.5 py-2 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+                className="flex items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
               >
-                <Calendar className="h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75]" />
+                <Calendar className="h-3.5 w-3.5 text-muted-foreground stroke-[1.75]" />
                 <span>{currentOption?.pill ?? "Ce mois-ci"}</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
                     monthMenuOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -181,7 +181,7 @@ export function TopNavbar() {
                   <motion.div
                     {...POPOVER_MOTION}
                     style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-30 mt-2 max-h-72 w-48 overflow-y-auto no-scrollbar rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                    className="absolute right-0 z-30 mt-2 max-h-72 w-48 overflow-y-auto no-scrollbar rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
                   >
                     {availableMonths.map((opt) => {
                       const isSelected = opt.key === selectedMonth;
@@ -195,13 +195,13 @@ export function TopNavbar() {
                           }}
                           className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                             isSelected
-                              ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                              : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                              ? "bg-control font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-control hover:text-foreground"
                           }`}
                         >
                           <span>{opt.label}</span>
                           {isSelected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                           )}
                         </button>
                       );
@@ -222,16 +222,16 @@ export function TopNavbar() {
                     setMonthMenuOpen(false);
                     setBankMenuOpen((prev) => !prev);
                   }}
-                  className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3.5 py-2 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+                  className="flex items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
                     className={`h-2 w-2 rounded-full ${
                       bankSyncError
-                        ? "bg-[#ff6908]"
+                        ? "bg-negative"
                         : bankSyncWarnings.length > 0
                           ? "bg-amber-400"
-                          : "bg-[#02d05c]"
+                          : "bg-positive"
                     } ${isSyncingBank || isLoading ? "animate-pulse" : ""}`}
                   />
                   <span className="tabular-nums">
@@ -244,11 +244,11 @@ export function TopNavbar() {
                   type="button"
                   disabled={isSyncingBank}
                   onClick={() => void connectBank()}
-                  className="flex items-center gap-2 rounded-[8px] bg-[#f5f5f5] px-3.5 py-2 text-[13px] font-medium text-[#101010] transition-opacity duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  className="flex items-center gap-2 rounded-[8px] bg-foreground px-3.5 py-2 text-[13px] font-medium text-background transition-opacity duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                 >
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-[#101010]/40"
+                    className="h-2 w-2 rounded-full bg-background/40"
                   />
                   <span>
                     {isSyncingBank ? "Connexion…" : "Connecter BoursoBank"}
@@ -283,7 +283,7 @@ export function TopNavbar() {
               onClick={() => openSettings("budget")}
               aria-label="Ouvrir les paramètres"
               title="Paramètres"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5] active:scale-[0.98] cursor-pointer"
+              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer"
             >
               <Settings className="h-4 w-4 stroke-[1.75]" />
             </button>

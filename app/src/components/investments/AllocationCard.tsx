@@ -119,11 +119,11 @@ export function AllocationCard({ data }: AllocationCardProps) {
   return (
     <article
       onMouseLeave={() => setHoveredId(null)}
-      className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex min-h-[32px] items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Répartition
         </h2>
 
@@ -144,7 +144,7 @@ export function AllocationCard({ data }: AllocationCardProps) {
 
       {/* Donut + synchronized legend */}
       {slices.length === 0 ? (
-        <div className="flex h-[248px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+        <div className="flex h-[248px] items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
           Aucune position à répartir.
         </div>
       ) : (
@@ -212,10 +212,10 @@ export function AllocationCard({ data }: AllocationCardProps) {
                   transition={{ duration: 0.14, ease: "easeOut" }}
                   className="flex flex-col items-center"
                 >
-                  <span className="font-serif text-[20px] font-semibold leading-tight text-[#f5f5f5] tabular-nums">
+                  <span className="font-serif text-[20px] font-semibold leading-tight text-foreground tabular-nums">
                     {formatPercent(activeSlice.sharePct, 1)}
                   </span>
-                  <span className="max-w-[84px] truncate text-[11px] text-[#a0a0a2]">
+                  <span className="max-w-[84px] truncate text-[11px] text-muted-foreground">
                     {activeSlice.label}
                   </span>
                 </motion.div>
@@ -228,10 +228,10 @@ export function AllocationCard({ data }: AllocationCardProps) {
                   transition={{ duration: 0.14, ease: "easeOut" }}
                   className="flex flex-col items-center"
                 >
-                  <span className="font-serif text-[19px] font-semibold leading-tight text-[#f5f5f5] tabular-nums">
+                  <span className="font-serif text-[19px] font-semibold leading-tight text-foreground tabular-nums">
                     {formatEuro(totalValue)}
                   </span>
-                  <span className="text-[11px] text-[#a0a0a2]">Total</span>
+                  <span className="text-[11px] text-muted-foreground">Total</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -249,10 +249,10 @@ export function AllocationCard({ data }: AllocationCardProps) {
                 onMouseEnter={() => setHoveredId(slice.id)}
                 className={`flex cursor-pointer items-center justify-between gap-2.5 rounded-[10px] px-2.5 py-2 transition-all duration-150 ${
                   isHovered
-                    ? "bg-[#1c1c1e]"
+                    ? "bg-control"
                     : isDimmed
                       ? "opacity-55"
-                      : "hover:bg-[#1c1c1e]"
+                      : "hover:bg-control"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -261,16 +261,16 @@ export function AllocationCard({ data }: AllocationCardProps) {
                     style={{ backgroundColor: slice.color }}
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                   />
-                  <span className="truncate text-[13px] font-medium text-[#f5f5f5]">
+                  <span className="truncate text-[13px] font-medium text-foreground">
                     {slice.label}
                   </span>
                 </div>
 
                 <div className="shrink-0 text-right tabular-nums">
-                  <p className="text-[13px] font-medium text-[#f5f5f5]">
+                  <p className="text-[13px] font-medium text-foreground">
                     {formatEuro(slice.value)}
                   </p>
-                  <p className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] text-[#8e8e92]">
+                  <p className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] text-subtle">
                     <span>{formatPercent(slice.sharePct, 1)}</span>
                     <MiniProgressRing
                       percentage={slice.sharePct}

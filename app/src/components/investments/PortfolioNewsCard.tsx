@@ -56,11 +56,11 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
   return (
     <article
       aria-label="Actualités du portefeuille"
-      className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex min-h-[32px] items-center justify-between gap-3">
-        <h2 className="truncate text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="truncate text-[17px] font-semibold tracking-tight text-foreground">
           Actualités
         </h2>
 
@@ -69,7 +69,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
           onClick={() => void handleRefresh()}
           disabled={isRefreshing || !hasPositions}
           aria-label="Actualiser les actualités"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5] active:scale-[0.96] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.96] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 stroke-[1.75] transition-transform duration-300 ${
@@ -93,23 +93,23 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                 className="-mx-2.5 flex h-[59px] shrink-0 items-center justify-between gap-3 rounded-[12px] px-2.5"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="h-6 w-6 shrink-0 rounded-md bg-[#1c1c1e]" />
+                  <div className="h-6 w-6 shrink-0 rounded-md bg-control" />
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="h-3.5 w-4/5 rounded bg-[#1c1c1e]" />
-                    <div className="h-2.5 w-1/2 rounded bg-[#1c1c1e]/70" />
+                    <div className="h-3.5 w-4/5 rounded bg-control" />
+                    <div className="h-2.5 w-1/2 rounded bg-control/70" />
                   </div>
                 </div>
-                <div className="h-5 w-12 shrink-0 rounded-[5px] bg-[#1c1c1e]" />
+                <div className="h-5 w-12 shrink-0 rounded-[5px] bg-control" />
               </div>
             ))}
           </div>
         ) : newsError && activeNews.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center">
+          <div className="flex h-full flex-col items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center">
             <p className="text-[13px] text-[#ffb085]">{newsError}</p>
           </div>
         ) : activeNews.length === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center">
-            <p className="text-[13px] text-[#8e8e92]">
+          <div className="flex h-full items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center">
+            <p className="text-[13px] text-subtle">
               {!isDemoMode && !hasPositions
                 ? "Ajoutez une position pour suivre ses actualités."
                 : "Aucune actualité récente pour vos actifs."}
@@ -123,7 +123,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex h-[59px] shrink-0 items-center justify-between gap-3 rounded-[12px] px-2.5 transition-colors duration-150 hover:bg-[#1c1c1e]"
+                className="group flex h-[59px] shrink-0 items-center justify-between gap-3 rounded-[12px] px-2.5 transition-colors duration-150 hover:bg-control"
               >
                 {/* Left: Media logo + Title & Source/Date */}
                 <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -135,17 +135,17 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-[#f5f5f5]">
+                    <p className="truncate text-[14px] font-medium text-foreground">
                       {item.title}
                     </p>
-                    <p className="truncate text-[12px] text-[#8e8e92] tabular-nums">
+                    <p className="truncate text-[12px] text-subtle tabular-nums">
                       {item.source} · {item.publishedAt}
                     </p>
                   </div>
                 </div>
 
                 {/* Right: Discrete asset ticker tag */}
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2 py-0.5 text-[11px] font-medium text-[#d4d4d8] tabular-nums">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2 py-0.5 text-[11px] font-medium text-text-soft tabular-nums">
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: item.accentColor }}

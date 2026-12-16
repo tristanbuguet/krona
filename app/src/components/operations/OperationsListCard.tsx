@@ -162,11 +162,11 @@ export function OperationsListCard({
   return (
     <section
       aria-label="Liste des opérations"
-      className="flex flex-col overflow-hidden rounded-[18px] border border-[#2b2b2d] bg-[#121214] min-h-[460px] lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)]"
+      className="flex flex-col overflow-hidden rounded-[18px] border border-line bg-surface min-h-[460px] lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)]"
     >
       {/* Header */}
       <div className="shrink-0 border-b border-white/[0.06] p-5 sm:p-6 pb-4">
-        <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Opérations
         </h2>
 
@@ -175,9 +175,9 @@ export function OperationsListCard({
           data-operations-controls="true"
           className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
         >
-          <div className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[8px] border border-[#2b2b2d] bg-[#161618] px-3 py-2 transition-colors duration-150 focus-within:border-[#424247]">
+          <div className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[8px] border border-line bg-[#161618] px-3 py-2 transition-colors duration-150 focus-within:border-[#424247]">
             <Search
-              className="h-4 w-4 shrink-0 text-[#8e8e92] stroke-[1.75]"
+              className="h-4 w-4 shrink-0 text-subtle stroke-[1.75]"
               aria-hidden="true"
             />
             <input
@@ -186,14 +186,14 @@ export function OperationsListCard({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Rechercher..."
               aria-label="Rechercher une opération"
-              className="w-full bg-transparent text-[13px] text-[#f5f5f5] placeholder:text-[#71717a] focus:outline-none"
+              className="w-full bg-transparent text-[13px] text-foreground placeholder:text-[#71717a] focus:outline-none"
             />
             {searchQuery.length > 0 && (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Effacer la recherche"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[#8e8e92] transition-colors hover:bg-[#1c1c1e] hover:text-[#f5f5f5] cursor-pointer"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-control hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5 stroke-[1.75]" />
               </button>
@@ -211,11 +211,11 @@ export function OperationsListCard({
                 }}
                 aria-expanded={typeMenuOpen}
                 aria-label="Filtrer par type d'opération"
-                className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 <span>{selectedTypeLabel}</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
                     typeMenuOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -226,7 +226,7 @@ export function OperationsListCard({
                   <motion.div
                     {...POPOVER_MOTION}
                     style={{ transformOrigin: "top right" }}
-                    className="absolute left-0 sm:left-auto sm:right-0 z-30 mt-2 w-40 rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                    className="absolute left-0 sm:left-auto sm:right-0 z-30 mt-2 w-40 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
                   >
                     {TYPE_FILTER_OPTIONS.map((opt) => {
                       const isSelected = opt.key === typeFilter;
@@ -240,13 +240,13 @@ export function OperationsListCard({
                           }}
                           className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                             isSelected
-                              ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                              : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                              ? "bg-control font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-control hover:text-foreground"
                           }`}
                         >
                           <span>{opt.label}</span>
                           {isSelected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                           )}
                         </button>
                       );
@@ -266,7 +266,7 @@ export function OperationsListCard({
                 }}
                 aria-expanded={catMenuOpen}
                 aria-label="Filtrer par catégorie"
-                className="flex items-center gap-2 rounded-[8px] bg-[#1c1c1e] px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-[#242428] active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer whitespace-nowrap"
               >
                 {activeCategoryMeta && (
                   <span
@@ -281,7 +281,7 @@ export function OperationsListCard({
                     : "Toutes catégories"}
                 </span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
+                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
                     catMenuOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -292,7 +292,7 @@ export function OperationsListCard({
                   <motion.div
                     {...POPOVER_MOTION}
                     style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-30 mt-2 w-48 rounded-[10px] border border-[#363639] bg-[#141416] p-1 shadow-xl"
+                    className="absolute right-0 z-30 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
                   >
                     <button
                       type="button"
@@ -302,13 +302,13 @@ export function OperationsListCard({
                       }}
                       className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                         selectedCategory === null
-                          ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                          : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                          ? "bg-control font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-control hover:text-foreground"
                       }`}
                     >
                       <span>Toutes catégories</span>
                       {selectedCategory === null && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#02d05c]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
                       )}
                     </button>
 
@@ -325,8 +325,8 @@ export function OperationsListCard({
                           }}
                           className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
                             isSelected
-                              ? "bg-[#1c1c1e] font-medium text-[#f5f5f5]"
-                              : "text-[#a0a0a2] hover:bg-[#1c1c1e] hover:text-[#f5f5f5]"
+                              ? "bg-control font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-control hover:text-foreground"
                           }`}
                         >
                           <span className="flex items-center gap-2 truncate">
@@ -338,7 +338,7 @@ export function OperationsListCard({
                             <span className="truncate">{meta.label}</span>
                           </span>
                           {isSelected && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#02d05c]" />
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-positive" />
                           )}
                         </button>
                       );
@@ -362,15 +362,15 @@ export function OperationsListCard({
               <>
                 <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#262629] bg-[#1b1b1e] text-[#f5f5f5]"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#262629] bg-[#1b1b1e] text-foreground"
                 >
                   <BoursoBankLogo className="h-4 w-4" />
                 </span>
                 <div className="space-y-1">
-                  <p className="text-[14px] font-medium text-[#f5f5f5]">
+                  <p className="text-[14px] font-medium text-foreground">
                     Aucun compte bancaire connecté
                   </p>
-                  <p className="text-[12.5px] text-[#8e8e92]">
+                  <p className="text-[12.5px] text-subtle">
                     Connectez BoursoBank pour importer et catégoriser vos opérations.
                   </p>
                   {bankSyncError && (
@@ -381,19 +381,19 @@ export function OperationsListCard({
                 </div>
               </>
             ) : operations.length === 0 ? (
-              <p className="text-[14px] text-[#a0a0a2]">
+              <p className="text-[14px] text-muted-foreground">
                 Aucune opération enregistrée ce mois-ci.
               </p>
             ) : (
               <>
-                <p className="text-[14px] text-[#a0a0a2]">
+                <p className="text-[14px] text-muted-foreground">
                   Aucune opération ne correspond à ces critères.
                 </p>
                 {hasFilters && (
                   <button
                     type="button"
                     onClick={onResetAllFilters}
-                    className="rounded-[8px] bg-[#1c1c1e] px-3.5 py-1.5 text-[12px] font-medium text-[#f5f5f5] transition-colors duration-150 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+                    className="rounded-[8px] bg-control px-3.5 py-1.5 text-[12px] font-medium text-foreground transition-colors duration-150 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
                   >
                     Réinitialiser les filtres
                   </button>
@@ -408,7 +408,7 @@ export function OperationsListCard({
                 key={`${group.dateIso}-${group.label}`}
                 className={groupIdx === 0 ? "" : "mt-5"}
               >
-                <h3 className="mb-1 text-[12px] font-medium text-[#8e8e92] tabular-nums">
+                <h3 className="mb-1 text-[12px] font-medium text-subtle tabular-nums">
                   {group.label}
                 </h3>
                 <div className="flex flex-col gap-0.5">
@@ -443,14 +443,14 @@ export function OperationsListCard({
                         })}
                         rightPrimaryClassName={
                           op.isExcluded || op.needsReview
-                            ? "text-[#8e8e92]"
+                            ? "text-subtle"
                             : isPositive
-                              ? "text-[#02d05c]"
-                              : "text-[#f5f5f5]"
+                              ? "text-positive"
+                              : "text-foreground"
                         }
                         className={
                           isActive
-                            ? "bg-[#1c1c1e] hover:bg-[#1c1c1e]"
+                            ? "bg-control hover:bg-control"
                             : op.isExcluded
                               ? "opacity-60"
                               : ""
@@ -467,9 +467,9 @@ export function OperationsListCard({
       </div>
 
       {/* Fixed discreet footer summary bar */}
-      <div className="shrink-0 flex items-center justify-between gap-3 border-t border-white/[0.06] bg-[#121214] px-5 sm:px-6 py-3.5">
+      <div className="shrink-0 flex items-center justify-between gap-3 border-t border-white/[0.06] bg-surface px-5 sm:px-6 py-3.5">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-[12px] font-medium text-[#a0a0a2] tabular-nums">
+          <span className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {filteredOperations.length}{" "}
             {filteredOperations.length > 1 ? "opérations" : "opération"}
           </span>
@@ -477,7 +477,7 @@ export function OperationsListCard({
             <button
               type="button"
               onClick={onResetAllFilters}
-              className="text-[12px] font-medium text-[#8e8e92] underline decoration-[#52525b] underline-offset-2 transition-colors hover:text-[#f5f5f5] cursor-pointer"
+              className="text-[12px] font-medium text-subtle underline decoration-[#52525b] underline-offset-2 transition-colors hover:text-foreground cursor-pointer"
             >
               Réinitialiser
             </button>
@@ -485,10 +485,10 @@ export function OperationsListCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 tabular-nums">
-          <span className="text-[12px] text-[#8e8e92]">Total</span>
+          <span className="text-[12px] text-subtle">Total</span>
           <span
             className={`text-[14px] font-medium ${
-              filteredNetTotal > 0 ? "text-[#02d05c]" : "text-[#f5f5f5]"
+              filteredNetTotal > 0 ? "text-positive" : "text-foreground"
             }`}
           >
             {formatEuro(filteredNetTotal, { decimals: 2, signed: true })}

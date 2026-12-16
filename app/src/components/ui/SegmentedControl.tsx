@@ -34,10 +34,10 @@ export function SegmentedControl<T extends string>({
   const activeIndex = options.findIndex((opt) => opt.key === value);
   const surfaceClasses =
     variant === "inset"
-      ? "bg-[#121214]"
+      ? "bg-surface"
       : variant === "surface"
         ? "bg-[#1b1b1e]"
-        : "border border-[#2b2b2d] bg-[#1b1b1e]";
+        : "border border-line bg-[#1b1b1e]";
 
   return (
     <div
@@ -67,8 +67,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.key)}
             className={`relative flex items-center justify-center rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors duration-200 cursor-pointer select-none ${
               isActive
-                ? "text-[#f5f5f5]"
-                : "text-[#a0a0a2] hover:text-[#f5f5f5]"
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {idx > 0 && (

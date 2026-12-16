@@ -76,22 +76,22 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       {/* 1. Patrimoine net */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Wallet className="h-[17px] w-[17px] shrink-0 text-[#ff6908] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <Wallet className="h-[17px] w-[17px] shrink-0 text-negative stroke-[1.75]" />
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Patrimoine net
             </h2>
           </div>
           {patrimoineNet.delta ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#1c1c1e] px-2.5 py-1 text-[13px] font-medium text-[#f5f5f5] tabular-nums">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums">
               <TrendTriangle
                 direction={patrimoineNet.delta.startsWith("-") ? "down" : "up"}
                 className={
                   patrimoineNet.delta.startsWith("-")
-                    ? "h-2 w-2 text-[#ff6908]"
-                    : "h-2 w-2 text-[#02d05c]"
+                    ? "h-2 w-2 text-negative"
+                    : "h-2 w-2 text-positive"
                 }
               />
               {patrimoineNet.delta.replace(/^[+-]/, "")}
@@ -100,10 +100,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(patrimoineNet.value)}
           </p>
-          <p className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]">
+          <p className="h-5 truncate text-[14px] leading-5 text-muted-foreground">
             {patrimoineNet.subtitle}
           </p>
         </div>
@@ -138,7 +138,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                         }}
                         className={`h-[3.5px] w-[3.5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isHighlighted
-                            ? "bg-[#ff6908] group-hover:scale-125 group-hover:brightness-125"
+                            ? "bg-negative group-hover:scale-125 group-hover:brightness-125"
                             : "bg-[#303033] group-hover:bg-[#3e3e44]"
                         }`}
                       />
@@ -152,32 +152,32 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
       </article>
 
       {/* 2. Reste à vivre */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Banknote className="h-[17px] w-[17px] shrink-0 text-[#4566ff] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <Banknote className="h-[17px] w-[17px] shrink-0 text-brand-blue stroke-[1.75]" />
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Reste à vivre
             </h2>
           </div>
           <Link
             href="/operations"
             aria-label="Voir le détail du reste à vivre"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
           >
             <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
           </Link>
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(resteAVivre.value)}
           </p>
           <div className="flex h-5 items-center gap-2 text-[14px] leading-5">
             {resteAVivre.delta ? (
               <span
                 className={`inline-flex shrink-0 items-center gap-1 font-medium tabular-nums ${
-                  resteAVivre.delta.startsWith("-") ? "text-[#ff6908]" : "text-[#02d05c]"
+                  resteAVivre.delta.startsWith("-") ? "text-negative" : "text-positive"
                 }`}
               >
                 <TrendTriangle
@@ -186,7 +186,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 <span>{resteAVivre.delta.replace(/^[+-]/, "")}</span>
               </span>
             ) : null}
-            <span className="truncate text-[#a0a0a2]">{resteAVivre.deltaContext}</span>
+            <span className="truncate text-muted-foreground">{resteAVivre.deltaContext}</span>
           </div>
         </div>
 
@@ -218,7 +218,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                     }}
                     className={`w-[2.5px] origin-bottom rounded-[1px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
                       isHighlighted
-                        ? "bg-[#4566ff] group-hover:brightness-115"
+                        ? "bg-brand-blue group-hover:brightness-115"
                         : "bg-[#303033] group-hover:bg-[#3f3f45]"
                     }`}
                   />
@@ -236,26 +236,26 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
           setIsDepenseHovered(false);
           setHoveredExpenseId(null);
         }}
-        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <CreditCard className="h-[17px] w-[17px] shrink-0 text-[#14a44c] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Dépense
             </h2>
           </div>
           <Link
             href="/operations"
             aria-label="Consulter les dépenses"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
           >
             <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
           </Link>
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatEuro(depense.value)}
           </p>
           <div className="relative h-5 overflow-hidden">
@@ -274,10 +274,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                     style={{ backgroundColor: hoveredExpense.color }}
                     className="h-2 w-2 shrink-0 rounded-full"
                   />
-                  <span className="font-medium text-[#f5f5f5] tabular-nums">
+                  <span className="font-medium text-foreground tabular-nums">
                     {formatEuro(hoveredExpense.spent)}
                   </span>
-                  <span className="truncate text-[#a0a0a2] tabular-nums">
+                  <span className="truncate text-muted-foreground tabular-nums">
                     {hoveredExpense.label} · {hoveredExpense.sharePct} %
                   </span>
                 </motion.div>
@@ -291,11 +291,11 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   {depense.value > 0 || depense.ratioPercent > 0 ? (
-                    <span className="font-medium text-[#f5f5f5] tabular-nums">
+                    <span className="font-medium text-foreground tabular-nums">
                       {depense.ratioPercent} %
                     </span>
                   ) : null}
-                  <span className="truncate text-[#a0a0a2]">{depense.subtitle}</span>
+                  <span className="truncate text-muted-foreground">{depense.subtitle}</span>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -331,7 +331,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={CHART_TRANSITION}
-                className="flex h-full w-full origin-left items-center gap-[3px] bg-[#121214]"
+                className="flex h-full w-full origin-left items-center gap-[3px] bg-surface"
               >
                 {expenseSegments.map((cat) => {
                   const isCatHovered = hoveredExpenseId === cat.id;
@@ -365,8 +365,8 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             style={{ left: `${ceilingMarkerPercent}%` }}
             className={`pointer-events-none absolute top-1/2 z-20 h-[24px] w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_#121214] transition-[left,opacity,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               depense.ratioPercent > rawCeilingPercent
-                ? "bg-[#ff6908]"
-                : "bg-[#f5f5f5]"
+                ? "bg-negative"
+                : "bg-foreground"
             } ${
               isDepenseHovered ? "opacity-65" : "opacity-100"
             }`}
@@ -375,28 +375,28 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
       </article>
 
       {/* 4. Taux d'épargne */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <PieChart className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
-            <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
+            <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Taux d&apos;épargne
             </h2>
           </div>
           <Link
             href="/investments"
             aria-label="Consulter l'épargne et les investissements"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1c1c1e] text-[#a0a0a2] transition-colors duration-200 hover:bg-[#242428] hover:text-[#f5f5f5]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
           >
             <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
           </Link>
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-[#f5f5f5] tabular-nums">
+          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
             {formatPercent(tauxEpargne.value, 1)}
           </p>
-          <p className="h-5 truncate text-[14px] leading-5 text-[#a0a0a2]">
+          <p className="h-5 truncate text-[14px] leading-5 text-muted-foreground">
             {tauxEpargne.subtitle}
           </p>
         </div>

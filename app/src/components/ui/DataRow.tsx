@@ -26,7 +26,7 @@ export function DataRow({
   title,
   subtitle,
   rightPrimary,
-  rightPrimaryClassName = "text-[#f5f5f5]",
+  rightPrimaryClassName = "text-foreground",
   rightSecondary,
   rightSecondaryClassName,
   rightInline = false,
@@ -54,7 +54,7 @@ export function DataRow({
             }
           : undefined
       }
-      className={`group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 hover:bg-[#1c1c1e] ${interactiveClasses} ${className}`}
+      className={`group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 hover:bg-control ${interactiveClasses} ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {iconVariant === "boxed" ? (
@@ -73,11 +73,11 @@ export function DataRow({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium text-[#f5f5f5]">
+          <p className="truncate text-[14px] font-medium text-foreground">
             {title}
           </p>
           {subtitle && (
-            <p className="truncate text-[12px] text-[#8e8e92] tabular-nums">
+            <p className="truncate text-[12px] text-subtle tabular-nums">
               {subtitle}
             </p>
           )}
@@ -116,7 +116,7 @@ export function DataRow({
                   )}
                   {rightSecondary && (
                     <p
-                      className={`text-[11px] mt-0.5 ${rightSecondaryClassName ?? "text-[#8e8e92]"}`}
+                      className={`text-[11px] mt-0.5 ${rightSecondaryClassName ?? "text-subtle"}`}
                     >
                       {rightSecondary}
                     </p>
