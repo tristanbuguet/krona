@@ -14,9 +14,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   Calendar,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -39,7 +41,7 @@ import type {
   InvestmentOrderType,
 } from "@/lib/types";
 
-interface SearchOption {
+export interface OrderAssetPrefill {
   symbol: string;
   name: string;
   isin?: string;
@@ -49,6 +51,8 @@ interface SearchOption {
   defaultEnvelope: InvestmentEnvelope;
   peaEligible?: boolean;
 }
+
+type SearchOption = OrderAssetPrefill;
 
 type ModalTab = "new" | "history";
 type OpenPopover = "envelope" | "assetClass" | "date" | null;
@@ -576,8 +580,10 @@ interface InvestmentOrderModalProps {
   open: boolean;
   orders: InvestmentOrder[];
   quotes: Record<string, MarketQuote>;
+  initialAsset?: OrderAssetPrefill | null;
   onClose: () => void;
   onAddOrder: (order: InvestmentOrder) => void;
+  onUpdateOrder: (order: InvestmentOrder) => void;
   onDeleteOrder: (orderId: string) => void;
 }
 
@@ -585,11 +591,14 @@ export function InvestmentOrderModal({
   open,
   orders,
   quotes,
+  initialAsset = null,
   onClose,
   onAddOrder,
+  onUpdateOrder,
   onDeleteOrder,
 }: InvestmentOrderModalProps) {
   const [tab, setTab] = useState<ModalTab>("new");
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [orderType, setOrderType] = useState<InvestmentOrderType>("buy");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchOption[]>([]);
@@ -608,29 +617,49 @@ export function InvestmentOrderModal({
   const [isFetchingDatePrice, setIsFetchingDatePrice] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
+  const wasOpenRef = useRef(false);
+  const skipDatePriceFetchRef = useRef(false);
 
   useEffect(() => {
-    if (!open) {
+    if (open && !wasOpenRef.current) {
+      setTab("new");
+      setEditingOrderId(null);
+      setOrderType("buy");
+      setSearchQuery("");
+      setOrderDate(new Date().toISOString().slice(0, 10));
+      setInputMode("quantity");
+      setAmountInput("100");
+      setQuantityInput("");
+      setFeesInput("0.00");
+      setHasManualFees(false);
+      setFormError(null);
       setOpenPopover(null);
-      return;
+      skipDatePriceFetchRef.current = false;
+
+      if (initialAsset) {
+        setSelectedAsset(initialAsset);
+        setEnvelope(initialAsset.defaultEnvelope);
+        setAssetClass(initialAsset.assetClass);
+        const live = quotes[initialAsset.symbol]?.priceEur;
+        if (typeof live === "number" && live > 0) {
+          setUnitPriceInput(live.toFixed(2));
+          setReferencePriceEur(live);
+        } else {
+          setUnitPriceInput("");
+          setReferencePriceEur(null);
+        }
+      } else {
+        setSelectedAsset(null);
+        setEnvelope("PEA");
+        setAssetClass("ETF");
+        setUnitPriceInput("");
+        setReferencePriceEur(null);
+      }
+    } else if (!open) {
+      setOpenPopover(null);
     }
-    setTab("new");
-    setOrderType("buy");
-    setSearchQuery("");
-    setSelectedAsset(null);
-    setEnvelope("PEA");
-    setAssetClass("ETF");
-    setOrderDate(new Date().toISOString().slice(0, 10));
-    setInputMode("quantity");
-    setAmountInput("100");
-    setQuantityInput("");
-    setUnitPriceInput("");
-    setFeesInput("0.00");
-    setHasManualFees(false);
-    setReferencePriceEur(null);
-    setFormError(null);
-    setOpenPopover(null);
-  }, [open, orders.length]);
+    wasOpenRef.current = open;
+  }, [open, initialAsset, quotes]);
 
   useEffect(() => {
     if (!open || tab !== "new") return;
@@ -662,6 +691,10 @@ export function InvestmentOrderModal({
   useEffect(() => {
     if (!open || !selectedAsset || orderType === "dividend") return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(orderDate)) return;
+    if (skipDatePriceFetchRef.current) {
+      skipDatePriceFetchRef.current = false;
+      return;
+    }
 
     let cancelled = false;
     const fetchDatePrice = async () => {
@@ -702,7 +735,40 @@ export function InvestmentOrderModal({
     };
   }, [open, selectedAsset, orderDate, orderType, quotes]);
 
+  function handleStartEditOrder(ord: InvestmentOrder) {
+    const cat = findCatalogAssetBySymbol(ord.symbol);
+    skipDatePriceFetchRef.current = true;
+    setEditingOrderId(ord.id);
+    setTab("new");
+    setOrderType(ord.type);
+    setSelectedAsset({
+      symbol: ord.symbol,
+      name: ord.name,
+      isin: ord.isin || cat?.isin,
+      exchange: cat?.exchange || (ord.symbol.endsWith(".PA") ? "Euronext Paris" : "Bourse"),
+      currency: cat?.currency || "EUR",
+      assetClass: ord.assetClass,
+      defaultEnvelope: ord.envelope,
+      peaEligible: cat?.peaEligible ?? ord.envelope === "PEA",
+    });
+    setEnvelope(ord.envelope);
+    setAssetClass(ord.assetClass);
+    setOrderDate(new Date().toISOString().slice(0, 10));
+    const mode = ord.type === "dividend" ? "amount" : ord.inputMode || "quantity";
+    setInputMode(mode);
+    setQuantityInput(String(ord.quantity));
+    setAmountInput(String(Math.round(ord.quantity * ord.unitPriceEur * 100) / 100));
+    setUnitPriceInput(ord.unitPriceEur.toFixed(2));
+    const live = quotes[ord.symbol]?.priceEur;
+    setReferencePriceEur(typeof live === "number" && live > 0 ? live : ord.unitPriceEur);
+    setFeesInput((ord.feesEur || 0).toFixed(2));
+    setHasManualFees(true);
+    setFormError(null);
+    setOpenPopover(null);
+  }
+
   function handleSelectAsset(option: SearchOption) {
+    skipDatePriceFetchRef.current = false;
     const resolvedEnvelope: InvestmentEnvelope = option.peaEligible
       ? "PEA"
       : option.defaultEnvelope;
@@ -818,7 +884,7 @@ export function InvestmentOrderModal({
     }
 
     const order: InvestmentOrder = {
-      id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: editingOrderId || `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       symbol: selectedAsset.symbol.toUpperCase(),
       name: selectedAsset.name,
       ...(selectedAsset.isin ? { isin: selectedAsset.isin } : {}),
@@ -833,6 +899,13 @@ export function InvestmentOrderModal({
       updatedAt: new Date().toISOString(),
     };
 
+    if (editingOrderId) {
+      onUpdateOrder(order);
+      setEditingOrderId(null);
+      setTab("history");
+      return;
+    }
+
     onAddOrder(order);
     onClose();
   }
@@ -844,7 +917,7 @@ export function InvestmentOrderModal({
       ariaLabelledBy="investment-order-modal-title"
       maxWidthClassName="max-w-[540px]"
     >
-      <div className="flex flex-col gap-3.5">
+      <div className="flex h-[585px] max-h-[calc(100dvh-4.5rem)] flex-col gap-3.5">
         <div className="flex shrink-0 items-center justify-between gap-3">
           <h2
             id="investment-order-modal-title"
@@ -857,13 +930,16 @@ export function InvestmentOrderModal({
 
         <SegmentedControl
           options={[
-            { key: "new" as const, label: "Nouvel ordre" },
+            { key: "new" as const, label: editingOrderId ? "Modifier l'ordre" : "Nouvel ordre" },
             { key: "history" as const, label: `Historique (${orders.length})` },
           ]}
           value={tab}
           onChange={(next) => {
             setTab(next);
             setOpenPopover(null);
+            if (next === "history") {
+              setEditingOrderId(null);
+            }
           }}
           ariaLabel="Mode de gestion du portefeuille"
           role="tablist"
@@ -877,7 +953,7 @@ export function InvestmentOrderModal({
             onScroll={() => {
               if (openPopover) setOpenPopover(null);
             }}
-            className="flex max-h-[68vh] flex-col gap-3 overflow-y-auto pr-0.5 no-scrollbar"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5 no-scrollbar"
           >
             {/* Asset picker */}
             <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
@@ -1013,7 +1089,10 @@ export function InvestmentOrderModal({
                     setOpenPopover((prev) => (prev === "date" ? null : "date"))
                   }
                   onClose={() => setOpenPopover(null)}
-                  onChange={setOrderDate}
+                  onChange={(nextDate) => {
+                    skipDatePriceFetchRef.current = false;
+                    setOrderDate(nextDate);
+                  }}
                 />
               </div>
 
@@ -1147,19 +1226,28 @@ export function InvestmentOrderModal({
                 type="submit"
                 className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex shrink-0 items-center gap-1.5`}
               >
-                <Plus className="h-3.5 w-3.5 stroke-[2]" />
-                <span>Enregistrer</span>
+                {editingOrderId ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 stroke-[2]" />
+                    <span>Mettre à jour</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5 stroke-[2]" />
+                    <span>Enregistrer</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col">
             {orders.length === 0 ? (
-              <div className="flex min-h-[160px] items-center justify-center rounded-[14px] border border-[#2b2b2d] bg-[#17171a] px-4 text-center text-[13px] text-[#8e8e92]">
+              <div className="flex flex-1 items-center justify-center rounded-[14px] bg-[#17171a] px-4 text-center text-[13px] text-[#8e8e92]">
                 Aucun ordre enregistré pour le moment.
               </div>
             ) : (
-              <div className={`${SUBCARD_CLASS} flex max-h-[55vh] flex-col divide-y divide-white/[0.06] overflow-y-auto p-1.5 no-scrollbar`}>
+              <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto rounded-[14px] bg-[#17171a] p-1.5 no-scrollbar">
                 {orders.map((ord) => {
                   const total =
                     ord.type === "dividend"
@@ -1181,10 +1269,18 @@ export function InvestmentOrderModal({
                           {formatOrderDateLabel(ord.date)}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2.5 tabular-nums">
-                        <span className="text-[13px] font-medium text-[#f5f5f5]">
+                      <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                        <span className="mr-1 text-[13px] font-medium text-[#f5f5f5]">
                           {formatEuro(total, { decimals: 2 })}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditOrder(ord)}
+                          aria-label={`Modifier l'ordre ${ord.symbol}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8e8e92] transition-colors hover:bg-[#26262c] hover:text-[#f5f5f5] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5 stroke-[1.75]" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => onDeleteOrder(ord.id)}

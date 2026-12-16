@@ -384,19 +384,12 @@ function resolveSubscriptionBrand(name: string): { brandKey: string; accentColor
   return { brandKey: lower, accentColor: CATEGORIES.abonnements.color };
 }
 
-function computeNextPaymentLabel(dateIso: string, isCurrentMonth: boolean): string {
-  const day = Number(dateIso.slice(8, 10));
-  const month = Number(dateIso.slice(5, 7));
-  const year = Number(dateIso.slice(0, 4));
-  if (!Number.isFinite(day) || !Number.isFinite(month) || !Number.isFinite(year)) {
-    return dateIso;
-  }
-  if (!isCurrentMonth) {
-    return `Prélevé le ${formatDayShort(dateIso)}`;
-  }
-  const nextDate = new Date(year, month, day);
-  const nextIso = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  return `Prochain paiement : ${formatDayShort(nextIso)}`;
+function formatPaidSubscriptionLabel(dateIso: string): string {
+  return `Payé le ${formatDayShort(dateIso)}`;
+}
+
+function formatExpectedSubscriptionLabel(dateIso: string): string {
+  return `Prévu le ${formatDayShort(dateIso)}`;
 }
 
 function buildDailyCashflowHistogram(
@@ -1337,7 +1330,7 @@ export function computeHomeData({
     });
   }
 
-  // Abonnements détectés dans les opérations du mois (+ abonnements récurrents à venir issus du mois précédent)
+  // Abonnements détectés dans les opérations du mois + projection des abonnements récurrents des mois précédents
   const subTxList = transactions.filter((tx) => {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
     if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
@@ -1354,37 +1347,41 @@ export function computeHomeData({
         id: tx.id,
         brandKey,
         name: tx.name,
-        nextPayment: computeNextPaymentLabel(tx.date, current.isCurrentMonth),
+        nextPayment: formatPaidSubscriptionLabel(tx.date),
         billingDay,
         amount: round2(Math.abs(tx.amount)),
         accentColor,
+        isProjected: false,
       });
     }
   }
 
-  if (current.isCurrentMonth) {
-    const prevSubTxList = transactions.filter((tx) => {
-      if ((tx.month || tx.date.slice(0, 7)) !== prevKey) return false;
+  const minHistoryMonth = shiftMonthKey(selectedMonth, -2);
+  const historicalSubTxs = transactions
+    .filter((tx) => {
+      const txMonth = tx.month || tx.date.slice(0, 7);
+      if (!txMonth || txMonth >= selectedMonth || txMonth < minHistoryMonth) return false;
       if (tx.amount >= 0 || isTransactionExcluded(tx, settings.exclusionRules)) return false;
       return Boolean(tx.isSubscription);
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  for (const tx of historicalSubTxs) {
+    const normKey = normalizeMatch(tx.name);
+    if (subByName.has(normKey)) continue;
+    const billingDay = Math.max(1, Math.min(current.daysInMonth, Number(tx.date.slice(8, 10)) || 1));
+    const { brandKey, accentColor } = resolveSubscriptionBrand(tx.name);
+    const upcomingDateIso = `${selectedMonth}-${String(billingDay).padStart(2, "0")}`;
+    subByName.set(normKey, {
+      id: `upcoming-${selectedMonth}-${tx.id}`,
+      brandKey,
+      name: tx.name,
+      nextPayment: formatExpectedSubscriptionLabel(upcomingDateIso),
+      billingDay,
+      amount: round2(Math.abs(tx.amount)),
+      accentColor,
+      isProjected: true,
     });
-    for (const tx of prevSubTxList) {
-      const normKey = normalizeMatch(tx.name);
-      if (subByName.has(normKey)) continue;
-      const billingDay = Math.max(1, Math.min(current.daysInMonth, Number(tx.date.slice(8, 10)) || 1));
-      if (billingDay <= current.elapsedDays) continue;
-      const { brandKey, accentColor } = resolveSubscriptionBrand(tx.name);
-      const upcomingDateIso = `${selectedMonth}-${String(billingDay).padStart(2, "0")}`;
-      subByName.set(normKey, {
-        id: `upcoming-${selectedMonth}-${tx.id}`,
-        brandKey,
-        name: tx.name,
-        nextPayment: `Prochain paiement : ${formatDayShort(upcomingDateIso)}`,
-        billingDay,
-        amount: round2(Math.abs(tx.amount)),
-        accentColor,
-      });
-    }
   }
 
   const subItems = Array.from(subByName.values()).sort((a, b) => a.billingDay - b.billingDay);

@@ -62,19 +62,23 @@ test("categorizeLocally classe les sorties culturelles et cinémas dans Loisirs"
   assert.strictEqual(fnacSpectacles.categoryKey, "loisirs");
 });
 
-test("Registre unique des catégories : 9 dépenses (dont Loisirs et Autre) + 1 Revenus", () => {
+test("Registre unique des catégories : dépenses (dont Loisirs, Remboursements, Autre) + Revenus", () => {
   assert.strictEqual(EXPENSE_CATEGORY_KEYS.includes("loisirs"), true);
+  assert.strictEqual(EXPENSE_CATEGORY_KEYS.includes("remboursements"), true);
   assert.strictEqual(EXPENSE_CATEGORY_KEYS.includes("autre"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Loisirs"), true);
+  assert.strictEqual(OFFICIAL_CATEGORIES.includes("Remboursements"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Autre"), true);
   assert.strictEqual(OFFICIAL_CATEGORIES.includes("Revenus"), true);
   assert.strictEqual(CATEGORIES.loisirs.type, "expense");
+  assert.strictEqual(CATEGORIES.remboursements.type, "expense");
   assert.strictEqual(CATEGORIES.revenus.type, "income");
 
   // Rétrocompatibilité des anciens libellés v1
   assert.strictEqual(resolveCategoryKey("Alimentation & Courses"), "courses");
   assert.strictEqual(resolveCategoryKey("Restos & Fast-Food"), "restaurants");
   assert.strictEqual(resolveCategoryKey("Sorties & Soirées"), "loisirs");
+  assert.strictEqual(resolveCategoryKey("Virements proches & Remboursements"), "remboursements");
   assert.strictEqual(resolveCategoryKey("Shopping & Mode"), "shopping");
   assert.strictEqual(resolveCategoryKey("Abonnements & Forfaits"), "abonnements");
   assert.strictEqual(resolveCategoryKey("Santé & Soins"), "sante");
@@ -175,7 +179,7 @@ test("Virements internes vs remboursements à des amis vs avoirs commerçants", 
     assert.strictEqual(cat.isInternalTransfer, true, `categorizeLocally doit exclure : ${label}`);
   }
 
-  // 2. Virements à des amis (jamais exclus automatiquement)
+  // 2. Virements à des amis (classés automatiquement en Remboursements, jamais exclus)
   for (const friendLabel of [
     "VIR INST INES DABERNAT",
     "VIR INST ILAN SARRANTONIO",
@@ -190,7 +194,8 @@ test("Virements internes vs remboursements à des amis vs avoirs commerçants", 
     const cat = categorizeLocally({ label: friendLabel, rawLabel: friendLabel, amount: -25 });
     assert.strictEqual(cat.isInternalTransfer, false);
     assert.strictEqual(Boolean(cat.excludeFromSpending), false);
-    assert.strictEqual(cat.category, "Autre");
+    assert.strictEqual(cat.categoryKey, "remboursements");
+    assert.strictEqual(cat.category, "Remboursements");
   }
 
   // 3. Avoir carte commerçant classé dans sa catégorie de dépense et jamais en Revenus
@@ -219,7 +224,7 @@ test("Virements internes vs remboursements à des amis vs avoirs commerçants", 
   assert.strictEqual(avoirGaleries.categoryKey, "shopping");
 });
 
-test("Pipeline bancaire : virements amis passés à Gemini et apprentissage manuel prioritaire", async () => {
+test("Pipeline bancaire : virements amis classés en Remboursements et apprentissage manuel prioritaire", async () => {
   const aiSeenIds: string[] = [];
   const res1 = await executeBankIngestionPipeline({
     rawTransactions: [
@@ -241,16 +246,18 @@ test("Pipeline bancaire : virements amis passés à Gemini et apprentissage manu
     enableSandboxFallback: false,
     aiCategorizer: async (items) => {
       for (const it of items) aiSeenIds.push(it.id);
-      return new Map([["tx-friend-1", "Restaurants & Sorties"]]);
+      return new Map();
     },
   });
 
-  // Seul le virement ami est passé à Gemini (le virement interne est exclu en amont)
-  assert.deepStrictEqual(aiSeenIds, ["tx-friend-1"]);
+  // Le virement ami est immédiatement classé en Remboursements sans appel IA ni exclusion
+  assert.deepStrictEqual(aiSeenIds, []);
   const friendTx = res1.allMergedTransactions.find((t) => t.id === "tx-friend-1");
   const selfTx = res1.allMergedTransactions.find((t) => t.id === "tx-self-1");
-  assert.strictEqual(friendTx?.type, "Restaurants & Sorties");
+  assert.strictEqual(friendTx?.type, "Remboursements");
+  assert.strictEqual(friendTx?.categoryKey, "remboursements");
   assert.strictEqual(friendTx?.isInternalTransfer, false);
+  assert.strictEqual(Boolean(friendTx?.excludeFromSpending), false);
   assert.strictEqual(selfTx?.isInternalTransfer, true);
 
   // Reclassement manuel en Loisirs -> appris pour les prochains virements à cette amie

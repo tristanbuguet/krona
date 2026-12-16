@@ -93,6 +93,7 @@ interface FinanceContextValue {
   newsError: string | null;
   refreshPortfolioNews: (forceRefresh?: boolean) => Promise<boolean>;
   addInvestmentOrder: (order: InvestmentOrder) => void;
+  updateInvestmentOrder: (order: InvestmentOrder) => void;
   deleteInvestmentOrder: (orderId: string) => void;
   refreshMarketData: () => Promise<void>;
   updateOperation: (
@@ -555,6 +556,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     const nowIso = new Date().toISOString();
     fetch("/api/sync", {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId: DEFAULT_USER_ID,
@@ -572,6 +574,28 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         const next: InvestmentsData = {
           ...prev,
           orders: [order, ...prev.orders].sort((a, b) => {
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            return b.id.localeCompare(a.id);
+          }),
+          deletedOrderIds: (prev.deletedOrderIds || []).filter((id) => id !== order.id),
+        };
+        persistInvestments(next);
+        return next;
+      });
+    },
+    [persistInvestments]
+  );
+
+  const updateInvestmentOrder = useCallback(
+    (order: InvestmentOrder) => {
+      setInvestments((prev) => {
+        const exists = prev.orders.some((o) => o.id === order.id);
+        const nextOrders = exists
+          ? prev.orders.map((o) => (o.id === order.id ? order : o))
+          : [order, ...prev.orders];
+        const next: InvestmentsData = {
+          ...prev,
+          orders: [...nextOrders].sort((a, b) => {
             if (a.date !== b.date) return b.date.localeCompare(a.date);
             return b.id.localeCompare(a.id);
           }),
@@ -1135,6 +1159,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         newsError,
         refreshPortfolioNews,
         addInvestmentOrder,
+        updateInvestmentOrder,
         deleteInvestmentOrder,
         refreshMarketData,
         updateOperation,

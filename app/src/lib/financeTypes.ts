@@ -56,6 +56,7 @@ export interface SubscriptionItem {
   billingDay: number;
   amount: number;
   accentColor: string;
+  isProjected?: boolean;
 }
 
 export interface RecentOperationItem {

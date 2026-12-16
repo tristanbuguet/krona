@@ -15,6 +15,9 @@ import {
 import { KronaSettings, sanitizeSettings } from "./settings";
 import { computeBankRefreshQuota, sanitizeAndDeduplicateTransactions } from "./bankDeduplication";
 import { isCsvTransaction } from "./bankFormatting";
+import { CATEGORIES, resolveCategoryKey } from "./categories";
+import { findLearnedRule, isOutgoingPeerTransfer } from "./categorization";
+import { isInternalTransferCategory } from "./types";
 
 export { sanitizeAndDeduplicateTransactions, type LearningRuleItem, type LearningRuleMap };
 
@@ -284,6 +287,27 @@ export function mergeCloudAndLocalData(
   local: Partial<UserFinancialPayload>,
   cloud: Partial<UserFinancialPayload> | null
 ): UserFinancialPayload {
+  const cloudOverrides = cloud?.operationOverrides || {};
+  const localOverrides = local.operationOverrides || {};
+  const allOverrideIds = new Set([...Object.keys(cloudOverrides), ...Object.keys(localOverrides)]);
+  const mergedOverrides: OperationOverrideMap = {};
+  for (const id of allOverrideIds) {
+    const cOv = cloudOverrides[id];
+    const lOv = localOverrides[id];
+    if (cOv && !lOv) {
+      mergedOverrides[id] = { ...cOv };
+    } else if (lOv && !cOv) {
+      mergedOverrides[id] = { ...lOv };
+    } else if (cOv && lOv) {
+      const cT = Date.parse(cOv.updatedAt || "0") || 0;
+      const lT = Date.parse(lOv.updatedAt || "0") || 0;
+      mergedOverrides[id] = lT >= cT ? { ...lOv } : { ...cOv };
+    }
+  }
+
+  const cloudRulesPre = cloud?.learningRules || cloud?.merchantKnowledge || {};
+  const localRulesPre = local.learningRules || local.merchantKnowledge || {};
+
   const localTxs = Array.isArray(local.transactions) ? local.transactions : [];
   const cloudTxs = cloud && Array.isArray(cloud.transactions) ? cloud.transactions : [];
   const rawMergedTransactions = mergeTransactionsLossless(localTxs, cloudTxs);
@@ -298,6 +322,44 @@ export function mergeCloudAndLocalData(
         excludeFromIncome: true,
       };
     }
+
+    const explicitOverride = mergedOverrides[tx.id];
+    if (
+      explicitOverride?.categoryKey !== "autre" &&
+      resolveCategoryKey(tx.type) === "autre" &&
+      !isInternalTransferCategory(tx.type) &&
+      isOutgoingPeerTransfer({
+        label: tx.name,
+        rawLabel: tx.rawLabel || tx.rawName,
+        counterpartyName: tx.counterpartyName,
+        amount: tx.amount,
+      })
+    ) {
+      const combinedRules = { ...cloudRulesPre, ...localRulesPre };
+      const manualRule = findLearnedRule(
+        tx.name,
+        tx.rawLabel || tx.rawName,
+        combinedRules,
+        tx.amount
+      );
+      const manualKey = manualRule?.categorie ? resolveCategoryKey(manualRule.categorie) : null;
+      if (manualRule?.source === "user_manual" && manualKey === "autre") {
+        return tx;
+      }
+      const targetKey =
+        manualRule?.source === "user_manual" && manualKey ? manualKey : "remboursements";
+      return {
+        ...tx,
+        type: CATEGORIES[targetKey].label,
+        categoryKey: targetKey,
+        isSubscription: targetKey === "abonnements",
+        isRecurring: targetKey === "abonnements",
+        isInternalTransfer: false,
+        excludeFromSpending: false,
+        excludeFromIncome: false,
+      };
+    }
+
     return tx;
   });
 
@@ -496,26 +558,8 @@ export function mergeCloudAndLocalData(
           ? sanitizeSettings(cloudKronaSettings)
           : undefined;
   const resolvedKronaSettingsUpdatedAt = resolvedKronaSettings
-    ? new Date(Math.max(localKronaTs, cloudKronaTs, Date.now())).toISOString()
+    ? new Date(Math.max(localKronaTs, cloudKronaTs)).toISOString()
     : undefined;
-
-  const cloudOverrides = cloud?.operationOverrides || {};
-  const localOverrides = local.operationOverrides || {};
-  const allOverrideIds = new Set([...Object.keys(cloudOverrides), ...Object.keys(localOverrides)]);
-  const mergedOverrides: OperationOverrideMap = {};
-  for (const id of allOverrideIds) {
-    const cOv = cloudOverrides[id];
-    const lOv = localOverrides[id];
-    if (cOv && !lOv) {
-      mergedOverrides[id] = { ...cOv };
-    } else if (lOv && !cOv) {
-      mergedOverrides[id] = { ...lOv };
-    } else if (cOv && lOv) {
-      const cT = Date.parse(cOv.updatedAt || "0") || 0;
-      const lT = Date.parse(lOv.updatedAt || "0") || 0;
-      mergedOverrides[id] = lT >= cT ? { ...lOv } : { ...cOv };
-    }
-  }
 
   const mergedInvestments = mergeInvestmentsData(local.investments, cloud?.investments);
   const nowIso = new Date().toISOString();

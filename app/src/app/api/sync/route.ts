@@ -72,9 +72,29 @@ export async function GET(req: NextRequest) {
           updated_at: string | Date;
         };
 
-        const parsedData = normalizeUserFinancialPayload(
-          (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as UserFinancialPayload
-        );
+        const rawRowData = (
+          typeof row.data === "string" ? JSON.parse(row.data) : row.data
+        ) as UserFinancialPayload;
+        const parsedData = normalizeUserFinancialPayload(rawRowData);
+
+        const rawTxList = Array.isArray(rawRowData?.transactions)
+          ? rawRowData.transactions
+          : [];
+        const hasMigratedCategories = parsedData.transactions.some((tx, idx) => {
+          const prev = rawTxList[idx];
+          return (
+            prev &&
+            prev.id === tx.id &&
+            (prev.type !== tx.type ||
+              Boolean(prev.isInternalTransfer) !== Boolean(tx.isInternalTransfer))
+          );
+        });
+        if (hasMigratedCategories) {
+          await sql.query(
+            `UPDATE user_sync SET data = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2;`,
+            [JSON.stringify(parsedData), userId]
+          );
+        }
 
         const updatedAt =
           row.updated_at instanceof Date
@@ -119,6 +139,25 @@ export async function GET(req: NextRequest) {
     const normalizedPayload = rawUserPayload
       ? normalizeUserFinancialPayload(rawUserPayload)
       : null;
+
+    if (normalizedPayload && rawUserPayload) {
+      const rawTxList = Array.isArray(rawUserPayload.transactions)
+        ? rawUserPayload.transactions
+        : [];
+      const hasMigratedLocal = normalizedPayload.transactions.some((tx, idx) => {
+        const prev = rawTxList[idx];
+        return (
+          prev &&
+          prev.id === tx.id &&
+          (prev.type !== tx.type ||
+            Boolean(prev.isInternalTransfer) !== Boolean(tx.isInternalTransfer))
+        );
+      });
+      if (hasMigratedLocal) {
+        store[userId] = normalizedPayload;
+        writeLocalCloudStore(store);
+      }
+    }
 
     if (!normalizedPayload) {
       return NextResponse.json(
@@ -201,6 +240,28 @@ export async function POST(req: NextRequest) {
     const mode = body?.mode === "overwrite" ? "overwrite" : "merge";
     const sql = getSql();
 
+    const isPartialDomainUpdate = Boolean(
+      mode !== "overwrite" &&
+      !Array.isArray(rawIncoming.transactions) &&
+      !Array.isArray(rawIncoming.accounts) &&
+      (rawIncoming.kronaSettings ||
+        rawIncoming.investments ||
+        rawIncoming.learningRules ||
+        rawIncoming.operationOverrides)
+    );
+
+    const serverNowIso = new Date().toISOString();
+    const effectiveIncoming: Partial<UserFinancialPayload> = isPartialDomainUpdate
+      ? {
+          ...rawIncoming,
+          ...(rawIncoming.kronaSettings
+            ? { kronaSettingsUpdatedAt: serverNowIso }
+            : {}),
+          updatedAt: serverNowIso,
+          lastUpdated: serverNowIso,
+        }
+      : rawIncoming;
+
     if (sql) {
       await ensureUserSyncTable(sql);
 
@@ -216,16 +277,16 @@ export async function POST(req: NextRequest) {
         ) as Partial<UserFinancialPayload>;
       }
 
-      // Vérification d'obsolescence : l'app ne doit jamais envoyer une copie locale obsolète
-      // vers Neon en écrasant les données propres issues d'un nettoyage ou d'une synchronisation.
+      // Vérification d'obsolescence : s'applique uniquement aux snapshots complets (pas aux mutations ciblées Paramètres/Ordres)
       const cloudTime = existingCloudData?.updatedAt || existingCloudData?.lastUpdated
         ? Date.parse(existingCloudData.updatedAt || existingCloudData.lastUpdated || "0")
         : 0;
-      const localTime = rawIncoming?.updatedAt || rawIncoming?.lastUpdated
-        ? Date.parse(rawIncoming.updatedAt || rawIncoming.lastUpdated || "0")
+      const localTime = effectiveIncoming?.updatedAt || effectiveIncoming?.lastUpdated
+        ? Date.parse(effectiveIncoming.updatedAt || effectiveIncoming.lastUpdated || "0")
         : 0;
 
       const isLocalObsolete = Boolean(
+        !isPartialDomainUpdate &&
         existingCloudData &&
         cloudTime > 0 &&
         localTime > 0 &&
@@ -241,8 +302,8 @@ export async function POST(req: NextRequest) {
       } else {
         finalPayload =
           mode === "overwrite"
-            ? normalizeUserFinancialPayload(rawIncoming)
-            : mergeCloudAndLocalData(rawIncoming, existingCloudData);
+            ? normalizeUserFinancialPayload(effectiveIncoming)
+            : mergeCloudAndLocalData(effectiveIncoming, existingCloudData);
 
         // Assainit et déduplique systématiquement avant écriture dans Neon
         finalPayload.transactions = sanitizeAndDeduplicateTransactions(finalPayload.transactions);
@@ -291,6 +352,7 @@ export async function POST(req: NextRequest) {
       : 0;
 
     const isLocalObsoleteLocal = Boolean(
+      !isPartialDomainUpdate &&
       existingCloud &&
       cloudTimeLocal > 0 &&
       localTimeLocal > 0 &&
@@ -304,8 +366,8 @@ export async function POST(req: NextRequest) {
     } else {
       finalPayload =
         mode === "overwrite"
-          ? normalizeUserFinancialPayload(rawIncoming)
-          : mergeCloudAndLocalData(rawIncoming, existingCloud);
+          ? normalizeUserFinancialPayload(effectiveIncoming)
+          : mergeCloudAndLocalData(effectiveIncoming, existingCloud);
 
       finalPayload.transactions = sanitizeAndDeduplicateTransactions(finalPayload.transactions);
       store[userId] = finalPayload;
@@ -323,6 +385,8 @@ export async function POST(req: NextRequest) {
         accounts: finalPayload.accounts,
         investments: finalPayload.investments || null,
         settings: finalPayload.settings,
+        kronaSettings: finalPayload.kronaSettings || finalPayload.settings?.kronaSettings || null,
+        operationOverrides: finalPayload.operationOverrides || {},
         learningRules: finalPayload.learningRules,
         lastUpdated: finalPayload.lastUpdated,
         syncedAt: finalPayload.updatedAt,

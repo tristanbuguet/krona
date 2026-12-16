@@ -1,5 +1,6 @@
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   HeartPulse,
   Home,
   type LucideIcon,
@@ -21,6 +22,7 @@ export type CategoryKey =
   | "shopping"
   | "sante"
   | "loisirs"
+  | "remboursements"
   | "autre"
   | "revenus";
 
@@ -100,6 +102,14 @@ export const CATEGORIES: Record<CategoryKey, CategoryDefinition> = {
     type: "expense",
     icon: Ticket,
   },
+  remboursements: {
+    key: "remboursements",
+    label: "Remboursements",
+    color: "#ec4899",
+    textColor: "#f5f5f5",
+    type: "expense",
+    icon: ArrowLeftRight,
+  },
   autre: {
     key: "autre",
     label: "Autre",
@@ -127,6 +137,7 @@ export const EXPENSE_CATEGORY_KEYS: CategoryKey[] = [
   "shopping",
   "sante",
   "loisirs",
+  "remboursements",
   "autre",
 ];
 
@@ -146,6 +157,7 @@ export const OFFICIAL_CATEGORIES = [
   "Shopping",
   "Santé",
   "Loisirs",
+  "Remboursements",
   "Autre",
   "Revenus",
 ] as const;
@@ -182,8 +194,10 @@ const LEGACY_AND_ALIAS_TO_KEY: Record<string, CategoryKey> = {
   "sorties & soirees": "loisirs",
   revenus: "revenus",
   "revenus & aides": "revenus",
+  remboursements: "remboursements",
+  remboursement: "remboursements",
   autre: "autre",
-  "virements proches & remboursements": "autre",
+  "virements proches & remboursements": "remboursements",
   "epargne & tresorerie": "autre",
   "virement interne": "autre",
   regularisation: "autre",
@@ -238,6 +252,9 @@ export function resolveCategoryKey(raw?: string | null): CategoryKey {
     slug.includes("culture")
   ) {
     return "loisirs";
+  }
+  if (slug.includes("rembours")) {
+    return "remboursements";
   }
   if (slug.includes("revenu") || slug.includes("salair") || slug.includes("aide") || slug.includes("caf")) {
     return "revenus";

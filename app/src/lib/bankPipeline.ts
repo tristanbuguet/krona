@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { categorizeLocally, findLearnedRule, normalizeText, cleanMerchantName } from "./categorization";
+import { categorizeLocally, findLearnedRule, isOutgoingPeerTransfer, normalizeText, cleanMerchantName } from "./categorization";
 import {
   CATEGORIES,
   OFFICIAL_CATEGORIES,
@@ -90,13 +90,14 @@ Règles comptables impératives (sens DEBIT / CREDIT) :
 - Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus".
 - Les remboursements de santé (CPAM, Ameli, Sécurité sociale, mutuelle) doivent être classés en "Santé" (jamais en "Revenus").
 - Les avoirs et remboursements commerçants en CREDIT (ex. "AVOIR ...", "REMBOURSEMENT ...", Zara, Amazon, Fnac, SNCF, Uber, Sephora, etc.) doivent OBLIGATOIREMENT être classés dans leur catégorie de dépense correspondante ("Shopping", "Transports", "Courses", "Restaurants & Sorties", "Logement", "Loisirs", "Santé", "Abonnements") et JAMAIS en "Revenus" (utilise "Autre" uniquement si l'enseigne est impossible à identifier).
-- Les virements émis en DEBIT vers une personne physique / un ami ("VIR INST ...", "VIR SEPA ...", ex. remboursement entre amis) sont des dépenses réelles : classe-les par défaut dans "Restaurants & Sorties" ou "Autre" (en respectant en priorité les préférences apprises de l'utilisateur si ce contact a déjà été reclassé).
+- Les virements émis en DEBIT vers une personne physique / un ami ("VIR INST ...", "VIR SEPA ...", ex. Inès Dabernat, Romain Nollinger, Ilan Sarrantonio — hors virements internes vers Tristan Buguet) sont des dépenses réelles : classe-les obligatoirement dans "Remboursements" (en respectant en priorité les préférences apprises de l'utilisateur si ce contact a déjà été reclassé).
 - Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches ou ventes Leboncoin/Vinted en CREDIT doivent être classés en "Autre" (jamais en "Revenus").
 - Seuls les salaires employeur, primes/paies, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus".
 
 Règles d'association expertes :
 - Supermarchés, hypermarchés, épiceries, supérettes, Picard, Monoprix, Coccinelle, U Express, Franprix, Carrefour, Leclerc, Lidl, Auchan, Intermarché, boulangeries -> "Courses"
-- Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks, remboursements entre amis (VIR INST / VIR SEPA à un particulier) -> "Restaurants & Sorties"
+- Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks -> "Restaurants & Sorties"
+- Virements émis vers des particuliers / amis (VIR INST / VIR SEPA à une personne physique, hors virements internes) -> "Remboursements"
 - Cinémas, théâtres, spectacles, billetterie, Shotgun, concerts, musées, parcs, escape game, activités de loisirs -> "Loisirs"
 - Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT ou avoir), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping"
 - Train, RATP, métro, SNCF, Navigo, Imagine R, TER, TGV, avion, péages, parkings, carburant, stations Total/BP/Shell, Uber, Bolt, taxi, trottinettes -> "Transports"
@@ -939,7 +940,15 @@ export async function recategorizeOrphanBankTransactions({
   for (let i = 0; i < updatedTransactions.length; i++) {
     const tx = updatedTransactions[i];
     const isBank = tx.source === "bank" || tx.id.startsWith("eb_");
-    if (isBank && tx.type === "Autre" && !tx.isInternalTransfer) {
+    const isLegacyPeerTransfer =
+      tx.type === "Autre" &&
+      isOutgoingPeerTransfer({
+        label: tx.name,
+        rawLabel: tx.rawLabel || tx.rawName,
+        counterpartyName: tx.counterpartyName,
+        amount: tx.amount,
+      });
+    if (isBank && tx.type === "Autre" && (!tx.isInternalTransfer || isLegacyPeerTransfer)) {
       const cleaned = cleanOpenBankingMerchantLabel(tx.rawName || tx.name, true) || tx.name;
       const matchedRule = findLearnedRule(
         cleaned,

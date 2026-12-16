@@ -195,7 +195,7 @@ export function CategoryBreakdownCard({
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div
                       aria-hidden="true"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
                     >
                       <CategoryBadgeIcon
                         categoryKey={cat.key}

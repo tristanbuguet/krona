@@ -37,6 +37,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<KronaSettings>(DEFAULT_SETTINGS);
   const [isHydrated, setIsHydrated] = useState(false);
   const syncTimerRef = useRef<number | null>(null);
+  const pendingSyncRef = useRef<{ settings: KronaSettings; updatedAt: string } | null>(null);
   const hasUserModifiedRef = useRef(false);
 
   useEffect(() => {
@@ -140,40 +141,67 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const persistSettingsToServer = useCallback((nextSettings: KronaSettings) => {
+  const flushPendingSettingsSync = useCallback(() => {
     if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
     }
-    const nowIso = new Date().toISOString();
-    try {
-      window.localStorage.setItem(SETTINGS_UPDATED_AT_KEY, nowIso);
-    } catch {
-      // Ignore storage errors
-    }
+    const pending = pendingSyncRef.current;
+    if (!pending) return;
+    pendingSyncRef.current = null;
 
-    syncTimerRef.current = window.setTimeout(() => {
-      fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: DEFAULT_USER_ID,
-          kronaSettings: nextSettings,
-          kronaSettingsUpdatedAt: nowIso,
-          updatedAt: nowIso,
-        }),
-      }).catch(() => {
-        // Ignore transient network errors
-      });
-    }, 450);
+    fetch("/api/sync", {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: DEFAULT_USER_ID,
+        kronaSettings: pending.settings,
+        kronaSettingsUpdatedAt: pending.updatedAt,
+        updatedAt: pending.updatedAt,
+      }),
+    }).catch(() => {
+      // Ignore transient network errors
+    });
   }, []);
 
-  useEffect(() => {
-    return () => {
+  const persistSettingsToServer = useCallback(
+    (nextSettings: KronaSettings) => {
       if (syncTimerRef.current !== null) {
         window.clearTimeout(syncTimerRef.current);
       }
+      const nowIso = new Date().toISOString();
+      try {
+        window.localStorage.setItem(SETTINGS_UPDATED_AT_KEY, nowIso);
+      } catch {
+        // Ignore storage errors
+      }
+
+      pendingSyncRef.current = { settings: nextSettings, updatedAt: nowIso };
+      syncTimerRef.current = window.setTimeout(() => {
+        flushPendingSettingsSync();
+      }, 150);
+    },
+    [flushPendingSettingsSync]
+  );
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      flushPendingSettingsSync();
     };
-  }, []);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushPendingSettingsSync();
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      flushPendingSettingsSync();
+    };
+  }, [flushPendingSettingsSync]);
 
   const updateSettings = useCallback(
     (

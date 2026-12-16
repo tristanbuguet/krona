@@ -150,7 +150,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                       {hoveredDaySubs.map((s) => s.name).join(", ")}
                     </span>
                     <span className="shrink-0 text-[#a0a0a2]">
-                      · {hoveredDayDateLabel} ·{" "}
+                      · {hoveredDaySubs.every((s) => s.isProjected) ? "Prévu le" : "Payé le"}{" "}
+                      {hoveredDayDateLabel} ·{" "}
                       {formatEuro(hoveredDayTotal, { decimals: 2 })}
                     </span>
                   </motion.div>
@@ -294,6 +295,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                     }
 
                     const primarySub = daySubs![0];
+                    const isProjectedDay = daySubs!.every((s) => Boolean(s.isProjected));
+                    const isSettledPaid = !isProjectedDay;
                     const extraCount = daySubs!.length - 1;
                     const dayLabel = formatDayShort(
                       `${data.key}-${String(dayNum).padStart(2, "0")}`
@@ -305,7 +308,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         key={`day-${dayNum}`}
                         type="button"
                         aria-current={isToday ? "date" : undefined}
-                        aria-label={`${daySubs!.map((s) => s.name).join(", ")} · ${dayLabel} · ${formatEuro(dayTotal, { decimals: 2 })}`}
+                        aria-label={`${daySubs!.map((s) => s.name).join(", ")} · ${isProjectedDay ? "Prévu le" : "Payé le"} ${dayLabel} · ${formatEuro(dayTotal, { decimals: 2 })}`}
                         onMouseEnter={() => setHoveredSubDay(dayNum)}
                         onFocus={() => setHoveredSubDay(dayNum)}
                         onBlur={() => setHoveredSubDay(null)}
@@ -314,20 +317,20 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                             ? isHovered
                               ? "bg-[#2a2a33]"
                               : "bg-[#23232b]"
-                            : isPast
+                            : isSettledPaid
                               ? isHovered
                                 ? "bg-[#1e1e23]"
                                 : "bg-[#161619]"
                               : isHovered
-                                ? "bg-[#31313c]"
-                                : "bg-[#26262f]"
+                                ? "border border-dashed border-white/[0.18] bg-[#2e2e38]"
+                                : "border border-dashed border-white/[0.12] bg-[#23232c]"
                         }`}
                       >
                         <span
                           className={`shrink-0 text-[11px] leading-none tabular-nums ${
                             isToday
                               ? "inline-flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#f5f5f5] font-semibold text-[#121214]"
-                              : isPast
+                              : isSettledPaid
                                 ? "text-[#5f5f67]"
                                 : "font-semibold text-[#f5f5f5]"
                           }`}
@@ -337,10 +340,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
 
                         <span
                           className={`flex shrink-0 items-center justify-center transition-opacity duration-150 ${
-                            isPast
+                            isSettledPaid
                               ? isHovered
                                 ? "opacity-85"
-                                : "opacity-40 grayscale-[35%]"
+                                : "opacity-45 grayscale-[35%]"
                               : "opacity-100"
                           }`}
                         >

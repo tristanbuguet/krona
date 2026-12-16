@@ -465,4 +465,79 @@ test("Scénario 5 : Persistance et fusion des comptes bancaires (masquage isHidd
   assert.strictEqual(merged.accounts[0].initialBalance, 1500);
 });
 
+test("Scénario 6 : Reclassement immédiat des virements proches Autre·Exclu vers Remboursements et sync partielle tolérante au décalage d'horloge", async () => {
+  const testUserId = "user-scenario-6-peer-migration";
+
+  const seeded = normalizeUserFinancialPayload({
+    transactions: [
+      {
+        id: "tx-legacy-peer-1",
+        name: "Inès Dabernat",
+        rawName: "VIR INST INES DABERNAT",
+        rawLabel: "VIR INST INES DABERNAT",
+        type: "Autre",
+        categoryKey: "autre",
+        amount: -32.5,
+        date: "2026-12-08",
+        month: "2026-12",
+        isInternalTransfer: true,
+        excludeFromSpending: true,
+        excludeFromIncome: true,
+      },
+      {
+        id: "tx-legacy-self-1",
+        name: "Tristan Buguet",
+        rawName: "VIR SEPA TRISTAN BUGUET",
+        rawLabel: "VIR SEPA TRISTAN BUGUET",
+        type: "Autre",
+        categoryKey: "autre",
+        amount: -150,
+        date: "2026-12-08",
+        month: "2026-12",
+        isInternalTransfer: true,
+        excludeFromSpending: true,
+        excludeFromIncome: true,
+      },
+    ],
+  });
+
+  const peer = seeded.transactions.find((t) => t.id === "tx-legacy-peer-1");
+  const self = seeded.transactions.find((t) => t.id === "tx-legacy-self-1");
+  assert.strictEqual(peer?.type, "Remboursements");
+  assert.strictEqual(peer?.categoryKey, "remboursements");
+  assert.strictEqual(peer?.isInternalTransfer, false);
+  assert.strictEqual(peer?.excludeFromSpending, false);
+  assert.strictEqual(self?.isInternalTransfer, true);
+
+  // Sauvegarde initiale avec timestamp serveur futur
+  const futureIso = new Date(Date.now() + 60_000).toISOString();
+  await POST(
+    new NextRequest("http://localhost:3000/api/sync", {
+      method: "POST",
+      body: JSON.stringify({
+        userId: testUserId,
+        data: { ...seeded, updatedAt: futureIso, lastUpdated: futureIso },
+        mode: "overwrite",
+      }),
+    })
+  );
+
+  // Mise à jour partielle Paramètres avec horloge client légèrement en retard
+  const pastIso = new Date(Date.now() - 10_000).toISOString();
+  const patchRes = await POST(
+    new NextRequest("http://localhost:3000/api/sync", {
+      method: "POST",
+      body: JSON.stringify({
+        userId: testUserId,
+        kronaSettings: { monthlyDcaGoal: 450 },
+        kronaSettingsUpdatedAt: pastIso,
+        updatedAt: pastIso,
+      }),
+    })
+  );
+  const patchJson = await patchRes.json();
+  assert.strictEqual(patchRes.status, 200);
+  assert.strictEqual(patchJson.kronaSettings?.monthlyDcaGoal, 450);
+});
+
 

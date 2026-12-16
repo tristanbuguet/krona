@@ -8,6 +8,7 @@ import { buildFullWidthSparkline } from "@/lib/svgCharts";
 import type {
   EnvelopeFilterKey,
   InvestmentsComputedData,
+  PositionItem,
 } from "@/lib/financeTypes";
 import { PositionBrandIcon } from "./PositionBrandIcon";
 import { CHART_SWEEP_CLIP, POPOVER_MOTION } from "@/lib/chartMotion";
@@ -19,6 +20,7 @@ interface PositionsCardProps {
   isLoadingMarket?: boolean;
   marketError?: string | null;
   onManagePositions?: () => void;
+  onSelectPosition?: (position: PositionItem) => void;
 }
 
 export function PositionsCard({
@@ -26,6 +28,7 @@ export function PositionsCard({
   isLoadingMarket = false,
   marketError = null,
   onManagePositions,
+  onSelectPosition,
 }: PositionsCardProps) {
   const sparkIdPrefix = useId();
   const [envelope, setEnvelope] = useState<EnvelopeFilterKey>("all");
@@ -223,8 +226,30 @@ export function PositionsCard({
             return (
               <article
                 key={pos.id}
+                onClick={onSelectPosition ? () => onSelectPosition(pos) : undefined}
+                role={onSelectPosition ? "button" : undefined}
+                tabIndex={onSelectPosition ? 0 : undefined}
+                aria-label={
+                  onSelectPosition
+                    ? `Renforcer ou gérer ${pos.name} (${pos.ticker})`
+                    : undefined
+                }
+                onKeyDown={
+                  onSelectPosition
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelectPosition(pos);
+                        }
+                      }
+                    : undefined
+                }
                 className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
                   isSixMode ? "gap-2 p-3" : "gap-2.5 p-4"
+                } ${
+                  onSelectPosition
+                    ? "cursor-pointer active:scale-[0.99]"
+                    : ""
                 }`}
               >
                 {/* Top: Logo + Name + Ticker/Envelope on left, Portfolio weight on right */}
