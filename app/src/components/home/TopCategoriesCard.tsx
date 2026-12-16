@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { formatEuro } from "@/lib/format";
 import type { AccountFilterKey, HomeComputedData } from "@/lib/financeTypes";
-import { CHART_TRANSITION, POPOVER_MOTION } from "@/lib/chartMotion";
+import { CHART_TRANSITION } from "@/lib/chartMotion";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { useSettings } from "@/components/SettingsProvider";
 
 interface TopCategoriesCardProps {
@@ -16,22 +16,10 @@ interface TopCategoriesCardProps {
 export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   const { settings } = useSettings();
   const [account, setAccount] = useState<AccountFilterKey>("all");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   const alertThreshold = settings.categoryAlertThreshold;
   const alertLineBottom = Math.min(95, Math.max(8, alertThreshold));
-
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
 
   const accountOptions = data.accountOptions;
   const effectiveAccount = data.categoriesByAccount[account] ? account : "all";
@@ -42,9 +30,6 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
     hoveredId !== null
       ? categories.find((cat) => cat.id === hoveredId) ?? null
       : null;
-  const selectedAccountLabel =
-    accountOptions.find((opt) => opt.key === effectiveAccount)?.label ??
-    "Tous les comptes";
 
   return (
     <section
@@ -97,55 +82,12 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
         </div>
 
         {/* Account dropdown */}
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
-          >
-            <span>{selectedAccountLabel}</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
-                menuOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                {...POPOVER_MOTION}
-                style={{ transformOrigin: "top right" }}
-                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
-              >
-                {accountOptions.map((opt) => {
-                  const isSelected = opt.key === effectiveAccount;
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => {
-                        setAccount(opt.key);
-                        setMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                        isSelected
-                          ? "bg-control font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-control hover:text-foreground"
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                      )}
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <Dropdown
+          ariaLabel="Filtrer par compte"
+          options={accountOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
+          value={effectiveAccount}
+          onChange={(key) => setAccount(key as AccountFilterKey)}
+        />
       </div>
 
       {/* Category Share Columns (stretches to fill all available height) */}
@@ -188,7 +130,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                     key={cat.id}
                     onMouseEnter={() => setHoveredId(cat.id)}
                     onMouseLeave={() => setHoveredId(null)}
-                    className="relative flex h-full flex-col justify-end overflow-visible rounded-[10px] cursor-pointer"
+                    className="relative flex h-full flex-col justify-end overflow-visible rounded-[10px]"
                   >
                     {/* Diagonal hatched lines filling the track behind the bar */}
                     <div

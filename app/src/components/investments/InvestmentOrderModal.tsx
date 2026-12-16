@@ -520,7 +520,6 @@ export function InvestmentOrderModal({
                     setHasManualFees(false);
                   }}
                   ariaLabel="Type d'opération"
-                  variant="inset"
                 />
               </div>
 
@@ -537,7 +536,6 @@ export function InvestmentOrderModal({
                     value={effectiveBuyKind}
                     onChange={setBuyKind}
                     ariaLabel="Nature de l'achat"
-                    variant="inset"
                   />
                 </div>
               )}
@@ -603,7 +601,6 @@ export function InvestmentOrderModal({
                       value={inputMode}
                       onChange={setInputMode}
                       ariaLabel="Mode de saisie de l'ordre"
-                      variant="inset"
                     />
                   </div>
                 )}

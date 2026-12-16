@@ -16,7 +16,6 @@ interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
   role?: "group" | "tablist";
   fullWidth?: boolean;
-  variant?: "default" | "inset" | "surface";
   className?: string;
 }
 
@@ -27,17 +26,13 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   role = "group",
   fullWidth = false,
-  variant = "default",
   className = "",
 }: SegmentedControlProps<T>) {
   const instanceId = useId();
   const activeIndex = options.findIndex((opt) => opt.key === value);
-  const surfaceClasses =
-    variant === "inset"
-      ? "bg-surface"
-      : variant === "surface"
-        ? "bg-[#1b1b1e]"
-        : "border border-line bg-[#1b1b1e]";
+  // Un seul rendu partout : piste légèrement éclaircie (même contraste sur une carte ou un
+  // sous-bloc), sans bordure, élément actif en #2e2e34.
+  const surfaceClasses = "bg-white/[0.045]";
 
   return (
     <div

@@ -100,3 +100,34 @@ input[type="number"] {
     transparent 9px
   );
 }
+
+/* Curseur Krona (components/ui/Slider.tsx) */
+.krona-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0);
+  transition: box-shadow 200ms ease-out, transform 200ms ease-out;
+}
+.krona-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--foreground);
+  transition: box-shadow 200ms ease-out, transform 200ms ease-out;
+}
+.krona-slider:hover::-webkit-slider-thumb,
+.krona-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.1);
+}
+.krona-slider:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+.krona-slider:hover::-moz-range-thumb,
+.krona-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.1);
+}

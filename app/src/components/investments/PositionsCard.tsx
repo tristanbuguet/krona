@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";
 import { buildFullWidthSparkline } from "@/lib/svgCharts";
 import type {
@@ -11,7 +11,8 @@ import type {
   PositionItem,
 } from "@/lib/financeTypes";
 import { PositionBrandIcon } from "./PositionBrandIcon";
-import { CHART_SWEEP_CLIP, POPOVER_MOTION } from "@/lib/chartMotion";
+import { CHART_SWEEP_CLIP } from "@/lib/chartMotion";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
@@ -32,27 +33,7 @@ export function PositionsCard({
 }: PositionsCardProps) {
   const sparkIdPrefix = useId();
   const [envelope, setEnvelope] = useState<EnvelopeFilterKey>("all");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, []);
 
   const envelopeOptions = data.envelopeOptions;
   const effectiveEnvelope = envelopeOptions.some((opt) => opt.key === envelope)
@@ -84,9 +65,6 @@ export function PositionsCard({
     [filteredPositions]
   );
 
-  const selectedLabel =
-    envelopeOptions.find((opt) => opt.key === effectiveEnvelope)?.label ??
-    "Tous";
 
   const count = filteredPositions.length;
   const isSixMode = count >= 5 && count <= 6;
@@ -118,55 +96,12 @@ export function PositionsCard({
 
         {/* Envelope filter dropdown + discreet Manage/Add button */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
-          >
-            <span>{selectedLabel}</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
-                menuOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                {...POPOVER_MOTION}
-                style={{ transformOrigin: "top right" }}
-                className="absolute right-0 z-20 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
-              >
-                {envelopeOptions.map((opt) => {
-                  const isSelected = opt.key === effectiveEnvelope;
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => {
-                        setEnvelope(opt.key);
-                        setMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                        isSelected
-                          ? "bg-control font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-control hover:text-foreground"
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                      )}
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
-          </div>
+          <Dropdown
+            ariaLabel="Filtrer par enveloppe"
+            options={envelopeOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
+            value={effectiveEnvelope}
+            onChange={(key) => setEnvelope(key as EnvelopeFilterKey)}
+          />
 
           {onManagePositions && (
             <button

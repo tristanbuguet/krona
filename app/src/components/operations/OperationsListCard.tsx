@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Search, X } from "lucide-react";
+import { useMemo } from "react";
+import { Search, X } from "lucide-react";
 import { formatEuro } from "@/lib/format";
 import {
   ALL_CATEGORY_KEYS,
@@ -16,7 +15,7 @@ import {
   BoursoBankLogo,
   CategoryBadgeIcon,
 } from "@/components/home/BrandAndCategoryIcons";
-import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { Dropdown } from "@/components/ui/Dropdown";
 
 export type OperationTypeFilter = "all" | "expenses" | "income";
 
@@ -63,34 +62,6 @@ export function OperationsListCard({
   onSelectOperation,
   onListScroll,
 }: OperationsListCardProps) {
-  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
-  const [catMenuOpen, setCatMenuOpen] = useState(false);
-  const typeMenuRef = useRef<HTMLDivElement>(null);
-  const catMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleOutsideClick(e: MouseEvent) {
-      const target = e.target as Node;
-      if (typeMenuRef.current && !typeMenuRef.current.contains(target)) {
-        setTypeMenuOpen(false);
-      }
-      if (catMenuRef.current && !catMenuRef.current.contains(target)) {
-        setCatMenuOpen(false);
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setTypeMenuOpen(false);
-        setCatMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, []);
 
   const filteredOperations = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -149,11 +120,6 @@ export function OperationsListCard({
     return groups;
   }, [filteredOperations]);
 
-  const selectedTypeLabel =
-    TYPE_FILTER_OPTIONS.find((opt) => opt.key === typeFilter)?.label ?? "Tout";
-  const activeCategoryMeta = selectedCategory
-    ? CATEGORIES[selectedCategory]
-    : null;
   const hasFilters =
     selectedCategory !== null ||
     searchQuery.trim().length > 0 ||
@@ -201,152 +167,26 @@ export function OperationsListCard({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Type dropdown */}
-            <div className="relative" ref={typeMenuRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setTypeMenuOpen((prev) => !prev);
-                  setCatMenuOpen(false);
-                }}
-                aria-expanded={typeMenuOpen}
-                aria-label="Filtrer par type d'opération"
-                className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              >
-                <span>{selectedTypeLabel}</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
-                    typeMenuOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              <AnimatePresence>
-                {typeMenuOpen && (
-                  <motion.div
-                    {...POPOVER_MOTION}
-                    style={{ transformOrigin: "top right" }}
-                    className="absolute left-0 sm:left-auto sm:right-0 z-30 mt-2 w-40 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
-                  >
-                    {TYPE_FILTER_OPTIONS.map((opt) => {
-                      const isSelected = opt.key === typeFilter;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => {
-                            onTypeFilterChange(opt.key);
-                            setTypeMenuOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                            isSelected
-                              ? "bg-control font-medium text-foreground"
-                              : "text-muted-foreground hover:bg-control hover:text-foreground"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isSelected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Category dropdown */}
-            <div className="relative" ref={catMenuRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setCatMenuOpen((prev) => !prev);
-                  setTypeMenuOpen(false);
-                }}
-                aria-expanded={catMenuOpen}
-                aria-label="Filtrer par catégorie"
-                className="flex items-center gap-2 rounded-[8px] bg-control px-3 py-2 text-[13px] font-medium text-[#f4f4f4] transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer whitespace-nowrap"
-              >
-                {activeCategoryMeta && (
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: activeCategoryMeta.color }}
-                  />
-                )}
-                <span>
-                  {activeCategoryMeta
-                    ? activeCategoryMeta.label
-                    : "Toutes catégories"}
-                </span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
-                    catMenuOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              <AnimatePresence>
-                {catMenuOpen && (
-                  <motion.div
-                    {...POPOVER_MOTION}
-                    style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-30 mt-2 w-48 rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onCategoryChange(null);
-                        setCatMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                        selectedCategory === null
-                          ? "bg-control font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-control hover:text-foreground"
-                      }`}
-                    >
-                      <span>Toutes catégories</span>
-                      {selectedCategory === null && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                      )}
-                    </button>
-
-                    {ALL_CATEGORY_KEYS.map((key) => {
-                      const meta = CATEGORIES[key];
-                      const isSelected = selectedCategory === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => {
-                            onCategoryChange(key);
-                            setCatMenuOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                            isSelected
-                              ? "bg-control font-medium text-foreground"
-                              : "text-muted-foreground hover:bg-control hover:text-foreground"
-                          }`}
-                        >
-                          <span className="flex items-center gap-2 truncate">
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: meta.color }}
-                            />
-                            <span className="truncate">{meta.label}</span>
-                          </span>
-                          {isSelected && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-positive" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <Dropdown
+              ariaLabel="Filtrer par type d'opération"
+              options={TYPE_FILTER_OPTIONS.map((opt) => ({ value: opt.key, label: opt.label }))}
+              value={typeFilter}
+              onChange={onTypeFilterChange}
+              menuWidth={160}
+            />
+            <Dropdown
+              ariaLabel="Filtrer par catégorie"
+              options={[
+                { value: "all", label: "Toutes catégories" },
+                ...ALL_CATEGORY_KEYS.map((key) => ({
+                  value: key,
+                  label: CATEGORIES[key].label,
+                  dot: CATEGORIES[key].color,
+                })),
+              ]}
+              value={selectedCategory ?? "all"}
+              onChange={(key) => onCategoryChange(key === "all" ? null : (key as CategoryKey))}
+            />
           </div>
         </div>
       </div>

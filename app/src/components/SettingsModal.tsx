@@ -29,6 +29,7 @@ import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { formatEuro } from "@/lib/format";
 import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
+import { Slider } from "@/components/ui/Slider";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 
 export type SettingsTabKey = "budget" | "bank";
@@ -403,7 +404,6 @@ export function SettingsModal({
                         updateSettings({ spendingCeilingMode: mode })
                       }
                       ariaLabel="Mode du plafond mensuel"
-                      variant="inset"
                     />
                   </div>
 
@@ -461,20 +461,17 @@ export function SettingsModal({
                   </label>
 
                   <div className="flex items-center gap-3">
-                    <input
-                      type="range"
+                    <Slider
                       min={5}
                       max={100}
-                      step={1}
-                      aria-label="Ajuster le seuil d'alerte catégories"
                       value={settings.categoryAlertThreshold}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
+                      ariaLabel="Ajuster le seuil d'alerte catégories"
+                      onChange={(val) => {
                         setAlertThresholdDraft(String(val));
                         updateSettings({ categoryAlertThreshold: val });
                       }}
                       onKeyDown={stopInputKeyPropagation}
-                      className="h-1.5 flex-1 cursor-pointer appearance-none rounded-[4px] bg-[#2a2a2e] accent-foreground"
+                      className="flex-1"
                     />
                     <div className="relative w-20 shrink-0">
                       <input
@@ -654,8 +651,8 @@ export function SettingsModal({
                       !settings.bankConnected
                         ? "Déconnecté"
                         : bankSyncError
-                          ? `Erreur de synchro · Dernière synchro à ${settings.bankLastSyncTime}`
-                          : `Connecté · Dernière synchro à ${settings.bankLastSyncTime}`
+                          ? `Erreur · synchro ${settings.bankLastSyncTime}`
+                          : `Connecté · synchro ${settings.bankLastSyncTime}`
                     }
                     rightAction={
                       <button

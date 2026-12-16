@@ -1,0 +1,12 @@
+{
+  "name": "krona",
+  "private": true,
+  "description": "Raccourcis : les commandes s'exécutent dans app/ (le vrai projet Next.js).",
+  "scripts": {
+    "dev": "npm --prefix app run dev",
+    "build": "npm --prefix app run build",
+    "start": "npm --prefix app run start",
+    "test": "npm --prefix app test",
+    "lint": "npm --prefix app run lint"
+  }
+}

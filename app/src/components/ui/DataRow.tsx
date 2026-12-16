@@ -36,7 +36,7 @@ export function DataRow({
   className = "",
 }: DataRowProps) {
   void _accentColor;
-  const interactiveClasses = onClick ? "cursor-pointer active:scale-[0.99]" : "";
+  const interactiveClasses = onClick ? "cursor-pointer hover:bg-control active:scale-[0.99]" : "";
 
   return (
     <div
@@ -54,7 +54,7 @@ export function DataRow({
             }
           : undefined
       }
-      className={`group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 hover:bg-control ${interactiveClasses} ${className}`}
+      className={`group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 ${interactiveClasses} ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {iconVariant === "boxed" ? (

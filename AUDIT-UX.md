@@ -40,7 +40,10 @@ Trois problèmes :
 
 ---
 
-## 3. Cohérence du design system
+## 3. Cohérence du design system — D1, D2, D3, D5, D6 CORRIGÉS le 17/12/2026
+
+> SegmentedControl : un seul rendu (piste `white/4.5 %`, sans bordure), prop `variant` supprimée. `ui/Slider` (piste fine, remplissage blanc, pouce 14 px). `ui/Dropdown` partagé (déclencheur « pill » ou « field », menu en position fixe, Échap, clic extérieur) : comptes (Home), type et catégorie (Opérations), enveloppes (Positions), fenêtre d'ordre via `KronaDropdown`. DataRow : survol seulement si cliquable ; barres de catégories sans curseur main. Sous-titre banque raccourci.
+> Restent : sélecteur de période de la navbar (menu groupé par mois, à migrer), D4 (échelle de rayons et de tailles), D7.
 
 | # | Constat | Correction |
 |---|---|---|
@@ -54,7 +57,9 @@ Trois problèmes :
 
 ---
 
-## 4. Skeletons de chargement
+## 4. Skeletons de chargement — CORRIGÉ le 17/12/2026
+
+> Briques partagées `components/ui/Skeleton.tsx` (KPI, barres, courbe, tuiles, liste, anneau) avec les hauteurs des vraies cartes (`CARD_MIN_H` : 222 / 455 / 348 px, commerçants 273, catégories 365). Les skeletons esquissent le contenu (barres, lignes, anneau). Fondu de 200 ms à l'arrivée des données sur les 3 pages.
 
 Les skeletons sont recopiés à la main dans chaque dashboard et ne suivent plus les vraies cartes. Mesures en 1440 px :
 
