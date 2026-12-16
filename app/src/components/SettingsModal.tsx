@@ -808,6 +808,30 @@ export function SettingsModal({
                 </div>
               )}
 
+              {/* Session */}
+              <div className={SUBCARD_CLASS}>
+                <div className="flex items-center justify-between gap-3 p-3.5">
+                  <div className="space-y-0.5">
+                    <p className="text-[13px] font-medium text-[#f5f5f5]">Session</p>
+                    <p className="text-[12px] text-[#8e8e92]">
+                      Tu restes connecté un an sur cet appareil.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+                      // Rechargement complet volontaire : vide l'état financier en mémoire.
+                      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                      window.location.href = "/login";
+                    }}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12.5px]`}
+                  >
+                    Se déconnecter
+                  </button>
+                </div>
+              </div>
+
               {/* Mes noms : virements entre ses propres comptes */}
               <div className={SUBCARD_CLASS}>
                 <div className="space-y-3 p-3.5">
