@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   ReactNode,
 } from "react";
@@ -27,9 +28,14 @@ import type {
   MonthOption,
   OperationItem,
   OperationsComputedMeta,
+  PortfolioNewsItem,
 } from "@/lib/financeTypes";
 import { mergeInvestmentsData, normalizeInvestmentsData } from "@/lib/cloudSync";
-import type { MarketHistoryPoint, MarketQuote } from "@/lib/investmentCalculations";
+import {
+  computePortfolioSummary,
+  type MarketHistoryPoint,
+  type MarketQuote,
+} from "@/lib/investmentCalculations";
 import { SEED_ACCOUNTS, SEED_INVESTMENTS_BY_MONTH, SEED_TRANSACTIONS, type SeedInvestmentsMonth } from "@/lib/seedData";
 import { formatSyncTime } from "@/lib/settings";
 import {
@@ -82,6 +88,10 @@ interface FinanceContextValue {
   marketQuotes: Record<string, MarketQuote>;
   isLoadingMarket: boolean;
   marketError: string | null;
+  portfolioNews: PortfolioNewsItem[];
+  isLoadingNews: boolean;
+  newsError: string | null;
+  refreshPortfolioNews: (forceRefresh?: boolean) => Promise<boolean>;
   addInvestmentOrder: (order: InvestmentOrder) => void;
   deleteInvestmentOrder: (orderId: string) => void;
   refreshMarketData: () => Promise<void>;
@@ -123,6 +133,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [marketHistories, setMarketHistories] = useState<Record<string, MarketHistoryPoint[]>>({});
   const [isLoadingMarket, setIsLoadingMarket] = useState(false);
   const [marketError, setMarketError] = useState<string | null>(null);
+  const [portfolioNews, setPortfolioNews] = useState<PortfolioNewsItem[]>([]);
+  const [isLoadingNews, setIsLoadingNews] = useState(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
+  const lastLoadedNewsSignatureRef = useRef<string | null>(null);
+  const newsQueryAssetsRef = useRef<
+    Array<{ symbol: string; name: string; ticker: string; accentColor: string }>
+  >([]);
   const [bankSession, setBankSession] = useState<BankSessionInfo | null>(null);
   const [overrides, setOverrides] = useState<OperationOverrideMap>({});
   const [isSyncingBank, setIsSyncingBank] = useState(false);
@@ -673,6 +690,93 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     ]
   );
 
+  const newsQueryAssets = useMemo(() => {
+    if (isDemoMode) return [];
+    const colorByTicker = new Map(
+      investmentsData.positions.map((p) => [p.ticker, p.accentColor || "#4566ff"])
+    );
+    const summary = computePortfolioSummary(investments);
+    return summary.positions.slice(0, 6).map((pos) => {
+      const shortTicker = pos.symbol.replace(/\.(PA|DE|AS|L|SW|MI)$/i, "");
+      return {
+        symbol: pos.symbol,
+        name: pos.name,
+        ticker: shortTicker,
+        accentColor: colorByTicker.get(shortTicker) || "#4566ff",
+      };
+    });
+  }, [isDemoMode, investments, investmentsData.positions]);
+
+  newsQueryAssetsRef.current = newsQueryAssets;
+
+  const newsAssetsSignature = useMemo(
+    () => newsQueryAssets.map((a) => `${a.symbol}:${a.name}`).join("|"),
+    [newsQueryAssets]
+  );
+
+  const refreshPortfolioNews = useCallback(
+    async (forceRefresh = false): Promise<boolean> => {
+      if (isDemoMode) {
+        setPortfolioNews([]);
+        setNewsError(null);
+        lastLoadedNewsSignatureRef.current = null;
+        return false;
+      }
+
+      const assets = newsQueryAssetsRef.current;
+      if (assets.length === 0) {
+        setPortfolioNews([]);
+        setNewsError(null);
+        lastLoadedNewsSignatureRef.current = "";
+        return false;
+      }
+
+      if (!forceRefresh && lastLoadedNewsSignatureRef.current === newsAssetsSignature) {
+        return false;
+      }
+
+      setIsLoadingNews(true);
+      setNewsError(null);
+      try {
+        const res = await fetch("/api/market/news", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assets,
+            forceRefresh,
+            limit: 8,
+          }),
+        });
+        const json = (await res.json()) as {
+          news?: PortfolioNewsItem[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(json.error || "Impossible de charger les actualités.");
+        }
+        const items = Array.isArray(json.news) ? json.news : [];
+        setPortfolioNews(items);
+        lastLoadedNewsSignatureRef.current = newsAssetsSignature;
+        return true;
+      } catch (err: unknown) {
+        setNewsError(
+          err instanceof Error
+            ? err.message
+            : "Impossible de charger les actualités."
+        );
+        return false;
+      } finally {
+        setIsLoadingNews(false);
+      }
+    },
+    [isDemoMode, newsAssetsSignature]
+  );
+
+  useEffect(() => {
+    if (isInitialLoading) return;
+    void refreshPortfolioNews(false);
+  }, [isInitialLoading, refreshPortfolioNews]);
+
   const orphanBankCount = useMemo(
     () =>
       transactions.filter(
@@ -1026,6 +1130,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         marketQuotes,
         isLoadingMarket,
         marketError,
+        portfolioNews,
+        isLoadingNews,
+        newsError,
+        refreshPortfolioNews,
         addInvestmentOrder,
         deleteInvestmentOrder,
         refreshMarketData,

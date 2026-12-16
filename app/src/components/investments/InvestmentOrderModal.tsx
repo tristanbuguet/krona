@@ -103,9 +103,46 @@ const MONTHS_LONG_FR = [
 ] as const;
 
 const INPUT_CLASS =
-  "h-[36px] w-full rounded-[8px] bg-[#1c1c1e] px-3 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#6f6f75] transition-colors duration-150 hover:bg-[#212125] focus:bg-[#242428] focus:outline-none";
+  "h-[36px] w-full rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 py-1.5 text-[13px] text-[#f5f5f5] placeholder:text-[#6f6f75] transition-colors duration-150 focus:border-[#4b4b52] focus:outline-none";
 
-const SUBCARD_CLASS = "rounded-[14px] bg-[#17171a] overflow-hidden";
+const SUBCARD_CLASS =
+  "rounded-[14px] border border-[#2b2b2d] bg-[#17171a] overflow-hidden";
+
+function isBoursoMarketsEtf(
+  asset: Pick<SearchOption, "symbol" | "name" | "assetClass"> | null,
+  assetClass: InvestmentAssetClass
+): boolean {
+  if (!asset || assetClass !== "ETF") return false;
+  const sym = asset.symbol.trim().toUpperCase();
+  const lowerName = asset.name.toLowerCase();
+  return (
+    sym === "WPEA.PA" ||
+    sym === "SPEA.PA" ||
+    sym === "EPEA.PA" ||
+    (sym.endsWith(".PA") &&
+      (lowerName.includes("ishares") || lowerName.includes("boursomarkets")))
+  );
+}
+
+function computeAutomaticFeesEur(params: {
+  orderType: InvestmentOrderType;
+  envelope: InvestmentEnvelope;
+  asset: SearchOption | null;
+  assetClass: InvestmentAssetClass;
+  grossAmountEur: number;
+}): number {
+  const { orderType, envelope, asset, assetClass, grossAmountEur } = params;
+  if (orderType === "dividend") return 0;
+  if (envelope === "CTO") return 1;
+  if (envelope === "PEA") {
+    if (isBoursoMarketsEtf(asset, assetClass)) return 0;
+    if (grossAmountEur > 0) {
+      return Math.round(grossAmountEur * 0.005 * 100) / 100;
+    }
+    return 0;
+  }
+  return 0;
+}
 
 function stopInputKeyPropagation(e: ReactKeyboardEvent<HTMLInputElement>) {
   if (e.key !== "Escape") {
@@ -257,9 +294,9 @@ function KronaDropdown<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={label}
-        className="flex h-[36px] w-full items-center justify-between gap-2.5 rounded-[8px] bg-[#1c1c1e] px-3 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-150 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 text-[13px] font-medium text-[#f5f5f5] transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
       >
-        <span className="truncate">{selectedLabel}</span>
+        <span className="whitespace-nowrap">{selectedLabel}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 text-[#a0a0a2] stroke-[1.75] transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
@@ -281,7 +318,7 @@ function KronaDropdown<T extends string>({
               width: coords.width,
               transformOrigin: coords.placement === "top" ? "bottom left" : "top left",
             }}
-            className="z-[70] rounded-[10px] bg-[#18181b] p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
+            className="z-[70] rounded-[10px] border border-[#2b2b2d] bg-[#141416] p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
           >
             {options.map((opt) => {
               const isSelected = opt.value === value;
@@ -436,7 +473,7 @@ function KronaDatePicker({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label="Date de l'opération"
-        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] bg-[#1c1c1e] px-3 text-[13px] font-medium text-[#f5f5f5] tabular-nums transition-colors duration-150 hover:bg-[#242428] active:scale-[0.98] cursor-pointer"
+        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#2b2b2d] bg-[#121214] px-3 text-[13px] font-medium text-[#f5f5f5] tabular-nums transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
       >
         <span className="truncate">{formatOrderDateLabel(value)}</span>
         <Calendar className="h-3.5 w-3.5 shrink-0 text-[#d4d4d8] stroke-[1.75]" />
@@ -456,7 +493,7 @@ function KronaDatePicker({
               width: coords.width,
               transformOrigin: coords.placement === "top" ? "bottom right" : "top right",
             }}
-            className="z-[70] rounded-[14px] bg-[#18181b] p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
+            className="z-[70] rounded-[14px] border border-[#2b2b2d] bg-[#141416] p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
           >
             {/* Month header */}
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -561,12 +598,13 @@ export function InvestmentOrderModal({
   const [envelope, setEnvelope] = useState<InvestmentEnvelope>("PEA");
   const [assetClass, setAssetClass] = useState<InvestmentAssetClass>("ETF");
   const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [inputMode, setInputMode] = useState<"amount" | "quantity">("amount");
+  const [inputMode, setInputMode] = useState<"amount" | "quantity">("quantity");
   const [amountInput, setAmountInput] = useState("100");
   const [quantityInput, setQuantityInput] = useState("");
   const [unitPriceInput, setUnitPriceInput] = useState("");
-  const [feesInput, setFeesInput] = useState("0");
-  const [priceHint, setPriceHint] = useState<string | null>(null);
+  const [feesInput, setFeesInput] = useState("0.00");
+  const [hasManualFees, setHasManualFees] = useState(false);
+  const [referencePriceEur, setReferencePriceEur] = useState<number | null>(null);
   const [isFetchingDatePrice, setIsFetchingDatePrice] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
@@ -583,12 +621,13 @@ export function InvestmentOrderModal({
     setEnvelope("PEA");
     setAssetClass("ETF");
     setOrderDate(new Date().toISOString().slice(0, 10));
-    setInputMode("amount");
+    setInputMode("quantity");
     setAmountInput("100");
     setQuantityInput("");
     setUnitPriceInput("");
-    setFeesInput("0");
-    setPriceHint(null);
+    setFeesInput("0.00");
+    setHasManualFees(false);
+    setReferencePriceEur(null);
     setFormError(null);
     setOpenPopover(null);
   }, [open, orders.length]);
@@ -627,7 +666,6 @@ export function InvestmentOrderModal({
     let cancelled = false;
     const fetchDatePrice = async () => {
       setIsFetchingDatePrice(true);
-      setPriceHint(null);
       try {
         const res = await fetch(
           `/api/market/price-at-date?symbol=${encodeURIComponent(selectedAsset.symbol)}&date=${encodeURIComponent(orderDate)}`
@@ -635,30 +673,23 @@ export function InvestmentOrderModal({
         if (res.ok && !cancelled) {
           const data = (await res.json()) as {
             priceEur?: number;
-            resolvedDate?: string;
-            nativeCurrency?: string;
           };
           if (typeof data.priceEur === "number" && data.priceEur > 0) {
             setUnitPriceInput(data.priceEur.toFixed(2));
-            setPriceHint(
-              `Cours du ${data.resolvedDate || orderDate} : ${formatEuro(data.priceEur, { decimals: 2 })}${
-                data.nativeCurrency && data.nativeCurrency !== "EUR"
-                  ? ` (converti depuis ${data.nativeCurrency})`
-                  : ""
-              }`
-            );
+            setReferencePriceEur(data.priceEur);
             return;
           }
         }
         const live = quotes[selectedAsset.symbol]?.priceEur;
         if (!cancelled && typeof live === "number" && live > 0) {
           setUnitPriceInput(live.toFixed(2));
-          setPriceHint(`Cours actuel : ${formatEuro(live, { decimals: 2 })}`);
+          setReferencePriceEur(live);
         }
       } catch {
         const live = quotes[selectedAsset.symbol]?.priceEur;
         if (!cancelled && typeof live === "number" && live > 0) {
           setUnitPriceInput(live.toFixed(2));
+          setReferencePriceEur(live);
         }
       } finally {
         if (!cancelled) setIsFetchingDatePrice(false);
@@ -672,13 +703,20 @@ export function InvestmentOrderModal({
   }, [open, selectedAsset, orderDate, orderType, quotes]);
 
   function handleSelectAsset(option: SearchOption) {
+    const resolvedEnvelope: InvestmentEnvelope = option.peaEligible
+      ? "PEA"
+      : option.defaultEnvelope;
     setSelectedAsset(option);
-    setEnvelope(option.defaultEnvelope);
+    setEnvelope(resolvedEnvelope);
     setAssetClass(option.assetClass);
+    setHasManualFees(false);
     setFormError(null);
     const live = quotes[option.symbol]?.priceEur;
     if (typeof live === "number" && live > 0) {
       setUnitPriceInput(live.toFixed(2));
+      setReferencePriceEur(live);
+    } else {
+      setReferencePriceEur(null);
     }
   }
 
@@ -702,6 +740,40 @@ export function InvestmentOrderModal({
   const parsedAmount = Number(amountInput.replace(",", "."));
   const parsedQty = Number(quantityInput.replace(",", "."));
   const parsedFees = Number(feesInput.replace(",", ".")) || 0;
+
+  const grossOrderAmountEur = useMemo(() => {
+    if (orderType === "dividend") {
+      return Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
+    }
+    if (!Number.isFinite(parsedUnitPrice) || parsedUnitPrice <= 0) {
+      return 0;
+    }
+    if (inputMode === "amount") {
+      return Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : 0;
+    }
+    return Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty * parsedUnitPrice : 0;
+  }, [orderType, inputMode, parsedUnitPrice, parsedAmount, parsedQty]);
+
+  useEffect(() => {
+    if (!open || hasManualFees) return;
+    const autoFees = computeAutomaticFeesEur({
+      orderType,
+      envelope,
+      asset: selectedAsset,
+      assetClass,
+      grossAmountEur: grossOrderAmountEur,
+    });
+    setFeesInput(autoFees.toFixed(2));
+  }, [open, hasManualFees, orderType, envelope, selectedAsset, assetClass, grossOrderAmountEur]);
+
+  const feeRuleHint = useMemo(() => {
+    if (hasManualFees || orderType === "dividend") return null;
+    if (envelope === "CTO") return "1,00 €";
+    if (envelope === "PEA") {
+      return isBoursoMarketsEtf(selectedAsset, assetClass) ? "0,00 €" : "0,50 %";
+    }
+    return null;
+  }, [hasManualFees, orderType, envelope, selectedAsset, assetClass]);
 
   const computedSummary = useMemo(() => {
     if (orderType === "dividend") {
@@ -770,10 +842,10 @@ export function InvestmentOrderModal({
       open={open}
       onClose={onClose}
       ariaLabelledBy="investment-order-modal-title"
-      maxWidthClassName="max-w-lg"
+      maxWidthClassName="max-w-[540px]"
     >
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3">
           <h2
             id="investment-order-modal-title"
             className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]"
@@ -794,7 +866,7 @@ export function InvestmentOrderModal({
             setOpenPopover(null);
           }}
           ariaLabel="Mode de gestion du portefeuille"
-          variant="surface"
+          role="tablist"
           fullWidth
           className="shrink-0"
         />
@@ -805,11 +877,11 @@ export function InvestmentOrderModal({
             onScroll={() => {
               if (openPopover) setOpenPopover(null);
             }}
-            className="flex flex-col gap-3.5 max-h-[68vh] overflow-y-auto no-scrollbar pr-0.5"
+            className="flex max-h-[68vh] flex-col gap-3 overflow-y-auto pr-0.5 no-scrollbar"
           >
             {/* Asset picker */}
-            <div className={SUBCARD_CLASS}>
-              <div className="flex items-center gap-2.5 bg-[#1c1c1e] px-3.5 py-2.5">
+            <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
+              <div className="flex items-center gap-2.5 bg-[#121214]/55 px-3.5 py-2.5">
                 <Search className="h-3.5 w-3.5 shrink-0 text-[#8e8e92]" />
                 <input
                   type="text"
@@ -823,7 +895,7 @@ export function InvestmentOrderModal({
               </div>
 
               {selectedAsset ? (
-                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#17171a]">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-[#f5f5f5]">
                       {selectedAsset.name}
@@ -834,20 +906,23 @@ export function InvestmentOrderModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedAsset(null)}
-                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 bg-[#222227] hover:bg-[#2a2a30] !px-2.5 !py-1 !text-[11.5px]`}
+                    onClick={() => {
+                      setSelectedAsset(null);
+                      setReferencePriceEur(null);
+                    }}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 border border-[#2b2b2d] bg-[#121214] !px-2.5 !py-1 !text-[11.5px] hover:bg-[#1f1f24]`}
                   >
                     Changer
                   </button>
                 </div>
               ) : (
-                <div className="max-h-36 overflow-y-auto no-scrollbar p-1.5 flex flex-col gap-0.5">
+                <div className="flex max-h-36 flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar">
                   {(searchQuery.trim() ? searchResults : quickPresets).map((item) => (
                     <button
                       key={item.symbol}
                       type="button"
                       onClick={() => handleSelectAsset(item)}
-                      className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[#202025] cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[#1f1f24] cursor-pointer"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-medium text-[#f5f5f5]">
@@ -857,7 +932,7 @@ export function InvestmentOrderModal({
                           {item.symbol} · {item.exchange}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-[5px] bg-[#222227] px-2 py-0.5 text-[11px] font-medium text-[#d4d4d8]">
+                      <span className="shrink-0 rounded-[5px] border border-[#2b2b2d] bg-[#121214] px-2 py-0.5 text-[11px] font-medium text-[#d4d4d8]">
                         {item.assetClass}
                       </span>
                     </button>
@@ -876,167 +951,201 @@ export function InvestmentOrderModal({
               )}
             </div>
 
-            {/* Dedicated Type d'opération row */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[#8e8e92]">Type d&apos;opération</span>
-              <SegmentedControl
-                options={[
-                  { key: "buy" as const, label: "Achat" },
-                  { key: "sell" as const, label: "Vente" },
-                  { key: "dividend" as const, label: "Dividende" },
-                ]}
-                value={orderType}
-                onChange={(next) => setOrderType(next)}
-                ariaLabel="Type d'opération"
-                variant="surface"
-              />
-            </div>
-
-            {/* Envelope + Asset class + Date (custom borderless Krona controls) */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <KronaDropdown
-                label="Enveloppe"
-                options={ENVELOPE_OPTIONS}
-                value={envelope}
-                isOpen={openPopover === "envelope"}
-                onToggle={() =>
-                  setOpenPopover((prev) => (prev === "envelope" ? null : "envelope"))
-                }
-                onClose={() => setOpenPopover(null)}
-                onChange={setEnvelope}
-              />
-
-              <KronaDropdown
-                label="Classe"
-                options={ASSET_CLASS_OPTIONS}
-                value={assetClass}
-                isOpen={openPopover === "assetClass"}
-                onToggle={() =>
-                  setOpenPopover((prev) => (prev === "assetClass" ? null : "assetClass"))
-                }
-                onClose={() => setOpenPopover(null)}
-                onChange={setAssetClass}
-              />
-
-              <KronaDatePicker
-                value={orderDate}
-                isOpen={openPopover === "date"}
-                onToggle={() =>
-                  setOpenPopover((prev) => (prev === "date" ? null : "date"))
-                }
-                onClose={() => setOpenPopover(null)}
-                onChange={setOrderDate}
-              />
-            </div>
-
-            {/* Amount / Quantity + Price + Fees */}
-            {orderType !== "dividend" && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[#8e8e92]">Saisie par</span>
+            {/* Order parameters grouped in a Settings-aligned subcard */}
+            <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
+              {/* Type d'opération */}
+              <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                <span className="text-[13px] font-medium text-[#f5f5f5]">
+                  Type d&apos;opération
+                </span>
                 <SegmentedControl
                   options={[
-                    { key: "amount" as const, label: "Montant €" },
-                    { key: "quantity" as const, label: "Quantité" },
+                    { key: "buy" as const, label: "Achat" },
+                    { key: "sell" as const, label: "Vente" },
+                    { key: "dividend" as const, label: "Dividende" },
                   ]}
-                  value={inputMode}
-                  onChange={setInputMode}
-                  ariaLabel="Mode de saisie de l'ordre"
-                  variant="surface"
+                  value={orderType}
+                  onChange={(next) => {
+                    setOrderType(next);
+                    setHasManualFees(false);
+                  }}
+                  ariaLabel="Type d'opération"
+                  variant="inset"
                 />
               </div>
-            )}
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {orderType === "dividend" || inputMode === "amount" ? (
-                <label className="space-y-1">
-                  <span className="block text-[11.5px] text-[#8e8e92]">
-                    {orderType === "dividend" ? "Montant reçu (€)" : "Montant investi (€)"}
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    onKeyDown={stopInputKeyPropagation}
-                    placeholder="100"
-                    className={`${INPUT_CLASS} tabular-nums`}
-                  />
-                </label>
-              ) : (
-                <label className="space-y-1">
-                  <span className="block text-[11.5px] text-[#8e8e92]">Nombre de parts</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={quantityInput}
-                    onChange={(e) => setQuantityInput(e.target.value)}
-                    onKeyDown={stopInputKeyPropagation}
-                    placeholder="1,5"
-                    className={`${INPUT_CLASS} tabular-nums`}
-                  />
-                </label>
-              )}
+              {/* Enveloppe + Classe + Date */}
+              <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-[1.35fr_0.85fr_1fr]">
+                <KronaDropdown
+                  label="Enveloppe"
+                  options={ENVELOPE_OPTIONS}
+                  value={envelope}
+                  isOpen={openPopover === "envelope"}
+                  onToggle={() =>
+                    setOpenPopover((prev) => (prev === "envelope" ? null : "envelope"))
+                  }
+                  onClose={() => setOpenPopover(null)}
+                  onChange={(next) => {
+                    setEnvelope(next);
+                    setHasManualFees(false);
+                  }}
+                />
 
-              {orderType !== "dividend" && (
-                <>
-                  <label className="space-y-1">
-                    <span className="block text-[11.5px] text-[#8e8e92]">
-                      Prix / part (€)
+                <KronaDropdown
+                  label="Classe"
+                  options={ASSET_CLASS_OPTIONS}
+                  value={assetClass}
+                  isOpen={openPopover === "assetClass"}
+                  onToggle={() =>
+                    setOpenPopover((prev) => (prev === "assetClass" ? null : "assetClass"))
+                  }
+                  onClose={() => setOpenPopover(null)}
+                  onChange={(next) => {
+                    setAssetClass(next);
+                    setHasManualFees(false);
+                  }}
+                />
+
+                <KronaDatePicker
+                  value={orderDate}
+                  isOpen={openPopover === "date"}
+                  onToggle={() =>
+                    setOpenPopover((prev) => (prev === "date" ? null : "date"))
+                  }
+                  onClose={() => setOpenPopover(null)}
+                  onChange={setOrderDate}
+                />
+              </div>
+
+              {/* Saisie par + Quantité / Montant + Prix / part + Frais */}
+              <div className="space-y-3 p-3.5">
+                {orderType !== "dividend" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[13px] font-medium text-[#f5f5f5]">
+                      Saisie par
                     </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={unitPriceInput}
-                      onChange={(e) => setUnitPriceInput(e.target.value)}
-                      onKeyDown={stopInputKeyPropagation}
-                      placeholder={isFetchingDatePrice ? "Chargement…" : "0,00"}
-                      className={`${INPUT_CLASS} tabular-nums`}
+                    <SegmentedControl
+                      options={[
+                        { key: "quantity" as const, label: "Quantité" },
+                        { key: "amount" as const, label: "Montant €" },
+                      ]}
+                      value={inputMode}
+                      onChange={setInputMode}
+                      ariaLabel="Mode de saisie de l'ordre"
+                      variant="inset"
                     />
-                  </label>
+                  </div>
+                )}
 
-                  <label className="space-y-1">
-                    <span className="block text-[11.5px] text-[#8e8e92]">Frais (€)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={feesInput}
-                      onChange={(e) => setFeesInput(e.target.value)}
-                      onKeyDown={stopInputKeyPropagation}
-                      placeholder="0"
-                      className={`${INPUT_CLASS} tabular-nums`}
-                    />
-                  </label>
-                </>
-              )}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {orderType === "dividend" || inputMode === "amount" ? (
+                    <label className="space-y-1">
+                      <span className="block text-[11.5px] text-[#8e8e92]">
+                        {orderType === "dividend" ? "Montant reçu (€)" : "Montant investi (€)"}
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={amountInput}
+                        onChange={(e) => setAmountInput(e.target.value)}
+                        onKeyDown={stopInputKeyPropagation}
+                        placeholder="100"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </label>
+                  ) : (
+                    <label className="space-y-1">
+                      <span className="block text-[11.5px] text-[#8e8e92]">
+                        Quantité
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={quantityInput}
+                        onChange={(e) => setQuantityInput(e.target.value)}
+                        onKeyDown={stopInputKeyPropagation}
+                        placeholder="1"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </label>
+                  )}
+
+                  {orderType !== "dividend" && (
+                    <>
+                      <label className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-1.5">
+                          <span className="shrink-0 text-[11.5px] text-[#8e8e92]">
+                            Prix / part (€)
+                          </span>
+                          {(isFetchingDatePrice || referencePriceEur !== null) && (
+                            <span className="truncate text-[11px] text-[#6f6f75] tabular-nums">
+                              {isFetchingDatePrice
+                                ? "…"
+                                : formatEuro(referencePriceEur!, { decimals: 2 })}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={unitPriceInput}
+                          onChange={(e) => setUnitPriceInput(e.target.value)}
+                          onKeyDown={stopInputKeyPropagation}
+                          placeholder={isFetchingDatePrice ? "Chargement…" : "0,00"}
+                          className={`${INPUT_CLASS} tabular-nums`}
+                        />
+                      </label>
+
+                      <label className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-1.5">
+                          <span className="shrink-0 text-[11.5px] text-[#8e8e92]">
+                            Frais (€)
+                          </span>
+                          {feeRuleHint && (
+                            <span className="truncate text-[11px] text-[#6f6f75] tabular-nums">
+                              {feeRuleHint}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={feesInput}
+                          onChange={(e) => {
+                            setHasManualFees(true);
+                            setFeesInput(e.target.value);
+                          }}
+                          onKeyDown={stopInputKeyPropagation}
+                          placeholder="0,00"
+                          className={`${INPUT_CLASS} tabular-nums`}
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
-
-            {(priceHint || isFetchingDatePrice) && (
-              <p className="text-[11.5px] text-[#8e8e92] tabular-nums">
-                {isFetchingDatePrice ? "Récupération du cours historique en euros…" : priceHint}
-              </p>
-            )}
 
             {formError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-[8px] bg-[#ff6908]/12 px-3 py-2 text-[12px] text-[#ffb085]"
+                className="flex items-center gap-2 rounded-[8px] border border-[#ff6908]/30 bg-[#ff6908]/10 px-3 py-2 text-[12px] text-[#ffb085]"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#ff6908]" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className={MODAL_BUTTON_SECONDARY_CLASS}
-              >
-                Annuler
-              </button>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="min-w-0 text-[13px] tabular-nums">
+                <span className="text-[#8e8e92]">Total </span>
+                <span className="font-semibold text-[#f5f5f5]">
+                  {formatEuro(computedSummary.totalEur, { decimals: 2 })}
+                </span>
+              </div>
               <button
                 type="submit"
-                className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex items-center gap-1.5`}
+                className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex shrink-0 items-center gap-1.5`}
               >
                 <Plus className="h-3.5 w-3.5 stroke-[2]" />
                 <span>Enregistrer</span>
@@ -1046,11 +1155,11 @@ export function InvestmentOrderModal({
         ) : (
           <div className="flex flex-col gap-3">
             {orders.length === 0 ? (
-              <div className="flex min-h-[160px] items-center justify-center rounded-[14px] bg-[#17171a] px-4 text-center text-[13px] text-[#8e8e92]">
+              <div className="flex min-h-[160px] items-center justify-center rounded-[14px] border border-[#2b2b2d] bg-[#17171a] px-4 text-center text-[13px] text-[#8e8e92]">
                 Aucun ordre enregistré pour le moment.
               </div>
             ) : (
-              <div className={`${SUBCARD_CLASS} max-h-[55vh] overflow-y-auto no-scrollbar p-1.5 flex flex-col gap-0.5`}>
+              <div className={`${SUBCARD_CLASS} flex max-h-[55vh] flex-col divide-y divide-white/[0.06] overflow-y-auto p-1.5 no-scrollbar`}>
                 {orders.map((ord) => {
                   const total =
                     ord.type === "dividend"
@@ -1080,7 +1189,7 @@ export function InvestmentOrderModal({
                           type="button"
                           onClick={() => onDeleteOrder(ord.id)}
                           aria-label={`Supprimer l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8e8e92] transition-colors hover:bg-[#26262c] hover:text-rose-400 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#8e8e92] transition-colors hover:bg-[#26262c] hover:text-[#ff6908] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                         </button>

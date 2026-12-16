@@ -358,6 +358,7 @@ function resolveSubscriptionBrand(name: string): { brandKey: string; accentColor
   if (lower.includes("claude") || lower.includes("anthropic")) {
     return { brandKey: "claude", accentColor: "#f5f5f5" };
   }
+  if (lower.includes("google")) return { brandKey: "google", accentColor: "#4285F4" };
   if (lower.includes("disney")) return { brandKey: "disney", accentColor: "#38bdf8" };
   if (lower.includes("canal")) return { brandKey: "canal", accentColor: "#f5f5f5" };
   if (lower.includes("free")) return { brandKey: "free", accentColor: "#ef4444" };
@@ -366,8 +367,20 @@ function resolveSubscriptionBrand(name: string): { brandKey: string; accentColor
   if (lower.includes("sfr")) return { brandKey: "sfr", accentColor: "#ef4444" };
   if (lower.includes("deezer")) return { brandKey: "deezer", accentColor: "#A238FF" };
   if (lower.includes("youtube")) return { brandKey: "youtube", accentColor: "#FF0000" };
-  if (lower.includes("uber one")) return { brandKey: "uber", accentColor: "#f5f5f5" };
+  if (lower.includes("uber")) return { brandKey: "uber", accentColor: "#f5f5f5" };
   if (lower.includes("amazon")) return { brandKey: "amazon", accentColor: "#FF9900" };
+  if (lower.includes("notion")) return { brandKey: "notion", accentColor: "#f5f5f5" };
+  if (lower.includes("figma")) return { brandKey: "figma", accentColor: "#F24E1E" };
+  if (lower.includes("github")) return { brandKey: "github", accentColor: "#f5f5f5" };
+  if (lower.includes("dropbox")) return { brandKey: "dropbox", accentColor: "#0061FF" };
+  if (lower.includes("nordvpn")) return { brandKey: "nordvpn", accentColor: "#4687FF" };
+  if (lower.includes("twitch")) return { brandKey: "twitch", accentColor: "#9146FF" };
+  if (lower.includes("playstation") || lower.includes("ps plus")) return { brandKey: "playstation", accentColor: "#f5f5f5" };
+  if (lower.includes("crunchyroll")) return { brandKey: "crunchyroll", accentColor: "#F47521" };
+  if (lower.includes("microsoft") || lower.includes("office 365") || lower.includes("xbox")) {
+    return { brandKey: "microsoft", accentColor: "#00A4EF" };
+  }
+  if (lower.includes("adobe")) return { brandKey: "adobe", accentColor: "#FF0000" };
   return { brandKey: lower, accentColor: CATEGORIES.abonnements.color };
 }
 

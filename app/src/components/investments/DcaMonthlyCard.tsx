@@ -39,10 +39,10 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
   return (
     <article
       onMouseLeave={() => setHoveredMonthIdx(null)}
-      className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-[32px] items-center justify-between gap-3">
         <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
           Suivi DCA mensuel
         </h2>
@@ -64,7 +64,9 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         </span>
       </div>
 
-      {/* Headline & inline hover subtitle */}
+      {/* Body aligned with Home bottom cards (h-[248px]) */}
+      <div className="flex h-[248px] min-h-0 flex-col justify-between gap-3">
+        {/* Headline & inline hover subtitle */}
       <div className="space-y-2">
         <div className="flex items-baseline gap-2">
           <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-[#f5f5f5] tabular-nums">
@@ -245,6 +247,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           })}
         </div>
         )}
+        </div>
       </div>
     </article>
   );

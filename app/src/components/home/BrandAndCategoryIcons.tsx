@@ -116,6 +116,44 @@ function BrandFallbackSvg({
           <path d="M6.5 3.5h3.2l4.6 12.6V3.5h3.2v17h-3.1L9.7 7.9v12.6H6.5v-17Z" fill="#E50914" />
         </svg>
       );
+    case "google":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+          <path
+            d="M21.35 12.23c0-.72-.06-1.41-.18-2.08H12v3.94h5.25a4.49 4.49 0 0 1-1.95 2.95v2.45h3.15c1.85-1.7 2.9-4.21 2.9-7.26Z"
+            fill="#4285F4"
+          />
+          <path
+            d="M12 21.75c2.63 0 4.84-.87 6.45-2.36l-3.15-2.45c-.87.58-1.99.93-3.3.93-2.54 0-4.69-1.71-5.46-4.02H3.29v2.53A9.74 9.74 0 0 0 12 21.75Z"
+            fill="#34A853"
+          />
+          <path
+            d="M6.54 13.85a5.85 5.85 0 0 1 0-3.7V7.62H3.29a9.75 9.75 0 0 0 0 8.76l3.25-2.53Z"
+            fill="#FBBC05"
+          />
+          <path
+            d="M12 6.13c1.43 0 2.71.49 3.72 1.46l2.79-2.79C16.83 3.24 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.71 5.37l3.25 2.53c.77-2.31 2.92-4.02 5.46-4.02Z"
+            fill="#EA4335"
+          />
+        </svg>
+      );
+    case "uber":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#18181B" stroke="#2e2e34" />
+          <path
+            d="M7.5 7.5v5.1c0 2.1 1.4 3.4 3.5 3.4s3.5-1.3 3.5-3.4V7.5h-1.8v5c0 1.2-.7 1.9-1.7 1.9s-1.7-.7-1.7-1.9v-5H7.5Zm8.3 2.7v5.6h1.7v-3.1c0-.9.5-1.4 1.3-1.4h.4V9.9h-.4c-.6 0-1 .3-1.3.8v-.5h-1.7Z"
+            fill="#f5f5f5"
+          />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+          <rect x="2.2" y="5.2" width="19.6" height="13.6" rx="4" fill="#FF0000" />
+          <path d="M10 9.1 15.6 12 10 14.9V9.1Z" fill="#ffffff" />
+        </svg>
+      );
     case "chatgpt":
       return <Sparkles className={className} strokeWidth={1.85} style={{ color }} />;
     default:
@@ -148,7 +186,6 @@ export function SubscriptionBrandIcon({
         alt=""
         width={24}
         height={24}
-        loading="lazy"
         onError={() => setFailedUrl(logoUrl)}
         className={`${className} rounded-[5px] object-contain`}
       />

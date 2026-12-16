@@ -119,10 +119,10 @@ export function AllocationCard({ data }: AllocationCardProps) {
   return (
     <article
       onMouseLeave={() => setHoveredId(null)}
-      className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-[32px] items-center justify-between gap-3">
         <h2 className="text-[17px] font-semibold tracking-tight text-[#f5f5f5]">
           Répartition
         </h2>
@@ -144,11 +144,11 @@ export function AllocationCard({ data }: AllocationCardProps) {
 
       {/* Donut + synchronized legend */}
       {slices.length === 0 ? (
-        <div className="flex flex-1 min-h-[168px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
+        <div className="flex h-[248px] items-center justify-center rounded-[12px] border border-dashed border-[#2b2b2d] px-4 text-center text-[13px] text-[#8e8e92]">
           Aucune position à répartir.
         </div>
       ) : (
-      <div className="flex flex-1 flex-col items-center justify-center gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-h-[248px] sm:h-[248px] min-h-0 flex-col items-center justify-center gap-5 sm:flex-row sm:items-center sm:justify-between">
         {/* Donut SVG with centered inline readout */}
         <div className="relative flex h-[140px] w-[140px] shrink-0 items-center justify-center">
           <svg
@@ -239,7 +239,7 @@ export function AllocationCard({ data }: AllocationCardProps) {
         </div>
 
         {/* Clean interactive legend */}
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex w-full max-h-full min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto no-scrollbar">
           {slices.map((slice) => {
             const isHovered = hoveredId === slice.id;
             const isDimmed = hoveredId !== null && !isHovered;

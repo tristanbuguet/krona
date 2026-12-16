@@ -35,6 +35,8 @@ const SUBSCRIPTION_SIMPLE_ICONS: Array<[RegExp, SimpleIconSpec]> = [
 ];
 
 const SUBSCRIPTION_DOMAINS: Array<[RegExp, string]> = [
+  [/\bgoogle(\s*(one|play|workspace|storage|cloud|fi))?\b/, "google.com"],
+  [/\buber(\s*(one|eats|pass))?\b/, "uber.com"],
   [/\bchatgpt\b|\bopenai\b/, "openai.com"],
   [/\bbasic[\s-]*fit\b/, "basic-fit.com"],
   [/\bfree(\s*mobile|\s*box)?\b|\bfreebox\b/, "free.fr"],
@@ -54,6 +56,22 @@ const SUBSCRIPTION_DOMAINS: Array<[RegExp, string]> = [
   [/\bduolingo\b/, "duolingo.com"],
   [/\bmediapart\b/, "mediapart.fr"],
   [/\bmolotov\b/, "molotov.tv"],
+  [/\bspotify\b/, "spotify.com"],
+  [/\bapple(\s*one|\s*music|\s*tv|\s*care)?\b/, "apple.com"],
+  [/\bicloud\b/, "icloud.com"],
+  [/\bnetflix\b/, "netflix.com"],
+  [/\byoutube\b/, "youtube.com"],
+  [/\borange\b/, "orange.fr"],
+  [/\bdeezer\b/, "deezer.com"],
+  [/\bplaystation\b|\bps\s*plus\b/, "playstation.com"],
+  [/\bnotion\b/, "notion.so"],
+  [/\bcrunchyroll\b/, "crunchyroll.com"],
+  [/\btwitch\b/, "twitch.tv"],
+  [/\bdropbox\b/, "dropbox.com"],
+  [/\bnordvpn\b/, "nordvpn.com"],
+  [/\bfigma\b/, "figma.com"],
+  [/\bgithub\b/, "github.com"],
+  [/\bclaude\b|\banthropic\b/, "anthropic.com"],
 ];
 
 const POSITION_SIMPLE_ICONS: Array<[RegExp, SimpleIconSpec]> = [
@@ -77,6 +95,16 @@ const POSITION_DOMAINS: Array<[RegExp, string]> = [
   [/\b(ishares|blackrock|wpea)\b/, "ishares.com"],
   [/\b(bnp|easy|ese)\b/, "bnpparibas.com"],
   [/\b(lvmh|mc)\b/, "lvmh.com"],
+  [/\b(apple|aapl)\b/, "apple.com"],
+  [/\b(nvidia|nvda)\b/, "nvidia.com"],
+  [/\b(schneider|su)\b/, "se.com"],
+  [/\b(google|alphabet|goog|googl)\b/, "google.com"],
+  [/\b(meta|facebook)\b/, "meta.com"],
+  [/\b(tesla|tsla)\b/, "tesla.com"],
+  [/\b(uber)\b/, "uber.com"],
+  [/\b(netflix|nflx)\b/, "netflix.com"],
+  [/\b(amd)\b/, "amd.com"],
+  [/\b(intel|intc)\b/, "intel.com"],
   [/\b(microsoft|msft)\b/, "microsoft.com"],
   [/\b(amazon|amzn)\b/, "amazon.com"],
   [/\b(air\s*liquide|ai)\b/, "airliquide.com"],
@@ -217,23 +245,45 @@ async function fetchYahooWebsiteDomain(symbol: string): Promise<string | null> {
   }
 }
 
-async function fetchSimpleIcon(spec: SimpleIconSpec): Promise<CachedLogoEntry | null> {
-  try {
-    const res = await fetch(
-      `https://cdn.simpleicons.org/${encodeURIComponent(spec.slug)}/${spec.hex}`,
-      { signal: AbortSignal.timeout(3500) }
-    );
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (!text.toLowerCase().includes("<svg")) return null;
-    return {
-      body: new TextEncoder().encode(text),
-      contentType: "image/svg+xml; charset=utf-8",
-      expiresAt: Date.now() + LOGO_TTL_MS,
-    };
-  } catch {
-    return null;
+function normalizeSimpleIconSvg(svgText: string, hex: string): string | null {
+  if (!svgText || !svgText.toLowerCase().includes("<svg")) return null;
+  let updated = svgText;
+  if (/<svg\b[^>]*\bfill=/i.test(updated)) {
+    updated = updated.replace(/(<svg\b[^>]*\bfill=)(["'])[^"']*\2/i, `$1"${`#${hex}`}"`);
+  } else {
+    updated = updated.replace(/<svg\b([^>]*)>/i, `<svg$1 fill="#${hex}">`);
   }
+  return updated;
+}
+
+async function fetchSimpleIcon(spec: SimpleIconSpec): Promise<CachedLogoEntry | null> {
+  const candidates = [
+    `https://cdn.simpleicons.org/${encodeURIComponent(spec.slug)}/${spec.hex}`,
+    `https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/${encodeURIComponent(spec.slug)}.svg`,
+  ];
+
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(3500),
+      });
+      if (!res.ok) continue;
+      const rawText = await res.text();
+      const text = url.includes("jsdelivr.net")
+        ? normalizeSimpleIconSvg(rawText, spec.hex)
+        : rawText;
+      if (!text || !text.toLowerCase().includes("<svg")) continue;
+      return {
+        body: new TextEncoder().encode(text),
+        contentType: "image/svg+xml; charset=utf-8",
+        expiresAt: Date.now() + LOGO_TTL_MS,
+      };
+    } catch {
+      // Try next CDN candidate
+    }
+  }
+  return null;
 }
 
 async function fetchImageFromUrl(
@@ -275,26 +325,29 @@ async function fetchDomainLogo(domain: string): Promise<CachedLogoEntry | null> 
   const cleanDomain = domain.trim().toLowerCase().replace(/^www\./, "");
   if (!cleanDomain || !cleanDomain.includes(".")) return null;
 
-  const [unavatarHit, googleHit] = await Promise.all([
-    fetchImageFromUrl(`https://unavatar.io/${encodeURIComponent(cleanDomain)}?fallback=false`, 450),
+  const [googleHit, ddgHit] = await Promise.all([
     fetchImageFromUrl(
       `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=128`,
       200
     ),
+    fetchImageFromUrl(
+      `https://icons.duckduckgo.com/ip3/${encodeURIComponent(cleanDomain)}.ico`,
+      150
+    ),
   ]);
 
-  if (unavatarHit && (unavatarHit.contentType.includes("svg") || unavatarHit.body.byteLength >= 700)) {
-    return unavatarHit;
-  }
   if (googleHit && googleHit.body.byteLength >= 400) {
     return googleHit;
   }
-  if (unavatarHit) return unavatarHit;
+  if (ddgHit && ddgHit.body.byteLength >= 400) {
+    return ddgHit;
+  }
   if (googleHit) return googleHit;
+  if (ddgHit) return ddgHit;
 
   return fetchImageFromUrl(
-    `https://icons.duckduckgo.com/ip3/${encodeURIComponent(cleanDomain)}.ico`,
-    150
+    `https://unavatar.io/${encodeURIComponent(cleanDomain)}?fallback=false`,
+    450
   );
 }
 
@@ -336,13 +389,21 @@ export async function resolveAndFetchBrandLogo(
         }
       }
     }
-    if (!resolved && combined) {
-      const slug = combined.replace(/[^a-z0-9]/g, "");
+    if (!resolved) {
+      const candidate = normalizeMatch(query.name || query.brandKey || "");
+      const slug = candidate.replace(/[^a-z0-9]/g, "");
+      const firstWord = candidate.split(" ")[0]?.replace(/[^a-z0-9]/g, "") || "";
       if (slug.length >= 2) {
         resolved =
           (await fetchSimpleIcon({ slug, hex: "f5f5f5" })) ||
           (await fetchDomainLogo(`${slug}.com`)) ||
           (await fetchDomainLogo(`${slug}.fr`));
+      }
+      if (!resolved && firstWord.length >= 3 && firstWord !== slug) {
+        resolved =
+          (await fetchSimpleIcon({ slug: firstWord, hex: "f5f5f5" })) ||
+          (await fetchDomainLogo(`${firstWord}.com`)) ||
+          (await fetchDomainLogo(`${firstWord}.fr`));
       }
     }
   } else if (query.kind === "position") {

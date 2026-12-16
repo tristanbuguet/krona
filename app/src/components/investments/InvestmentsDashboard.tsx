@@ -58,7 +58,7 @@ function InvestmentsSkeleton() {
         {Array.from({ length: 3 }).map((_, idx) => (
           <div
             key={idx}
-            className="flex min-h-[270px] flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
+            className="flex min-h-[336px] sm:min-h-[346px] flex-col gap-4 rounded-[18px] border border-[#2b2b2d] bg-[#121214] p-5 sm:p-6"
           >
             <div className="flex items-center justify-between">
               <div className="h-5 w-32 rounded bg-[#1c1c1e]" />
