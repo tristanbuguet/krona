@@ -156,6 +156,7 @@ function normalizeInvestmentOrder(raw: Partial<InvestmentOrder> | null | undefin
     unitPriceEur,
     feesEur: Number.isFinite(feesEur) && feesEur >= 0 ? feesEur : 0,
     ...(raw.inputMode === "amount" || raw.inputMode === "quantity" ? { inputMode: raw.inputMode } : {}),
+    ...(raw.kind === "dca" || raw.kind === "ponctuel" ? { kind: raw.kind } : {}),
     ...(raw.note ? { note: String(raw.note) } : {}),
     ...(raw.updatedAt ? { updatedAt: String(raw.updatedAt) } : {}),
   };

@@ -119,7 +119,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
           <div className="-mx-2.5 flex h-full flex-col gap-1 overflow-y-auto overflow-x-hidden px-2.5 no-scrollbar">
             {activeNews.map((item) => (
               <a
-                key={item.id}
+                key={item.url || item.id}
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"

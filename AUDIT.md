@@ -76,7 +76,9 @@ Autres problèmes :
 
 ---
 
-## P1 — Investissements
+## P1 — Investissements — CORRIGÉ le 16/12/2026
+
+> DCA : champ `kind` sur les ordres (« Programmé (DCA) » / « Ponctuel » dans la fenêtre d'ordre). Un ancien ordre de plus de 2 fois l'objectif est ponctuel. La carte affiche les achats ponctuels à part. Moins-value affichée signée avec le libellé « Moins-value ». Identifiants des actualités calculés par hash de l'URL complète. Tests : `app/test/investmentsAndStore.test.ts`.
 
 - **Suivi DCA faux** : tous les achats du mois comptent comme versement DCA (`financialEngine.ts:619-631`). L'achat initial de 7 785 € affiche « 100 % réalisé, 7 785 € / 100 € prévus ». Il faut distinguer apport initial et versements programmés.
 - **Moins-value présentée comme plus-value** : la carte « Plus-value latente » affiche « 141 € » avec un triangle orange vers le bas, alors que c'est une perte de 141 € (capital 7 785 € > valorisation 7 644 €). Il faut un signe et un libellé adapté.
@@ -91,7 +93,7 @@ Autres problèmes :
 
 ## P2 — Données personnelles et sécurité
 
-- **Les tests écrivent dans la vraie base locale** : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
+- **[CORRIGÉ] Les tests écrivent dans la vraie base locale** : chemin centralisé dans `lib/localStore.ts` (`KRONA_DATA_DIR`, dossier temporaire sous `node --test`). Les ~103 utilisateurs de test déjà présents dans `.krona-cloud/` restent à nettoyer. Constat d'origine : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
 - **Données personnelles en dur dans le code** : « tristan buguet » dans les règles internes (`types.ts`, `categorization.ts`), et des noms d'amis réels dans le prompt Gemini (`bankPipeline.ts:93`), envoyé à Google à chaque catégorisation. À remplacer par des réglages (« mes noms / mes comptes ») et des exemples fictifs.
 - **Aucune authentification sur les routes API** : l'identité vient de `?userId=` ou de l'en-tête `x-krona-user-id`, avec `personal_tristan` par défaut. N'importe qui ayant accès au serveur peut lire et modifier les données financières ou déconnecter la banque. Le `state` OAuth Enable Banking est du JSON base64 non signé. Acceptable en local strict, **bloquant avant tout déploiement**.
 - **Neon non configuré** : `DATABASE_URL` est absent de `.env.local`, donc tout passe par le fichier local. `GOOGLE_CLIENT_SECRET` et `NEXT_PUBLIC_GOOGLE_CLIENT_ID` traînent encore alors que l'OAuth Google a été retiré.
@@ -111,7 +113,7 @@ Autres problèmes :
 
 1. ~~P0-1 à P0-4 (moteur et exclusions)~~ : fait.
 2. ~~Règles de remboursement~~ : fait.
-3. Investissements : DCA, signe de la plus-value, clés des actualités.
-4. Isolation des tests et retrait des données personnelles du code et du prompt.
+3. ~~Investissements : DCA, signe de la plus-value, clés des actualités~~ : fait.
+4. ~~Isolation des tests~~ et retrait du prompt : faits. Reste : ton nom en dur dans les règles internes.
 5. Authentification, avant tout déploiement.
 6. Nettoyage du design system et découpage des gros fichiers.

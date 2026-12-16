@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
-import path from "node:path";
 import { getSql, ensureUserSyncTable } from "@/lib/db";
 import { cleanDatabaseDuplicates, purgeCsvTransactions } from "@/lib/bankDeduplication";
 import { UserFinancialPayload } from "@/lib/cloudSync";
+import { getLocalStoreDir, getLocalStoreFile } from "@/lib/localStore";
 
 export const dynamic = "force-dynamic";
 
-const DATA_DIR = path.join(process.cwd(), ".krona-cloud");
-const STORE_FILE = path.join(DATA_DIR, "users-cloud-store.json");
 
 function readLocalCloudStore(): Record<string, UserFinancialPayload> {
   try {
-    if (!fs.existsSync(STORE_FILE)) return {};
-    return JSON.parse(fs.readFileSync(STORE_FILE, "utf-8")) as Record<string, UserFinancialPayload>;
+    if (!fs.existsSync(getLocalStoreFile())) return {};
+    return JSON.parse(fs.readFileSync(getLocalStoreFile(), "utf-8")) as Record<string, UserFinancialPayload>;
   } catch {
     return {};
   }
@@ -21,10 +19,10 @@ function readLocalCloudStore(): Record<string, UserFinancialPayload> {
 
 function writeLocalCloudStore(store: Record<string, UserFinancialPayload>): void {
   try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tmpFile = `${STORE_FILE}.tmp`;
+    if (!fs.existsSync(getLocalStoreDir())) fs.mkdirSync(getLocalStoreDir(), { recursive: true });
+    const tmpFile = `${getLocalStoreFile()}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), "utf-8");
-    fs.renameSync(tmpFile, STORE_FILE);
+    fs.renameSync(tmpFile, getLocalStoreFile());
   } catch {
     // Ignore local write errors
   }

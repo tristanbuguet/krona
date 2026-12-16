@@ -47,6 +47,7 @@ import {
   type KronaSettings,
   type OperationOverrideMap,
   type Transaction,
+  isDcaContribution,
   isInternalTransferTransaction,
 } from "./types";
 
@@ -601,20 +602,27 @@ function buildRealInvestmentsBundle({
   const dcaHistory: DcaMonthItem[] = [];
   for (let i = -4; i <= 0; i++) {
     const mk = shiftMonthKey(referenceMonth, i);
-    const invested = round2(
-      realInvestments.orders
-        .filter((o) => o.type === "buy" && o.date.slice(0, 7) === mk)
-        .reduce((sum, o) => sum + o.quantity * o.unitPriceEur + (o.feesEur || 0), 0)
-    );
+    // Seuls les versements programmés comptent dans le DCA ; un apport initial ou un
+    // renforcement ponctuel est suivi à part (sinon « 7 785 € / 100 € prévus »).
+    let invested = 0;
+    let oneOff = 0;
+    for (const o of realInvestments.orders) {
+      if (o.type !== "buy" || o.date.slice(0, 7) !== mk) continue;
+      const amount = o.quantity * o.unitPriceEur + (o.feesEur || 0);
+      if (isDcaContribution(o, settings.monthlyDcaGoal)) invested += amount;
+      else oneOff += amount;
+    }
     dcaHistory.push({
       monthKey: mk,
       month: formatShortMonthLabel(mk),
       fullLabel: formatMonthLabel(mk),
       planned: settings.monthlyDcaGoal,
-      invested,
+      invested: round2(invested),
+      oneOff: round2(oneOff),
     });
   }
   const dcaInvested = dcaHistory[dcaHistory.length - 1]?.invested ?? 0;
+  const dcaOneOff = dcaHistory[dcaHistory.length - 1]?.oneOff ?? 0;
 
   if (realInvestments.orders.length === 0) {
     return {
@@ -851,6 +859,7 @@ function buildRealInvestmentsBundle({
         monthLabel: formatMonthLabel(referenceMonth),
         planned: settings.monthlyDcaGoal,
         invested: dcaInvested,
+        oneOffInvested: dcaOneOff,
         history: dcaHistory,
       },
       newsSets: [],

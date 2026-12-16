@@ -224,14 +224,14 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
           </span>
           <span className="text-[#3a3a3d]">·</span>
           <span>
-            Plus-value{" "}
+            {displayGain >= 0 ? "Plus-value" : "Moins-value"}{" "}
             <strong
               className={`inline-flex items-center gap-1 font-medium ${
                 displayGain >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
               }`}
             >
               <TrendTriangle direction={displayGain >= 0 ? "up" : "down"} />
-              <span>{formatEuro(Math.abs(displayGain))}</span>
+              <span>{formatEuro(displayGain, { signed: true })}</span>
             </strong>
           </span>
         </div>

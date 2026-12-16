@@ -155,6 +155,14 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
             <strong className="font-medium text-[#d4d4d8]">
               {formatEuro(dca.invested)}
             </strong>
+            {(dca.oneOffInvested ?? 0) > 0 && (
+              <>
+                {" · "}Ponctuel{" "}
+                <strong className="font-medium text-[#d4d4d8]">
+                  {formatEuro(dca.oneOffInvested ?? 0)}
+                </strong>
+              </>
+            )}
           </span>
           <span>
             Restant{" "}

@@ -139,7 +139,10 @@ export interface DcaMonthItem {
   month: string;
   fullLabel: string;
   planned: number;
+  /** Versements programmés (DCA) du mois. */
   invested: number;
+  /** Achats ponctuels du mois (apport initial, renforcement), hors suivi DCA. */
+  oneOff?: number;
 }
 
 export interface PortfolioNewsItem {
@@ -267,6 +270,8 @@ export interface InvestmentsComputedData {
     monthLabel: string;
     planned: number;
     invested: number;
+    /** Achats ponctuels du mois en cours, hors suivi DCA. */
+    oneOffInvested?: number;
     history: DcaMonthItem[];
   };
   newsSets: PortfolioNewsItem[][];

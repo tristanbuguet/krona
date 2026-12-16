@@ -436,8 +436,27 @@ export interface InvestmentOrder {
   unitPriceEur: number;
   feesEur: number;
   inputMode?: "amount" | "quantity";
+  /** Achat : versement programmé (DCA) ou achat ponctuel (apport initial, renforcement). */
+  kind?: InvestmentOrderKind;
   note?: string;
   updatedAt?: string;
+}
+
+export type InvestmentOrderKind = "dca" | "ponctuel";
+
+/**
+ * Un achat compte dans le suivi DCA s'il est marqué « dca ». Sans marque (ordres créés avant
+ * le champ `kind`) : DCA s'il ne dépasse pas 2 fois l'objectif mensuel, ponctuel sinon.
+ */
+export function isDcaContribution(
+  order: Pick<InvestmentOrder, "type" | "kind" | "quantity" | "unitPriceEur" | "feesEur">,
+  monthlyGoal: number
+): boolean {
+  if (order.type !== "buy") return false;
+  if (order.kind) return order.kind === "dca";
+  if (!(monthlyGoal > 0)) return true;
+  const amount = order.quantity * order.unitPriceEur + (order.feesEur || 0);
+  return amount <= monthlyGoal * 2;
 }
 
 export interface PeaMetadata {

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { getLocalStoreFile } from '../src/lib/localStore';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -1111,9 +1112,9 @@ test('Enable Banking POST /api/bank/sync : enchaîne synchronisation BoursoBank,
     } else {
       delete process.env.ENABLE_BANKING_PRIVATE_KEY;
     }
-    // Nettoyage de l'entrée de test dans .krona-cloud/users-cloud-store.json
+    // Nettoyage de l'entrée de test dans le store local isolé
     try {
-      const storePath = path.join(process.cwd(), '.krona-cloud', 'users-cloud-store.json');
+      const storePath = getLocalStoreFile();
       if (fs.existsSync(storePath)) {
         const store = JSON.parse(fs.readFileSync(storePath, 'utf8')) as Record<string, unknown>;
         delete store[testUserId];

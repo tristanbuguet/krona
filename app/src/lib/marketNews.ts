@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PortfolioNewsItem } from "./financeTypes";
 import { findCatalogAssetBySymbol } from "./marketCatalog";
 
@@ -137,7 +138,9 @@ async function fetchGoogleNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<
       const title = stripPublisherFromTitle(rawTitle, source);
       const publishedMs = Date.parse(pubDate) || 0;
       parsed.push({
-        id: `${tickerTag}-${Buffer.from(link).toString("base64url").slice(0, 16)}`,
+        // Hash de l'URL complète : les 16 premiers caractères du base64 étaient identiques
+        // pour toutes les URL « https://news… » (clés React en double).
+        id: `${tickerTag}-${createHash("sha1").update(link).digest("hex").slice(0, 16)}`,
         title,
         source,
         ...(sourceUrl ? { sourceUrl } : {}),

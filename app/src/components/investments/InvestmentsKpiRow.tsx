@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Landmark, TrendingUp, Layers, Activity } from "lucide-react";
+import { Landmark, TrendingUp, TrendingDown, Layers, Activity } from "lucide-react";
 import { formatEuro, formatPercent } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
@@ -210,9 +210,13 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <TrendingUp className="h-[17px] w-[17px] shrink-0 text-[#02d05c] stroke-[1.75]" />
+            {plusValueLatente.value >= 0 ? (
+              <TrendingUp className="h-[17px] w-[17px] shrink-0 text-[#02d05c] stroke-[1.75]" />
+            ) : (
+              <TrendingDown className="h-[17px] w-[17px] shrink-0 text-[#ff6908] stroke-[1.75]" />
+            )}
             <h2 className="truncate text-[15px] font-normal text-[#a0a0a2]">
-              Plus-value latente
+              {plusValueLatente.value >= 0 ? "Plus-value latente" : "Moins-value latente"}
             </h2>
           </div>
           <span
@@ -237,7 +241,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                 plusValueLatente.value >= 0 ? "text-[#02d05c]" : "text-[#ff6908]"
               }`}
             />
-            <span>{formatEuro(Math.abs(plusValueLatente.value))}</span>
+            <span>{formatEuro(plusValueLatente.value, { signed: true })}</span>
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>

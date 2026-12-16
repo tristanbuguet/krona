@@ -3,6 +3,7 @@ import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { recategorizeOrphanBankTransactions } from "../src/lib/bankPipeline";
 import { UserFinancialPayload } from "../src/lib/cloudSync";
+import { getLocalStoreFile } from "../src/lib/localStore";
 
 function loadEnvLocal(): void {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -52,7 +53,7 @@ async function main() {
 
   if (!dbUrl) {
     console.warn("⚠️  DATABASE_URL non définie. Analyse du store local .krona-cloud/users-cloud-store.json...");
-    const storePath = path.resolve(process.cwd(), ".krona-cloud", "users-cloud-store.json");
+    const storePath = getLocalStoreFile();
     if (!fs.existsSync(storePath)) {
       console.error("❌ Aucune base de données Neon ni store local trouvé.");
       process.exit(1);

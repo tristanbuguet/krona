@@ -1,16 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import path from "node:path";
 import { NextRequest } from "next/server";
 import { GET as handleCleanupGet, POST as handleCleanupPost } from "../src/app/api/bank/cleanup/route";
 import { GET as handleRecatGet, POST as handleRecatPost } from "../src/app/api/bank/recategorize/route";
 import { PATCH as handleTxPatch } from "../src/app/api/transactions/[id]/route";
 import { executeBankIngestionPipeline } from "../src/lib/bankPipeline";
 import { UserFinancialPayload, normalizeUserFinancialPayload } from "../src/lib/cloudSync";
+import { getLocalStoreDir, getLocalStoreFile } from "../src/lib/localStore";
 
-const DATA_DIR = path.join(process.cwd(), ".krona-cloud");
-const STORE_FILE = path.join(DATA_DIR, "users-cloud-store.json");
+// Store de test isolé (dossier temporaire sous node --test) : jamais .krona-cloud/.
+const DATA_DIR = getLocalStoreDir();
+const STORE_FILE = getLocalStoreFile();
 
 function readStore(): Record<string, UserFinancialPayload> {
   try {

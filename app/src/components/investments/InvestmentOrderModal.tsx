@@ -34,12 +34,15 @@ import { POPOVER_MOTION } from "@/lib/chartMotion";
 import { formatEuro } from "@/lib/format";
 import type { MarketQuote } from "@/lib/investmentCalculations";
 import { QUICK_ADD_PRESETS, findCatalogAssetBySymbol } from "@/lib/marketCatalog";
-import type {
-  InvestmentAssetClass,
-  InvestmentEnvelope,
-  InvestmentOrder,
-  InvestmentOrderType,
+import {
+  isDcaContribution,
+  type InvestmentAssetClass,
+  type InvestmentEnvelope,
+  type InvestmentOrder,
+  type InvestmentOrderKind,
+  type InvestmentOrderType,
 } from "@/lib/types";
+import { useSettings } from "@/components/SettingsProvider";
 
 export interface OrderAssetPrefill {
   symbol: string;
@@ -600,6 +603,9 @@ export function InvestmentOrderModal({
   const [tab, setTab] = useState<ModalTab>("new");
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [orderType, setOrderType] = useState<InvestmentOrderType>("buy");
+  // null = automatique (au-delà de 2 fois l'objectif DCA, l'achat est ponctuel).
+  const [buyKind, setBuyKind] = useState<InvestmentOrderKind | null>(null);
+  const { settings } = useSettings();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchOption[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -625,6 +631,7 @@ export function InvestmentOrderModal({
       setTab("new");
       setEditingOrderId(null);
       setOrderType("buy");
+      setBuyKind(null);
       setSearchQuery("");
       setOrderDate(new Date().toISOString().slice(0, 10));
       setInputMode("quantity");
@@ -741,6 +748,7 @@ export function InvestmentOrderModal({
     setEditingOrderId(ord.id);
     setTab("new");
     setOrderType(ord.type);
+    setBuyKind(ord.kind ?? null);
     setSelectedAsset({
       symbol: ord.symbol,
       name: ord.name,
@@ -866,6 +874,20 @@ export function InvestmentOrderModal({
     };
   }, [orderType, inputMode, parsedUnitPrice, parsedAmount, parsedQty, parsedFees]);
 
+  const effectiveBuyKind: InvestmentOrderKind =
+    buyKind ??
+    (isDcaContribution(
+      {
+        type: "buy",
+        quantity: computedSummary.quantity,
+        unitPriceEur: computedSummary.unitPriceEur,
+        feesEur: Number.isFinite(parsedFees) ? parsedFees : 0,
+      },
+      settings.monthlyDcaGoal
+    )
+      ? "dca"
+      : "ponctuel");
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -896,6 +918,7 @@ export function InvestmentOrderModal({
       unitPriceEur: Math.round(computedSummary.unitPriceEur * 1e4) / 1e4,
       feesEur: Math.max(0, Math.round(parsedFees * 100) / 100),
       inputMode: orderType === "dividend" ? "amount" : inputMode,
+      ...(orderType === "buy" ? { kind: effectiveBuyKind } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -1049,6 +1072,24 @@ export function InvestmentOrderModal({
                   variant="inset"
                 />
               </div>
+
+              {orderType === "buy" && (
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                  <span className="text-[13px] font-medium text-[#f5f5f5]">
+                    Nature de l&apos;achat
+                  </span>
+                  <SegmentedControl
+                    options={[
+                      { key: "dca" as const, label: "Programmé (DCA)" },
+                      { key: "ponctuel" as const, label: "Ponctuel" },
+                    ]}
+                    value={effectiveBuyKind}
+                    onChange={setBuyKind}
+                    ariaLabel="Nature de l'achat"
+                    variant="inset"
+                  />
+                </div>
+              )}
 
               {/* Enveloppe + Classe + Date */}
               <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-[1.35fr_0.85fr_1fr]">
