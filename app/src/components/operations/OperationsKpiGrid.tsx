@@ -53,11 +53,21 @@ export function OperationsKpiGrid({
     incomeSources,
   } = useMemo(() => {
     const activeOps = operations.filter((op) => !op.isExcluded);
-    const credits = activeOps.filter((op) => op.isCredit || op.amount > 0);
-    const debits = activeOps.filter((op) => !op.isCredit && op.amount < 0);
+    const credits = activeOps.filter(
+      (op) => (op.isCredit || op.amount > 0) && op.categoryKey === "revenus"
+    );
+    const expenseOps = activeOps.filter(
+      (op) =>
+        op.amount < 0 ||
+        ((op.isCredit || op.amount > 0) && op.categoryKey !== "revenus")
+    );
 
     const revSum = credits.reduce((sum, op) => sum + Math.abs(op.amount), 0);
-    const depSum = debits.reduce((sum, op) => sum + Math.abs(op.amount), 0);
+    const rawDepSum = expenseOps.reduce(
+      (sum, op) => sum + (op.amount < 0 ? Math.abs(op.amount) : -Math.abs(op.amount)),
+      0
+    );
+    const depSum = Math.round(Math.max(0, rawDepSum) * 100) / 100;
     const net = revSum - depSum;
     const rate = revSum > 0 ? (net / revSum) * 100 : 0;
 
@@ -108,15 +118,16 @@ export function OperationsKpiGrid({
   const hoveredWeek =
     hoveredWeekIdx !== null ? meta.weeklyExpenses[hoveredWeekIdx] ?? null : null;
 
-  // Daily spend pulse calculations
+  // Daily spend pulse calculations (softened power scale so one spike does not flatten other days)
   const hasDailyData = meta.dailySpendSeries.length > 0;
   const dailyAmounts = meta.dailySpendSeries.map((d) => d.amount);
   const maxDaily = Math.max(...dailyAmounts, 1);
   const avgDailySeries =
     dailyAmounts.reduce((s, v) => s + v, 0) / Math.max(dailyAmounts.length, 1);
+  const avgDailyRatio = avgDailySeries > 0 ? Math.pow(avgDailySeries / maxDaily, 0.45) : 0;
   const avgDailyLinePct = Math.min(
     85,
-    Math.max(15, Math.round((avgDailySeries / maxDaily) * 100))
+    Math.max(15, Math.round(avgDailyRatio * 100))
   );
   const hoveredDayItem =
     hoveredDayIdx !== null ? meta.dailySpendSeries[hoveredDayIdx] ?? null : null;
@@ -136,8 +147,11 @@ export function OperationsKpiGrid({
   const hasCashflowSeries = cashflowSeries.length > 0;
 
   const cfValues = cashflowSeries.map((c) => c.net);
-  const minCf = (cfValues.length > 0 ? Math.min(...cfValues) : 0) - 220;
-  const maxCf = (cfValues.length > 0 ? Math.max(...cfValues) : 1000) + 220;
+  const rawMinCf = cfValues.length > 0 ? Math.min(...cfValues) : 0;
+  const rawMaxCf = cfValues.length > 0 ? Math.max(...cfValues) : 100;
+  const cfPad = Math.max((rawMaxCf - rawMinCf) * 0.18, Math.abs(rawMaxCf) * 0.06, 12);
+  const minCf = rawMinCf - cfPad;
+  const maxCf = rawMaxCf + cfPad;
   const sparkHeight = 36;
   const sparkPadY = 6;
 
@@ -500,7 +514,10 @@ export function OperationsKpiGrid({
                 className="flex h-full w-full origin-bottom items-end justify-between gap-[2.5px]"
               >
                 {meta.dailySpendSeries.map((dayItem, idx) => {
-                  const barHeight = Math.max(6, Math.round((dayItem.amount / maxDaily) * 32));
+                  const softRatio =
+                    dayItem.amount > 0 ? Math.pow(dayItem.amount / maxDaily, 0.45) : 0;
+                  const barHeight =
+                    dayItem.amount > 0 ? Math.max(6, Math.round(6 + softRatio * 26)) : 4;
                   const aboveAvg = dayItem.amount > 0 && dayItem.amount >= avgDailySeries;
                   const isHovered = hoveredDayIdx === idx;
                   return (

@@ -15,7 +15,9 @@ interface CashflowCardProps {
 
 function formatAxisEuro(val: number): string {
   if (val === 0) return "0 €";
-  if (val < 1000) return `${Math.round(val)} €`;
+  if (Math.abs(val) < 1500) {
+    return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(val))} €`;
+  }
   const k = val / 1000;
   const formatted = Number.isInteger(k)
     ? k.toString()
@@ -35,7 +37,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
     series.some((pt) => pt.revenus > 0 || pt.depenses > 0 || pt.net !== 0);
   const chartW = 620;
   const chartH = 220;
-  const padLeft = 44;
+  const padLeft = 50;
   const padRight = 14;
   const padTop = 16;
   const padBottom = 30;
@@ -43,19 +45,32 @@ export function CashflowCard({ data }: CashflowCardProps) {
   const plotH = chartH - padTop - padBottom;
 
   const { maxVal, yTicks } = useMemo(() => {
-    const rawMax = hasSeriesData
-      ? Math.max(
-          ...series.flatMap((pt) => [pt.revenus, pt.depenses, Math.max(0, pt.net)]),
-          1000
-        )
-      : 3000;
-    const step = rawMax <= 3000 ? 1000 : rawMax <= 10000 ? 2000 : 5000;
-    const roundedMax = Math.max(step * 3, Math.ceil((rawMax * 1.1) / step) * step);
-    const ticks: number[] = [];
-    const tickCount = 4;
-    for (let i = 0; i < tickCount; i++) {
-      ticks.push(Math.round((roundedMax * i) / (tickCount - 1)));
+    if (!hasSeriesData) {
+      return { maxVal: 300, yTicks: [0, 100, 200, 300] };
     }
+    const rawMax = Math.max(
+      ...series.flatMap((pt) => [pt.revenus, pt.depenses, Math.max(0, pt.net)]),
+      30
+    );
+    const targetInterval = Math.max((rawMax * 1.12) / 3, 1);
+    const magnitude = Math.pow(10, Math.floor(Math.log10(targetInterval)));
+    const niceMultipliers = [1, 2, 2.5, 5, 10];
+    let step = magnitude * 10;
+    for (const m of niceMultipliers) {
+      const candidate = magnitude * m;
+      if (candidate >= targetInterval) {
+        step = candidate;
+        break;
+      }
+    }
+    step = Math.max(5, Math.round(step));
+    if (step * 3 < rawMax * 1.04) {
+      const nextIdx = niceMultipliers.findIndex((m) => Math.round(magnitude * m) > step);
+      step = nextIdx !== -1 ? Math.round(magnitude * niceMultipliers[nextIdx]) : step * 2;
+    }
+
+    const roundedMax = step * 3;
+    const ticks = [0, step, step * 2, roundedMax];
     return { maxVal: roundedMax, yTicks: ticks };
   }, [series, hasSeriesData]);
 

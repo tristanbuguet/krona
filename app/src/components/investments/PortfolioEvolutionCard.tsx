@@ -25,6 +25,9 @@ const PORTFOLIO_RANGE_OPTIONS: { key: PortfolioRangeKey; label: string }[] = [
 
 function formatAxisEuro(val: number): string {
   if (val === 0) return "0 €";
+  if (Math.abs(val) < 1500) {
+    return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(val))} €`;
+  }
   const k = val / 1000;
   const formatted = Number.isInteger(k)
     ? k.toString()
@@ -69,7 +72,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
   const chartW = chartSize.width;
   const chartH = chartSize.height;
-  const padLeft = 48;
+  const padLeft = 52;
   const padRight = 14;
   const padTop = 14;
   const padBottom = 28;
@@ -78,25 +81,43 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
   const { minVal, maxVal, yTicks } = useMemo(() => {
     if (!hasPoints) {
-      return { minVal: 0, maxVal: 3000, yTicks: [0, 1000, 2000, 3000] };
+      return { minVal: 0, maxVal: 300, yTicks: [0, 100, 200, 300] };
     }
     const allVals = points.flatMap((p) => [p.value, p.invested]);
     const rawMin = Math.min(...allVals);
     const rawMax = Math.max(...allVals);
-    const span = Math.max(rawMax - rawMin, 500);
-    const step = span <= 3000 ? 1000 : span <= 10000 ? 2000 : 5000;
-    const minRounded = Math.max(0, Math.floor((rawMin - span * 0.12) / step) * step);
-    const maxRounded = Math.ceil((rawMax + span * 0.1) / step) * step;
-
-    const ticks: number[] = [];
-    const tickCount = 4;
-    for (let i = 0; i < tickCount; i++) {
-      ticks.push(
-        Math.round(
-          minRounded + ((maxRounded - minRounded) * i) / (tickCount - 1)
-        )
-      );
+    if (rawMax <= 0) {
+      return { minVal: 0, maxVal: 300, yTicks: [0, 100, 200, 300] };
     }
+
+    const rawRange = rawMax - rawMin;
+    const effectiveSpan = Math.max(rawRange, Math.max(rawMax * 0.16, 12));
+    const paddedMin = Math.max(0, rawMin - effectiveSpan * 0.12);
+    const paddedMax = rawMax + effectiveSpan * 0.12;
+    const targetInterval = Math.max((paddedMax - paddedMin) / 3, 1);
+
+    const magnitude = Math.pow(10, Math.floor(Math.log10(targetInterval)));
+    const niceMultipliers = [1, 2, 2.5, 5, 10];
+    let step = magnitude * 10;
+    for (const m of niceMultipliers) {
+      const candidate = magnitude * m;
+      if (candidate >= targetInterval) {
+        step = candidate;
+        break;
+      }
+    }
+    step = Math.max(1, step);
+
+    let minRounded = Math.max(0, Math.floor(paddedMin / step) * step);
+    let maxRounded = minRounded + step * 3;
+    if (maxRounded < rawMax + effectiveSpan * 0.04) {
+      const nextIdx = niceMultipliers.findIndex((m) => magnitude * m > step);
+      step = nextIdx !== -1 ? magnitude * niceMultipliers[nextIdx] : step * 2;
+      minRounded = Math.max(0, Math.floor(paddedMin / step) * step);
+      maxRounded = minRounded + step * 3;
+    }
+
+    const ticks = [0, 1, 2, 3].map((i) => Math.round(minRounded + step * i));
 
     return { minVal: minRounded, maxVal: maxRounded, yTicks: ticks };
   }, [points, hasPoints]);

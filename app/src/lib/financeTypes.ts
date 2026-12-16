@@ -93,6 +93,7 @@ export interface WeeklyExpensePoint {
 
 export interface PositionItem {
   id: string;
+  symbol?: string;
   name: string;
   ticker: string;
   brandKey?: PositionBrandKey;
@@ -139,6 +140,7 @@ export interface PortfolioNewsItem {
   id: string;
   title: string;
   source: string;
+  sourceUrl?: string;
   publishedAt: string;
   tickerTag: string;
   accentColor: string;

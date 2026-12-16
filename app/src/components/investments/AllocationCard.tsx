@@ -27,6 +27,11 @@ const ASSET_CLASS_COLORS: Record<string, string> = {
   "ETF Actions": "#4566ff",
   "Actions US": "#02d05c",
   "Actions EU": "#ff6908",
+  ETF: "#4566ff",
+  Actions: "#02d05c",
+  "Or & Matières": "#f59e0b",
+  Crypto: "#a163f0",
+  Autre: "#64748b",
 };
 
 const ASSET_CLASS_PALETTE = [

@@ -54,8 +54,11 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
   const sparkPadY = 6;
   const perfValues = performance30j.sparkline.map((p) => p.value);
   const hasPerfSparkline = perfValues.length > 0;
-  const minPerf = (hasPerfSparkline ? Math.min(...perfValues) : 0) - 120;
-  const maxPerf = (hasPerfSparkline ? Math.max(...perfValues) : 1000) + 120;
+  const rawMinPerf = hasPerfSparkline ? Math.min(...perfValues) : 0;
+  const rawMaxPerf = hasPerfSparkline ? Math.max(...perfValues) : 100;
+  const perfPad = Math.max((rawMaxPerf - rawMinPerf) * 0.18, rawMaxPerf * 0.01, 0.5);
+  const minPerf = rawMinPerf - perfPad;
+  const maxPerf = rawMaxPerf + perfPad;
 
   const perfPoints = performance30j.sparkline.map((pt, idx) => {
     const x =

@@ -214,6 +214,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         icon={
                           <SubscriptionBrandIcon
                             brandKey={sub.brandKey}
+                            name={sub.name}
                             color={sub.accentColor}
                           />
                         }
@@ -345,6 +346,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         >
                           <SubscriptionBrandIcon
                             brandKey={primarySub.brandKey}
+                            name={primarySub.name}
                             color={primarySub.accentColor}
                             className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px] xl:h-[22px] xl:w-[22px]"
                           />

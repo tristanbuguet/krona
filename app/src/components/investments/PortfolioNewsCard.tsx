@@ -195,7 +195,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                   aria-hidden="true"
                   className="flex h-9 w-7 shrink-0 items-center justify-center"
                 >
-                  <MediaBrandIcon source={item.source} />
+                  <MediaBrandIcon source={item.source} url={item.sourceUrl || item.url} />
                 </div>
 
                 <div className="min-w-0 flex-1">

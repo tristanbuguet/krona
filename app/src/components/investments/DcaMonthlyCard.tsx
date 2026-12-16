@@ -18,17 +18,19 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
 
   const { dca } = data;
   const plannedTarget = settings.monthlyDcaGoal;
+  const hasGoal = plannedTarget > 0;
   const remaining = Math.max(0, plannedTarget - dca.invested);
-  const progressPct =
-    plannedTarget > 0
-      ? Math.min(100, Math.round((dca.invested / plannedTarget) * 100))
-      : dca.invested > 0
-        ? 100
-        : 0;
-  const isComplete = plannedTarget > 0 && remaining === 0;
+  const progressPct = hasGoal
+    ? Math.min(100, Math.round((dca.invested / plannedTarget) * 100))
+    : 0;
+  const isComplete = hasGoal && remaining === 0;
 
   const historyItems = dca.history.map((item, idx) =>
     idx === dca.history.length - 1 ? { ...item, planned: plannedTarget } : item
+  );
+  const maxHistoryInvested = Math.max(
+    ...historyItems.map((item) => item.invested),
+    0
   );
 
   const hoveredMonth =
@@ -46,13 +48,17 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         </h2>
         <span
           className={`inline-flex items-center gap-1.5 text-[13px] font-medium tabular-nums ${
-            isComplete ? "text-[#02d05c]" : "text-[#a0a0a2]"
+            !hasGoal
+              ? "text-[#8e8e92]"
+              : isComplete
+                ? "text-[#02d05c]"
+                : "text-[#a0a0a2]"
           }`}
         >
-          <span>{progressPct} % réalisé</span>
+          <span>{hasGoal ? `${progressPct} % réalisé` : "Sans objectif"}</span>
           <MiniProgressRing
             percentage={progressPct}
-            color={isComplete ? "#02d05c" : "#4566ff"}
+            color={!hasGoal ? "#525259" : isComplete ? "#02d05c" : "#4566ff"}
             size={13}
           />
         </span>
@@ -127,16 +133,18 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
             aria-hidden="true"
             className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
           />
-          <motion.div
-            key={data.key}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={CHART_TRANSITION}
-            style={{ width: `${progressPct}%` }}
-            className={`relative z-10 h-full origin-left rounded-[6px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isComplete ? "bg-[#02d05c]" : "bg-[#4566ff]"
-            }`}
-          />
+          {hasGoal && progressPct > 0 && (
+            <motion.div
+              key={data.key}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={CHART_TRANSITION}
+              style={{ width: `${progressPct}%` }}
+              className={`relative z-10 h-full origin-left rounded-[6px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isComplete ? "bg-[#02d05c]" : "bg-[#4566ff]"
+              }`}
+            />
+          )}
         </div>
 
         <div className="flex items-center justify-between text-[12px] text-[#8e8e92] tabular-nums">
@@ -159,7 +167,9 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
       <div className="space-y-2 pt-1">
         <div className="flex items-center justify-between text-[12px] text-[#858589]">
           <span>Historique des derniers mois</span>
-          <span className="tabular-nums">Cible {formatEuro(plannedTarget)}</span>
+          <span className="tabular-nums">
+            {hasGoal ? `Cible ${formatEuro(plannedTarget)}` : "Cible non définie"}
+          </span>
         </div>
 
         {historyItems.length === 0 ? (
@@ -174,14 +184,15 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           }}
         >
           {historyItems.map((item, idx) => {
-            const pct =
-              item.planned > 0
-                ? Math.min(100, Math.round((item.invested / item.planned) * 100))
-                : item.invested > 0
-                  ? 100
-                  : 0;
-            const itemComplete = item.planned > 0 && item.invested >= item.planned;
-            const barHeightPct = item.invested > 0 ? Math.max(16, pct) : 0;
+            const hasItemGoal = item.planned > 0;
+            const pct = hasItemGoal
+              ? Math.min(100, Math.round((item.invested / item.planned) * 100))
+              : maxHistoryInvested > 0 && item.invested > 0
+                ? Math.round((item.invested / maxHistoryInvested) * 55)
+                : 0;
+            const itemComplete = hasItemGoal && item.invested >= item.planned;
+            const barHeightPct =
+              item.invested > 0 ? Math.max(hasItemGoal ? 16 : 12, pct) : 0;
             const isHovered = hoveredMonthIdx === idx;
             const isCurrent = idx === historyItems.length - 1;
 
@@ -209,11 +220,13 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                             ? "opacity-65"
                             : ""
                       } ${
-                        itemComplete
-                          ? "bg-[#02d05c]"
-                          : isCurrent
-                            ? "bg-[#4566ff]"
-                            : "bg-[#6b8aff]"
+                        !hasItemGoal
+                          ? "bg-[#4566ff]/55"
+                          : itemComplete
+                            ? "bg-[#02d05c]"
+                            : isCurrent
+                              ? "bg-[#4566ff]"
+                              : "bg-[#6b8aff]"
                       }`}
                     />
                   )}

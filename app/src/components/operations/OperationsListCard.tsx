@@ -96,9 +96,10 @@ export function OperationsListCard({
 
     return operations
       .filter((op) => {
-        const isIncome = Boolean(op.isCredit || op.amount > 0);
-        if (typeFilter === "expenses" && (isIncome || op.isExcluded)) return false;
-        if (typeFilter === "income" && (!isIncome || op.isExcluded)) return false;
+        const isPositive = Boolean(op.isCredit || op.amount > 0);
+        const isIncomeOp = isPositive && op.categoryKey === "revenus";
+        if (typeFilter === "expenses" && (isIncomeOp || op.isExcluded)) return false;
+        if (typeFilter === "income" && (!isIncomeOp || op.isExcluded)) return false;
 
         if (selectedCategory && op.categoryKey !== selectedCategory) {
           return false;

@@ -16,7 +16,7 @@ interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
   role?: "group" | "tablist";
   fullWidth?: boolean;
-  variant?: "default" | "inset";
+  variant?: "default" | "inset" | "surface";
   className?: string;
 }
 
@@ -35,7 +35,9 @@ export function SegmentedControl<T extends string>({
   const surfaceClasses =
     variant === "inset"
       ? "bg-[#121214]"
-      : "border border-[#2b2b2d] bg-[#1b1b1e]";
+      : variant === "surface"
+        ? "bg-[#1b1b1e]"
+        : "border border-[#2b2b2d] bg-[#1b1b1e]";
 
   return (
     <div

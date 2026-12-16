@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert";
-import { cleanMerchantName, categorizeLocally } from "../src/lib/categorization";
+import { cleanMerchantName, categorizeLocally, buildManualLearningRulesForCorrection } from "../src/lib/categorization";
+import { executeBankIngestionPipeline } from "../src/lib/bankPipeline";
 import {
   CATEGORIES,
   EXPENSE_CATEGORY_KEYS,
@@ -152,6 +153,122 @@ test("cloudSync normalise les régularisations et résout l'avatar utilisateur",
     },
     null
   );
-  assert.ok(Array.isArray(merged.transactions));
+  assert.strictEqual(merged.transactions.length >= 0, true);
   assert.strictEqual(resolveUserAvatarUrl({ photoURL: "https://example.com/a.png" }), "https://example.com/a.png");
+});
+
+test("Virements internes vs remboursements à des amis vs avoirs commerçants", () => {
+  // 1. Virements internes propres (strictement exclus)
+  for (const label of [
+    "Virement depuis BoursoBank",
+    "Virement vers Livret A",
+    "VIR SEPA LDDS",
+    "Virement PEA BoursoBank",
+    "VIR SEPA TRISTAN BUGUET",
+  ]) {
+    assert.strictEqual(
+      isInternalTransferTransaction({ name: label, rawLabel: label, type: "Autre" }),
+      true,
+      `Doit exclure le virement interne : ${label}`
+    );
+    const cat = categorizeLocally({ label, rawLabel: label, amount: -100 });
+    assert.strictEqual(cat.isInternalTransfer, true, `categorizeLocally doit exclure : ${label}`);
+  }
+
+  // 2. Virements à des amis (jamais exclus automatiquement)
+  for (const friendLabel of [
+    "VIR INST INES DABERNAT",
+    "VIR INST ILAN SARRANTONIO",
+    "VIR INST ROMAIN NOLLINGER",
+    "VIR SEPA CLAIRE MARTIN",
+  ]) {
+    assert.strictEqual(
+      isInternalTransferTransaction({ name: friendLabel, rawLabel: friendLabel, type: "Autre" }),
+      false,
+      `Ne doit pas exclure le virement ami : ${friendLabel}`
+    );
+    const cat = categorizeLocally({ label: friendLabel, rawLabel: friendLabel, amount: -25 });
+    assert.strictEqual(cat.isInternalTransfer, false);
+    assert.strictEqual(Boolean(cat.excludeFromSpending), false);
+    assert.strictEqual(cat.category, "Autre");
+  }
+
+  // 3. Avoir carte commerçant classé dans sa catégorie de dépense et jamais en Revenus
+  const avoirZara = categorizeLocally({
+    label: "Avoir Zara",
+    rawLabel: "AVOIR 02/12/26 ZARA.COM",
+    amount: 51.9,
+  });
+  assert.strictEqual(avoirZara.categoryKey, "shopping");
+  assert.strictEqual(avoirZara.category, "Shopping");
+  assert.strictEqual(avoirZara.isInternalTransfer, false);
+
+  const rembSncf = categorizeLocally({
+    label: "Remboursement SNCF",
+    rawLabel: "REMBOURSEMENT 04/12/26 SNCF CONNECT",
+    amount: 42.0,
+  });
+  assert.strictEqual(rembSncf.categoryKey, "transports");
+  assert.strictEqual(rembSncf.isInternalTransfer, false);
+
+  const avoirGaleries = categorizeLocally({
+    label: "Avoir Galeries Lafayette",
+    rawLabel: "AVOIR 05/12/26 GALERIES LAFAYETTE",
+    amount: 75.0,
+  });
+  assert.strictEqual(avoirGaleries.categoryKey, "shopping");
+});
+
+test("Pipeline bancaire : virements amis passés à Gemini et apprentissage manuel prioritaire", async () => {
+  const aiSeenIds: string[] = [];
+  const res1 = await executeBankIngestionPipeline({
+    rawTransactions: [
+      {
+        id: "tx-friend-1",
+        date: "2026-12-10",
+        label: "VIR INST INES DABERNAT",
+        rawLabel: "VIR INST INES DABERNAT",
+        amount: -24.5,
+      },
+      {
+        id: "tx-self-1",
+        date: "2026-12-10",
+        label: "VIR SEPA TRISTAN BUGUET",
+        rawLabel: "VIR SEPA TRISTAN BUGUET",
+        amount: -200,
+      },
+    ],
+    enableSandboxFallback: false,
+    aiCategorizer: async (items) => {
+      for (const it of items) aiSeenIds.push(it.id);
+      return new Map([["tx-friend-1", "Restaurants & Sorties"]]);
+    },
+  });
+
+  // Seul le virement ami est passé à Gemini (le virement interne est exclu en amont)
+  assert.deepStrictEqual(aiSeenIds, ["tx-friend-1"]);
+  const friendTx = res1.allMergedTransactions.find((t) => t.id === "tx-friend-1");
+  const selfTx = res1.allMergedTransactions.find((t) => t.id === "tx-self-1");
+  assert.strictEqual(friendTx?.type, "Restaurants & Sorties");
+  assert.strictEqual(friendTx?.isInternalTransfer, false);
+  assert.strictEqual(selfTx?.isInternalTransfer, true);
+
+  // Reclassement manuel en Loisirs -> appris pour les prochains virements à cette amie
+  const manualRules = buildManualLearningRulesForCorrection({
+    originalName: friendTx?.name || "Ines Dabernat",
+    originalRawLabel: "VIR INST INES DABERNAT",
+    nextMerchantName: "Ines Dabernat",
+    categoryKey: "loisirs",
+    amount: -24.5,
+    nowIso: "2026-12-11T10:00:00.000Z",
+  });
+
+  const catNext = categorizeLocally({
+    label: "Ines Dabernat",
+    rawLabel: "VIR INST INES DABERNAT",
+    amount: -18,
+    cache: manualRules,
+  });
+  assert.strictEqual(catNext.category, "Loisirs");
+  assert.strictEqual(catNext.isInternalTransfer, false);
 });

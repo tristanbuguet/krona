@@ -2,12 +2,8 @@
 
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
+import { buildBrandLogoApiUrl } from "@/lib/brandLogos";
 import type { PositionBrandKey } from "@/lib/financeTypes";
-
-const SIMPLE_ICON_URLS: Record<string, string> = {
-  apple: "https://cdn.simpleicons.org/apple/f5f5f5",
-  nvidia: "https://cdn.simpleicons.org/nvidia/76B900",
-};
 
 function PositionBrandFallbackSvg({
   brandKey,
@@ -104,7 +100,7 @@ function PositionBrandFallbackSvg({
           <span
             aria-hidden="true"
             style={{ color: accentColor || "#d4d4d8" }}
-            className="flex h-6 w-6 items-center justify-center rounded-md border border-[#2b2b2d] bg-[#1c1c1e] text-[10px] font-semibold tracking-tight"
+            className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1f1f24] text-[10px] font-semibold tracking-tight"
           >
             {code}
           </span>
@@ -124,26 +120,36 @@ function PositionBrandFallbackSvg({
 export function PositionBrandIcon({
   brandKey,
   ticker,
+  symbol,
+  name,
   accentColor,
 }: {
   brandKey?: PositionBrandKey;
   ticker?: string;
+  symbol?: string;
+  name?: string;
   accentColor?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
   const normalizedKey = brandKey?.toLowerCase() ?? "";
-  const cdnUrl = normalizedKey ? SIMPLE_ICON_URLS[normalizedKey] : undefined;
+  const logoUrl = buildBrandLogoApiUrl({
+    kind: "position",
+    brandKey: normalizedKey || undefined,
+    ticker,
+    symbol,
+    name,
+  });
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (cdnUrl && !imgFailed) {
+  if (failedUrl !== logoUrl) {
     return (
       <img
-        src={cdnUrl}
+        src={logoUrl}
         alt=""
-        width={20}
-        height={20}
+        width={22}
+        height={22}
         loading="lazy"
-        onError={() => setImgFailed(true)}
-        className="h-5 w-5 object-contain"
+        onError={() => setFailedUrl(logoUrl)}
+        className="h-5 w-5 rounded-[5px] object-contain"
       />
     );
   }

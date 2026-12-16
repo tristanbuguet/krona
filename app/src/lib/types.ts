@@ -281,22 +281,31 @@ export const isInternalTransferTransaction = (
   if (isRegularisationTransaction(tx)) return true;
   if (matchesExclusionRules(tx, exclusionRules)) return true;
 
-  // Détection par mots-clés internes uniquement si aucune liste explicite vide n'a été fournie,
-  // ou en garde-fou sur libellés bancaires bruts non enrichis
-  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
+  // Détection par mots-clés internes sur libellés bancaires ou noms de comptes propres
+  const combined = normalizeForMatch(
+    `${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""} ${tx.counterpartyName || ""}`
+  );
 
   return Boolean(
     combined.includes("livret") ||
+    /\bldds\b/.test(combined) ||
+    /\bpea\b/.test(combined) ||
     combined.includes("bourso+") ||
-    combined.includes("virement vers") ||
-    combined.includes("virement depuis") ||
-    combined.includes("epargne") ||
+    combined.includes("tristan buguet") ||
+    combined.includes("buguet tristan") ||
+    combined.includes("virement depuis boursobank") ||
+    combined.includes("virement vers boursobank") ||
+    combined.includes("vir depuis boursobank") ||
+    combined.includes("vir vers boursobank") ||
     combined.includes("virement interne") ||
     combined.includes("comptes a comptes") ||
     combined.includes("compte a compte") ||
     combined.includes("mouvements internes") ||
     combined.includes("transfert interne") ||
-    combined.match(/\b(vir interne|vir compte|vir vers|vir depuis|vir regul|regul|regularisation|ajustement)\b/i)
+    /\b(virement|vir)\s+(vers|depuis)\s+(livret|ldds|pea|epargne|bourso|mon compte|compte)\b/i.test(
+      combined
+    ) ||
+    combined.match(/\b(vir interne|vir compte|vir regul|regul|regularisation|ajustement)\b/i)
   );
 };
 
@@ -361,7 +370,7 @@ export const initialDemoTransactions: Transaction[] = [];
 // --- MODULE INVESTISSEMENTS ---
 export type InvestmentEnvelope = "PEA" | "CTO" | "Assurance Vie" | "Or & Matières" | "Crypto" | "Autre";
 
-export type InvestmentAssetClass = "ETF" | "Action" | "Or & Métaux" | "Crypto" | "Autre";
+export type InvestmentAssetClass = "ETF" | "Action" | "Or & Matières" | "Crypto" | "Autre";
 
 export type InvestmentOrderType = "buy" | "sell" | "dividend";
 

@@ -372,3 +372,139 @@ test("Portefeuille réel : computeHomeData et computeInvestmentsData reflètent 
   assert.equal(home.patrimoineNet.value, 5950);
   assert.equal(home.investissement.totalValue, 5950);
 });
+
+test("Avoirs commerçants et crédits reclassés en dépense réduisent la catégorie et les dépenses nettes sans gonfler les revenus", () => {
+  const txs: Transaction[] = [
+    {
+      id: "sal-1",
+      name: "Salaire",
+      type: "Revenus",
+      categoryKey: "revenus",
+      amount: 3000,
+      date: "2026-12-01",
+      month: "2026-12",
+    },
+    // Avoir placé AVANT l'achat (ordre décroissant) pour vérifier l'accumulation signée avant clamp
+    {
+      id: "avoir-zara",
+      name: "Avoir Zara",
+      rawLabel: "AVOIR 02/12/26 ZARA.COM",
+      type: "Shopping",
+      categoryKey: "shopping",
+      amount: 51.9,
+      date: "2026-12-10",
+      month: "2026-12",
+    },
+    {
+      id: "achat-zara",
+      name: "Zara",
+      type: "Shopping",
+      categoryKey: "shopping",
+      amount: -120,
+      date: "2026-12-02",
+      month: "2026-12",
+    },
+    {
+      id: "courses-1",
+      name: "Carrefour",
+      type: "Courses",
+      categoryKey: "courses",
+      amount: -80,
+      date: "2026-12-05",
+      month: "2026-12",
+    },
+    // Crédit reclassé manuellement dans Transports
+    {
+      id: "remb-sncf",
+      name: "SNCF Connect",
+      type: "Autre",
+      categoryKey: "autre",
+      amount: 30,
+      date: "2026-12-08",
+      month: "2026-12",
+    },
+    {
+      id: "billet-sncf",
+      name: "SNCF Connect",
+      type: "Transports",
+      categoryKey: "transports",
+      amount: -70,
+      date: "2026-12-03",
+      month: "2026-12",
+    },
+  ];
+
+  const overridden = applyOperationOverrides(txs, {
+    "remb-sncf": {
+      name: "Remboursement SNCF",
+      categoryKey: "transports",
+      updatedAt: "2026-12-12T10:00:00.000Z",
+    },
+  });
+
+  const home = computeHomeData({
+    transactions: overridden,
+    accounts: [],
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-12",
+    currentMonthKey: "2026-12",
+    referenceDateIso: "2026-12-15",
+  });
+
+  // Revenus = uniquement 3000 € (ni +51,90 € ni +30 €)
+  assert.equal(home.cashflowHeadline.revenus, 3000);
+  // Dépenses nettes = (120 - 51.90) + 80 + (70 - 30) = 68.10 + 80 + 40 = 188.10 €
+  assert.equal(home.depense.value, 188.1);
+  assert.equal(home.cashflowHeadline.depenses, 188.1);
+  assert.equal(home.cashflowHeadline.net, 2811.9);
+
+  const shoppingSeg = home.depense.segments.find((s) => s.id === "shopping");
+  const transportsSeg = home.depense.segments.find((s) => s.id === "transports");
+  assert.equal(shoppingSeg?.spent, 68.1);
+  assert.equal(transportsSeg?.spent, 40);
+});
+
+test("Mini-courbe Home Investissement : format de date homogène (dd/MM) quand tous les points sont sur le même mois", () => {
+  const realInv: InvestmentsData = {
+    orders: [
+      {
+        id: "ord_dec_1",
+        symbol: "4GLD.DE",
+        name: "Xetra-Gold",
+        envelope: "Or & Matières",
+        assetClass: "Or & Matières",
+        type: "buy",
+        date: "2026-12-08",
+        quantity: 1,
+        unitPriceEur: 100,
+        feesEur: 0,
+      },
+    ],
+    pea: { openedAt: null, depositCap: 150000 },
+  };
+
+  const histories = {
+    "4GLD.DE": [
+      { timestamp: Date.parse("2026-12-08T16:00:00Z"), date: "2026-12-08", closeEur: 100 },
+      { timestamp: Date.parse("2026-12-09T16:00:00Z"), date: "2026-12-09", closeEur: 101 },
+      { timestamp: Date.parse("2026-12-10T16:00:00Z"), date: "2026-12-10", closeEur: 102 },
+      { timestamp: Date.parse("2026-12-11T16:00:00Z"), date: "2026-12-11", closeEur: 103 },
+    ],
+  };
+
+  const home = computeHomeData({
+    transactions: [],
+    accounts: [],
+    realInvestments: realInv,
+    marketHistories: histories,
+    settings: DEFAULT_SETTINGS,
+    selectedMonth: "2026-12",
+    currentMonthKey: "2026-12",
+    referenceDateIso: "2026-12-15",
+  });
+
+  const labels1a = home.investissement.ranges["1a"].labels;
+  assert.ok(labels1a.length >= 2);
+  assert.equal(labels1a[0], "08/12");
+  assert.ok(labels1a.every((lbl) => /^\d{2}\/\d{2}$/.test(lbl)));
+});

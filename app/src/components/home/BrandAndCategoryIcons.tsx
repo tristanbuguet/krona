@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CATEGORIES, CategoryKey } from "@/lib/categories";
+import { buildBrandLogoApiUrl } from "@/lib/brandLogos";
 import type { SubscriptionBrandKey } from "@/lib/financeTypes";
 
 export function BoursoBankLogo({ className = "h-4 w-4" }: { className?: string }) {
@@ -68,13 +69,6 @@ export function CategoryBadgeIcon({
       return <Star {...props} />;
   }
 }
-
-const SIMPLE_ICON_URLS: Partial<Record<SubscriptionBrandKey, string>> = {
-  spotify: "https://cdn.simpleicons.org/spotify/1DB954",
-  "apple-one": "https://cdn.simpleicons.org/apple/f5f5f5",
-  icloud: "https://cdn.simpleicons.org/icloud/38bdf8",
-  netflix: "https://cdn.simpleicons.org/netflix/E50914",
-};
 
 function BrandFallbackSvg({
   brandKey,
@@ -131,26 +125,32 @@ function BrandFallbackSvg({
 
 export function SubscriptionBrandIcon({
   brandKey,
+  name,
   color,
   className = "h-5 w-5",
 }: {
   brandKey: SubscriptionBrandKey;
+  name?: string;
   color: string;
   className?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const cdnUrl = SIMPLE_ICON_URLS[brandKey];
+  const logoUrl = buildBrandLogoApiUrl({
+    kind: "subscription",
+    brandKey,
+    name: name || brandKey,
+  });
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (cdnUrl && !imgFailed) {
+  if (failedUrl !== logoUrl) {
     return (
       <img
-        src={cdnUrl}
+        src={logoUrl}
         alt=""
         width={24}
         height={24}
         loading="lazy"
-        onError={() => setImgFailed(true)}
-        className={`${className} object-contain`}
+        onError={() => setFailedUrl(logoUrl)}
+        className={`${className} rounded-[5px] object-contain`}
       />
     );
   }

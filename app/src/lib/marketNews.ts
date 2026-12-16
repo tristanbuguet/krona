@@ -95,6 +95,7 @@ interface RawParsedNews {
   id: string;
   title: string;
   source: string;
+  sourceUrl?: string;
   publishedMs: number;
   publishedAt: string;
   tickerTag: string;
@@ -119,7 +120,7 @@ async function fetchGoogleNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<
     if (!res.ok) return [];
     const xml = await res.text();
     const matches = xml.matchAll(
-      /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<pubDate>([\s\S]*?)<\/pubDate>(?:[\s\S]*?<source[^>]*>([\s\S]*?)<\/source>)?[\s\S]*?<\/item>/g
+      /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<pubDate>([\s\S]*?)<\/pubDate>(?:[\s\S]*?<source([^>]*)>([\s\S]*?)<\/source>)?[\s\S]*?<\/item>/g
     );
 
     const parsed: RawParsedNews[] = [];
@@ -127,7 +128,10 @@ async function fetchGoogleNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<
       const rawTitle = decodeXmlEntities(match[1] || "");
       const link = decodeXmlEntities(match[2] || "");
       const pubDate = decodeXmlEntities(match[3] || "");
-      const source = decodeXmlEntities(match[4] || "") || "Actualités";
+      const sourceAttrs = match[4] || "";
+      const sourceUrlMatch = /\burl="([^"]+)"/i.exec(sourceAttrs);
+      const sourceUrl = sourceUrlMatch ? decodeXmlEntities(sourceUrlMatch[1]) : undefined;
+      const source = decodeXmlEntities(match[5] || "") || "Actualités";
       if (!rawTitle || !link) continue;
 
       const title = stripPublisherFromTitle(rawTitle, source);
@@ -136,6 +140,7 @@ async function fetchGoogleNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<
         id: `${tickerTag}-${Buffer.from(link).toString("base64url").slice(0, 16)}`,
         title,
         source,
+        ...(sourceUrl ? { sourceUrl } : {}),
         publishedMs,
         publishedAt: formatNewsPublishedAt(pubDate),
         tickerTag,
@@ -183,6 +188,7 @@ async function fetchYahooNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<R
         id: item.uuid || `${tickerTag}-${pubSec}`,
         title: item.title.trim(),
         source: (item.publisher || "Yahoo Finance").trim(),
+        sourceUrl: item.link,
         publishedMs: pubSec * 1000,
         publishedAt: pubSec > 0 ? formatNewsPublishedAt(pubSec) : "Récent",
         tickerTag,
@@ -258,6 +264,7 @@ export async function fetchTargetedPortfolioNews(
     id: item.id,
     title: item.title,
     source: item.source,
+    ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
     publishedAt: item.publishedAt,
     tickerTag: item.tickerTag,
     accentColor: item.accentColor,

@@ -459,7 +459,7 @@ function mapYahooQuoteType(quoteType?: string, symbol?: string): {
     return { assetClass: "Crypto", defaultEnvelope: "Crypto" };
   }
   if (qt === "FUTURE" || qt === "COMMODITY") {
-    return { assetClass: "Or & Métaux", defaultEnvelope: "Or & Matières" };
+    return { assetClass: "Or & Matières", defaultEnvelope: "Or & Matières" };
   }
   if (qt === "ETF") {
     return {

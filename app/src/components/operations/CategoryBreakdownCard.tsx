@@ -35,20 +35,30 @@ function sumByExpenseCategory(operations: OperationItem[]) {
   for (const key of EXPENSE_CATEGORY_KEYS) {
     totals.set(key, { spent: 0, count: 0 });
   }
-  let grandTotal = 0;
+  let rawGrandTotal = 0;
 
   for (const op of operations) {
-    if (op.isExcluded || op.isCredit || op.amount >= 0) continue;
-    const amt = Math.abs(op.amount);
-    grandTotal += amt;
+    if (op.isExcluded || op.categoryKey === "revenus") continue;
+    const delta = op.amount < 0 ? Math.abs(op.amount) : -op.amount;
+    rawGrandTotal += delta;
     const prev = totals.get(op.categoryKey) ?? { spent: 0, count: 0 };
     totals.set(op.categoryKey, {
-      spent: prev.spent + amt,
+      spent: prev.spent + delta,
       count: prev.count + 1,
     });
   }
 
-  return { totals, grandTotal };
+  for (const [key, val] of totals.entries()) {
+    totals.set(key, {
+      spent: Math.round(Math.max(0, val.spent) * 100) / 100,
+      count: val.count,
+    });
+  }
+
+  return {
+    totals,
+    grandTotal: Math.round(Math.max(0, rawGrandTotal) * 100) / 100,
+  };
 }
 
 export function CategoryBreakdownCard({
@@ -108,7 +118,7 @@ export function CategoryBreakdownCard({
       : null;
 
     const activeEntries = Array.from(totals.entries())
-      .filter(([, val]) => val.count > 0)
+      .filter(([, val]) => val.count > 0 && val.spent > 0)
       .sort((a, b) => b[1].spent - a[1].spent);
 
     const sharePcts = roundPercentagesTo100(

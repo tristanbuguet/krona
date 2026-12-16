@@ -133,7 +133,7 @@ export async function PATCH(
       const resolvedKey = categoryKey ?? tx.categoryKey ?? resolveCategoryKey(tx.type);
       const label = CATEGORIES[resolvedKey].label;
       const nextName = merchant || tx.name;
-      const isSub = resolvedKey === "abonnements";
+      const isSub = tx.amount < 0 && resolvedKey === "abonnements";
       const isInternal = resolvedKey === "autre" ? Boolean(tx.isInternalTransfer) : false;
 
       nextOverrides[tx.id] = {

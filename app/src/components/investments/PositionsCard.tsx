@@ -207,7 +207,7 @@ export function PositionsCard({
           </div>
         ) : (
         <div className={gridLayoutClass}>
-          {filteredPositions.map((pos) => {
+          {filteredPositions.map((pos, posIdx) => {
             const isPositive = pos.gainPct >= 0;
             const perfColor = isPositive ? "#02d05c" : "#ff6908";
             const formattedGain = formatPercent(Math.abs(pos.gainPct), 1);
@@ -217,7 +217,8 @@ export function PositionsCard({
             const { linePath, areaPath, firstYPct, lastYPct } = buildFullWidthSparkline(
               pos.sparkline
             );
-            const gradId = `${sparkIdPrefix}-${pos.id}`;
+            const safePrefix = sparkIdPrefix.replace(/[^a-zA-Z0-9_-]/g, "");
+            const gradId = `pos-grad-${safePrefix}-${posIdx}`;
 
             return (
               <article
@@ -236,6 +237,8 @@ export function PositionsCard({
                       <PositionBrandIcon
                         brandKey={pos.brandKey}
                         ticker={pos.ticker}
+                        symbol={pos.symbol || pos.id.split("::")[0]}
+                        name={pos.name}
                         accentColor={accentColor}
                       />
                     </div>
@@ -307,20 +310,21 @@ export function PositionsCard({
                         <defs>
                           <linearGradient
                             id={gradId}
+                            gradientUnits="userSpaceOnUse"
                             x1="0"
                             y1="0"
                             x2="0"
-                            y2="1"
+                            y2="36"
                           >
                             <stop
                               offset="0%"
                               stopColor={perfColor}
-                              stopOpacity="0.22"
+                              stopOpacity={0.22}
                             />
                             <stop
                               offset="100%"
                               stopColor={perfColor}
-                              stopOpacity="0"
+                              stopOpacity={0}
                             />
                           </linearGradient>
                         </defs>

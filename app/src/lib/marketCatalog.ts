@@ -17,7 +17,7 @@ export const FRENCH_MARKET_CATALOG: CatalogAsset[] = [
     symbol: "4GLD.DE",
     name: "Xetra-Gold Or Physique (1g EUR)",
     isin: "DE000A0S9GB0",
-    assetClass: "Or & Métaux",
+    assetClass: "Or & Matières",
     defaultEnvelope: "Or & Matières",
     exchange: "XETRA",
     currency: "EUR",
@@ -26,7 +26,7 @@ export const FRENCH_MARKET_CATALOG: CatalogAsset[] = [
   {
     symbol: "GC=F",
     name: "Or Spot COMEX (Once Troy)",
-    assetClass: "Or & Métaux",
+    assetClass: "Or & Matières",
     defaultEnvelope: "Or & Matières",
     exchange: "COMEX",
     currency: "USD",
@@ -35,7 +35,7 @@ export const FRENCH_MARKET_CATALOG: CatalogAsset[] = [
   {
     symbol: "SI=F",
     name: "Argent Spot COMEX (Once Troy)",
-    assetClass: "Or & Métaux",
+    assetClass: "Or & Matières",
     defaultEnvelope: "Or & Matières",
     exchange: "COMEX",
     currency: "USD",
@@ -276,7 +276,7 @@ export const PORTFOLIO_BENCHMARKS: BenchmarkOption[] = [
 export const ASSET_CLASS_COLORS: Record<InvestmentAssetClass, string> = {
   ETF: "#6366f1",
   Action: "#10b981",
-  "Or & Métaux": "#f59e0b",
+  "Or & Matières": "#f59e0b",
   Crypto: "#8b5cf6",
   Autre: "#64748b",
 };

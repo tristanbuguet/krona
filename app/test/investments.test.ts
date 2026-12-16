@@ -8,6 +8,11 @@ import {
 } from "../src/lib/investmentCalculations";
 import { searchCatalogAssets } from "../src/lib/marketCatalog";
 import { mergeCloudAndLocalData, mergeInvestmentsData } from "../src/lib/cloudSync";
+import {
+  adaptSvgForDarkSurface,
+  buildBrandLogoApiUrl,
+  extractHostnameFromUrl,
+} from "../src/lib/brandLogos";
 import { InvestmentsData } from "../src/lib/types";
 
 function approxEqual(actual: number, expected: number, tolerance = 0.01): void {
@@ -25,7 +30,7 @@ test("Investissements : PRU pondéré, DCA multi-tranches, frais et mode montant
         symbol: "4GLD.DE",
         name: "Xetra-Gold Or Physique (1g EUR)",
         envelope: "Or & Matières",
-        assetClass: "Or & Métaux",
+        assetClass: "Or & Matières",
         type: "buy",
         date: "2026-01-10",
         quantity: 1,
@@ -38,7 +43,7 @@ test("Investissements : PRU pondéré, DCA multi-tranches, frais et mode montant
         symbol: "4GLD.DE",
         name: "Xetra-Gold Or Physique (1g EUR)",
         envelope: "Or & Matières",
-        assetClass: "Or & Métaux",
+        assetClass: "Or & Matières",
         type: "buy",
         date: "2026-02-10",
         quantity: 1.6, // 200 € à 125 €/g
@@ -363,7 +368,7 @@ test("Cloud Sync : fusion sans perte des investissements, suppressions et date P
         symbol: "4GLD.DE",
         name: "Gold",
         envelope: "Or & Matières",
-        assetClass: "Or & Métaux",
+        assetClass: "Or & Matières",
         type: "buy",
         date: "2026-01-02",
         quantity: 1,
@@ -382,7 +387,7 @@ test("Cloud Sync : fusion sans perte des investissements, suppressions et date P
         symbol: "4GLD.DE",
         name: "Xetra-Gold",
         envelope: "Or & Matières",
-        assetClass: "Or & Métaux",
+        assetClass: "Or & Matières",
         type: "buy",
         date: "2026-02-01",
         quantity: 1,
@@ -407,4 +412,46 @@ test("Cloud Sync : fusion sans perte des investissements, suppressions et date P
     { investments: cloudInv }
   );
   assert.strictEqual(mergedPayload.investments?.orders.length, 2);
+});
+
+test("Investissements : normalisation rétroactive de l'ancienne classe Or & Métaux vers Or & Matières", () => {
+  const legacyCloud: InvestmentsData = {
+    orders: [
+      {
+        id: "ord-legacy-gold",
+        symbol: "4GLD.DE",
+        name: "Xetra-Gold",
+        envelope: "Or & Matières",
+        assetClass: "Or & Métaux" as unknown as InvestmentsData["orders"][number]["assetClass"],
+        type: "buy",
+        date: "2026-12-08",
+        quantity: 1,
+        unitPriceEur: 100,
+        feesEur: 0,
+      },
+    ],
+    pea: { openedAt: null, depositCap: 150000 },
+  };
+  const merged = mergeInvestmentsData(undefined, legacyCloud);
+  assert.strictEqual(merged.orders[0]?.assetClass, "Or & Matières");
+});
+
+test("Logos marques : adaptation dark mode SVG, extraction de domaine et construction d'URL /api/logos", () => {
+  const darkAdapted = adaptSvgForDarkSurface('<svg viewBox="0 0 24 24"><path d="M0 0" fill="#000000"/></svg>');
+  assert.ok(darkAdapted.includes('fill="#f5f5f5"'));
+
+  const implicitFill = adaptSvgForDarkSurface('<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>');
+  assert.ok(implicitFill.includes('fill="#f5f5f5"'));
+
+  assert.strictEqual(extractHostnameFromUrl("https://www.lesechos.fr/finance"), "lesechos.fr");
+  assert.strictEqual(extractHostnameFromUrl("https://news.google.com/rss/articles/123"), null);
+
+  const url = buildBrandLogoApiUrl({
+    kind: "position",
+    symbol: "4GLD.DE",
+    ticker: "4GLD",
+    name: "Xetra-Gold",
+  });
+  assert.ok(url.startsWith("/api/logos?kind=position"));
+  assert.ok(url.includes("symbol=4GLD.DE"));
 });

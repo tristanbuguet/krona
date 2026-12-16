@@ -568,8 +568,15 @@ export function categorizeLocally({
   // 2b. EXCLUSION BUDGÉTAIRE DES FLUX NEUTRES (Virements compte à compte & Mouvements internes)
   if (
     combined.includes("virement interne") ||
-    combined.includes("virement depuis") ||
-    combined.includes("virement vers") ||
+    combined.includes("transfert interne") ||
+    combined.includes("virement depuis boursobank") ||
+    combined.includes("virement vers boursobank") ||
+    combined.includes("vir depuis boursobank") ||
+    combined.includes("vir vers boursobank") ||
+    /\b(virement|vir)\s+(vers|depuis)\s+(livret|ldds|pea|epargne|bourso|mon compte|compte)\b/.test(
+      combined
+    ) ||
+    /\b(vir interne|vir compte)\b/.test(combined) ||
     combined.includes("comptes a comptes") ||
     combined.includes("compte a compte") ||
     combined.includes("mouvements internes") ||
@@ -602,10 +609,14 @@ export function categorizeLocally({
 
   if (
     combined.includes("livret") ||
-    combined.includes("ldds") ||
+    /\bldds\b/.test(combined) ||
+    /\bpea\b/.test(combined) ||
     combined.includes("bourso+") ||
-    combined.includes("epargne") ||
+    (/\bepargne\b/.test(combined) &&
+      !combined.includes("caisse d epargne") &&
+      !combined.includes("caisse d'epargne")) ||
     combined.includes("tristan buguet") ||
+    combined.includes("buguet tristan") ||
     normCat.includes("epargne") ||
     normSub.includes("epargne") ||
     normSub.includes("livret")
@@ -617,13 +628,13 @@ export function categorizeLocally({
     });
   }
 
-  // RÈGLE SPÉCIFIQUE : Galeries Lafayette (Shopping vs Revenus selon le signe)
+  // RÈGLE SPÉCIFIQUE : Galeries Lafayette (Shopping vs Revenus selon le signe, hors avoirs/remboursements)
   if (
     combined.includes("galeries lafayette") ||
     combined.includes("galeries lafayet") ||
     combined.includes("societe anonyme des galeries la")
   ) {
-    if (amount > 0) {
+    if (amount > 0 && !combined.includes("avoir") && !combined.includes("remboursement")) {
       return makeResult("revenus", { excludeFromSpending: false });
     }
     return makeResult("shopping", { excludeFromSpending: false });
@@ -635,7 +646,7 @@ export function categorizeLocally({
     const isInternal = Boolean(ceMapping.isInternalTransfer);
     const key = resolveCategoryKey(ceMapping.category);
     return makeResult(key, {
-      isSubscription: Boolean(ceMapping.isSubscription),
+      isSubscription: amount < 0 && Boolean(ceMapping.isSubscription),
       isInternalTransfer: isInternal,
       excludeFromSpending: isInternal,
       excludeFromIncome: isInternal,
@@ -764,7 +775,7 @@ export function categorizeLocally({
     (normLabel.includes("free") &&
       (normLabel.includes("telecom") || normLabel.includes("mobile") || normLabel.includes("box")))
   ) {
-    return makeResult("abonnements", { isSubscription: true });
+    return makeResult("abonnements", { isSubscription: amount < 0 });
   }
 
   // --- ABONNEMENTS (Sport) ---
@@ -775,7 +786,7 @@ export function categorizeLocally({
     combined.includes("on air") ||
     combined.includes("keep cool")
   ) {
-    return makeResult("abonnements", { isSubscription: true });
+    return makeResult("abonnements", { isSubscription: amount < 0 });
   }
 
   // --- SANTÉ ---
@@ -814,7 +825,7 @@ export function categorizeLocally({
     combined.includes("uber one") ||
     (/\bapple\b/.test(combined) && !combined.includes("apple store"))
   ) {
-    return makeResult("abonnements", { isSubscription: true });
+    return makeResult("abonnements", { isSubscription: amount < 0 });
   }
 
   // --- SHOPPING ---
@@ -904,7 +915,7 @@ export function categorizeLocally({
       return makeResult("transports");
     }
     if (normCat.includes("telephonie") || normCat.includes("club") || normCat.includes("association")) {
-      return makeResult("abonnements", { isSubscription: true });
+      return makeResult("abonnements", { isSubscription: amount < 0 });
     }
     if (normCat.includes("medecin") || normCat.includes("frais medicaux") || normCat.includes("sante")) {
       return makeResult("sante");

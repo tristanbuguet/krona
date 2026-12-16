@@ -89,20 +89,22 @@ ${fewShotSection}
 Règles comptables impératives (sens DEBIT / CREDIT) :
 - Une opération en DEBIT (amount < 0) ne doit JAMAIS être classée en "Revenus".
 - Les remboursements de santé (CPAM, Ameli, Sécurité sociale, mutuelle) doivent être classés en "Santé" (jamais en "Revenus").
-- Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches, ventes Leboncoin/Vinted ou remboursements e-commerce en CREDIT doivent être classés en "Autre" (jamais en "Revenus").
+- Les avoirs et remboursements commerçants en CREDIT (ex. "AVOIR ...", "REMBOURSEMENT ...", Zara, Amazon, Fnac, SNCF, Uber, Sephora, etc.) doivent OBLIGATOIREMENT être classés dans leur catégorie de dépense correspondante ("Shopping", "Transports", "Courses", "Restaurants & Sorties", "Logement", "Loisirs", "Santé", "Abonnements") et JAMAIS en "Revenus" (utilise "Autre" uniquement si l'enseigne est impossible à identifier).
+- Les virements émis en DEBIT vers une personne physique / un ami ("VIR INST ...", "VIR SEPA ...", ex. remboursement entre amis) sont des dépenses réelles : classe-les par défaut dans "Restaurants & Sorties" ou "Autre" (en respectant en priorité les préférences apprises de l'utilisateur si ce contact a déjà été reclassé).
+- Les virements de particuliers, amis, famille, Lydia, Wero, PayPal entre proches ou ventes Leboncoin/Vinted en CREDIT doivent être classés en "Autre" (jamais en "Revenus").
 - Seuls les salaires employeur, primes/paies, allocations CAF, CROUS, France Travail et intérêts de livrets sont "Revenus".
 
 Règles d'association expertes :
 - Supermarchés, hypermarchés, épiceries, supérettes, Picard, Monoprix, Coccinelle, U Express, Franprix, Carrefour, Leclerc, Lidl, Auchan, Intermarché, boulangeries -> "Courses"
-- Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks -> "Restaurants & Sorties"
+- Restaurants, fast-foods, snacks, brasseries, cafés, bars, clubs, Deliveroo, Uber Eats, McDonald's, Burger King, Starbucks, remboursements entre amis (VIR INST / VIR SEPA à un particulier) -> "Restaurants & Sorties"
 - Cinémas, théâtres, spectacles, billetterie, Shotgun, concerts, musées, parcs, escape game, activités de loisirs -> "Loisirs"
-- Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping"
+- Boutiques de vêtements, mode, chaussures, maroquinerie, Galeries Lafayette (en DEBIT ou avoir), Zara, H&M, Sephora, beauté, Fnac, Amazon, Darty, tabac, presse -> "Shopping"
 - Train, RATP, métro, SNCF, Navigo, Imagine R, TER, TGV, avion, péages, parkings, carburant, stations Total/BP/Shell, Uber, Bolt, taxi, trottinettes -> "Transports"
 - Salle de sport, Basic-Fit, Fitness Park, abonnements récurrents streaming/musique, Netflix, Spotify, Disney+, Deezer, Uber One, forfaits mobiles/box, Bouygues, Orange, Free, SFR -> "Abonnements"
 - Médecins, pharmacie, spécialistes, dentiste, optique, hôpital, laboratoires, Doctolib, Livi, Kry, soins médicaux, CPAM, Ameli, mutuelle -> "Santé"
 - Loyer, électricité, EDF, Engie, TotalEnergies, gaz, eau, charges de copropriété, syndic, bricolage, Leroy Merlin, Castorama, Ikea, meubles -> "Logement"
 - Salaires (virements employeur), allocations CAF, Pôle Emploi/France Travail, CROUS, aides de l'État, intérêts livrets -> "Revenus"
-- Virements entre particuliers, virements internes, épargne ou opérations impossibles à déduire -> "Autre"
+- Virements internes, épargne ou opérations impossibles à déduire -> "Autre"
 
 Opérations à catégoriser (avec ID, libellé brut d'origine, MCC, tiers, montant et sens) :
 ${JSON.stringify(operationsPayload, null, 2)}
@@ -421,7 +423,7 @@ function applyCategoryToTransaction(tx: Transaction, newCat: string, nowIso: str
     Boolean(tx.isInternalTransfer && resolveCategoryKey(newCat) === "autre");
   const resolvedKey = isInternal ? "autre" : resolveCategoryKey(newCat);
   const resolvedLabel = CATEGORIES[resolvedKey].label;
-  const isSub = !isInternal && isSubscriptionCategory(resolvedLabel);
+  const isSub = tx.amount < 0 && !isInternal && isSubscriptionCategory(resolvedLabel);
 
   return {
     ...tx,
@@ -716,10 +718,10 @@ export async function executeBankIngestionPipeline({
     deduplicatedNew.push(tx);
   }
 
-  // Étape C (Appel IA) : uniquement sur les opérations non résolues ("Autre")
+  // Étape C (Appel IA) : uniquement sur les opérations non résolues ("Autre", hors virements internes)
   // Les doublons écartés par la déduplication ne sont JAMAIS envoyés à l'IA
   const orphans: AiOrphanItem[] = deduplicatedNew
-    .filter((t) => t.type === "Autre")
+    .filter((t) => t.type === "Autre" && !t.isInternalTransfer)
     .map((t) => ({
       id: t.id,
       label: t.name,
@@ -729,9 +731,14 @@ export async function executeBankIngestionPipeline({
       counterpartyName: t.counterpartyName,
     }));
 
-  // Si des opérations existantes issues de la banque étaient restées en "Autre", les réévaluer
+  // Si des opérations existantes issues de la banque étaient restées en "Autre" (hors virements internes), les réévaluer
   for (const ex of upgradedExisting) {
-    if (ex.source === "bank" && ex.type === "Autre" && !orphans.some((o) => o.id === ex.id)) {
+    if (
+      ex.source === "bank" &&
+      ex.type === "Autre" &&
+      !ex.isInternalTransfer &&
+      !orphans.some((o) => o.id === ex.id)
+    ) {
       orphans.push({
         id: ex.id,
         label: ex.name,
@@ -819,6 +826,7 @@ export async function executeBankIngestionPipeline({
     const applyAiMap = (list: Transaction[]) => {
       for (let i = 0; i < list.length; i++) {
         const tx = list[i];
+        if (tx.isInternalTransfer) continue;
         const newCat = aiCategories.get(tx.id);
         if (newCat && newCat !== "Autre") {
           // Garde-fou comptable : un débit ne peut jamais devenir "Revenus"
@@ -931,7 +939,7 @@ export async function recategorizeOrphanBankTransactions({
   for (let i = 0; i < updatedTransactions.length; i++) {
     const tx = updatedTransactions[i];
     const isBank = tx.source === "bank" || tx.id.startsWith("eb_");
-    if (isBank && tx.type === "Autre") {
+    if (isBank && tx.type === "Autre" && !tx.isInternalTransfer) {
       const cleaned = cleanOpenBankingMerchantLabel(tx.rawName || tx.name, true) || tx.name;
       const matchedRule = findLearnedRule(
         cleaned,

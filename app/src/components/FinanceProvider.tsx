@@ -678,6 +678,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       transactions.filter(
         (tx) =>
           (tx.source === "bank" || tx.id.startsWith("eb_")) &&
+          !tx.isInternalTransfer &&
           (tx.categoryKey === "autre" || tx.type === "Autre")
       ).length,
     [transactions]
@@ -724,8 +725,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
                   name: nextName || tx.name,
                   categoryKey: updates.categoryKey,
                   type: CATEGORIES[updates.categoryKey].label,
-                  isSubscription: updates.categoryKey === "abonnements",
-                  isRecurring: updates.categoryKey === "abonnements",
+                  isSubscription: tx.amount < 0 && updates.categoryKey === "abonnements",
+                  isRecurring: tx.amount < 0 && updates.categoryKey === "abonnements",
                   isInternalTransfer: isInternal,
                   excludeFromSpending: isInternal,
                   excludeFromIncome: isInternal,

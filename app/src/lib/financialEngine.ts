@@ -123,7 +123,8 @@ export function applyOperationOverrides(
       categoryKey,
       type: label,
       isSubscription:
-        categoryKey === "abonnements" ? true : tx.isSubscription && categoryKey !== "autre",
+        tx.amount < 0 &&
+        (categoryKey === "abonnements" ? true : tx.isSubscription && categoryKey !== "autre"),
       updatedAt: ov.updatedAt,
     };
   });
@@ -274,25 +275,39 @@ export function computeMonthSummary(
   });
 
   let revenus = 0;
-  let depenses = 0;
-  const categoryTotals = new Map<CategoryKey, number>();
+  let rawDepenses = 0;
+  const rawCategoryTotals = new Map<CategoryKey, number>();
 
   for (const tx of monthTxs) {
     if (isTransactionExcluded(tx, settings.exclusionRules)) continue;
+    const catKey = resolveTransactionCategoryKey(tx);
     if (tx.amount > 0) {
-      revenus += tx.amount;
+      if (catKey === "revenus") {
+        revenus += tx.amount;
+      } else {
+        // Avoir commerçant, remboursement ou crédit reclassé en catégorie de dépense :
+        // réduit la dépense de la catégorie et les dépenses nettes du mois (jamais compté en revenus).
+        rawDepenses -= tx.amount;
+        rawCategoryTotals.set(catKey, (rawCategoryTotals.get(catKey) ?? 0) - tx.amount);
+      }
     } else if (tx.amount < 0) {
       const absAmt = Math.abs(tx.amount);
-      depenses += absAmt;
-      const catKey = resolveTransactionCategoryKey(tx);
+      rawDepenses += absAmt;
       if (catKey !== "revenus") {
-        categoryTotals.set(catKey, round2((categoryTotals.get(catKey) ?? 0) + absAmt));
+        rawCategoryTotals.set(catKey, (rawCategoryTotals.get(catKey) ?? 0) + absAmt);
       }
     }
   }
 
   revenus = round2(revenus);
-  depenses = round2(depenses);
+  const depenses = round2(Math.max(0, rawDepenses));
+  const categoryTotals = new Map<CategoryKey, number>();
+  for (const [catKey, netTotal] of rawCategoryTotals.entries()) {
+    const clamped = round2(Math.max(0, netTotal));
+    if (clamped > 0) {
+      categoryTotals.set(catKey, clamped);
+    }
+  }
   const cashflowNet = round2(revenus - depenses);
   const savingsRate = revenus > 0 ? Math.round(((cashflowNet / revenus) * 100) * 10) / 10 : 0;
 
@@ -340,6 +355,19 @@ function resolveSubscriptionBrand(name: string): { brandKey: string; accentColor
   if (lower.includes("chatgpt") || lower.includes("openai")) {
     return { brandKey: "chatgpt", accentColor: "#10A37F" };
   }
+  if (lower.includes("claude") || lower.includes("anthropic")) {
+    return { brandKey: "claude", accentColor: "#f5f5f5" };
+  }
+  if (lower.includes("disney")) return { brandKey: "disney", accentColor: "#38bdf8" };
+  if (lower.includes("canal")) return { brandKey: "canal", accentColor: "#f5f5f5" };
+  if (lower.includes("free")) return { brandKey: "free", accentColor: "#ef4444" };
+  if (lower.includes("orange") || lower.includes("sosh")) return { brandKey: "orange", accentColor: "#FF7900" };
+  if (lower.includes("bouygues")) return { brandKey: "bouygues", accentColor: "#009fe3" };
+  if (lower.includes("sfr")) return { brandKey: "sfr", accentColor: "#ef4444" };
+  if (lower.includes("deezer")) return { brandKey: "deezer", accentColor: "#A238FF" };
+  if (lower.includes("youtube")) return { brandKey: "youtube", accentColor: "#FF0000" };
+  if (lower.includes("uber one")) return { brandKey: "uber", accentColor: "#f5f5f5" };
+  if (lower.includes("amazon")) return { brandKey: "amazon", accentColor: "#FF9900" };
   return { brandKey: lower, accentColor: CATEGORIES.abonnements.color };
 }
 
@@ -367,20 +395,26 @@ function buildDailyCashflowHistogram(
   const dailySpend = new Array<number>(days).fill(0);
   for (const tx of transactions) {
     if ((tx.month || tx.date.slice(0, 7)) !== monthKey) continue;
-    if (tx.amount >= 0 || isTransactionExcluded(tx, exclusionRules)) continue;
+    if (isTransactionExcluded(tx, exclusionRules)) continue;
+    const catKey = resolveTransactionCategoryKey(tx);
+    if (tx.amount > 0 && catKey === "revenus") continue;
     const d = Number(tx.date.slice(8, 10));
     if (Number.isFinite(d) && d >= 1 && d <= days) {
-      dailySpend[d - 1] += Math.abs(tx.amount);
+      dailySpend[d - 1] += tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount;
     }
   }
-  // Normalise en 36 barres visuelles cohérentes avec la hauteur du micro-graphe
+  for (let i = 0; i < days; i++) {
+    dailySpend[i] = Math.max(0, dailySpend[i]);
+  }
+  // Normalise en 36 barres visuelles avec échelle adoucie pour éviter qu'un pic écrase les autres jours
   const bars: number[] = [];
   const totalBars = 36;
   const maxDaySpend = Math.max(...dailySpend, 1);
   for (let i = 0; i < totalBars; i++) {
     const dayIdx = Math.min(days - 1, Math.floor((i / totalBars) * days));
-    const ratio = dailySpend[dayIdx] / maxDaySpend;
-    bars.push(Math.round(10 + ratio * 32));
+    const amt = dailySpend[dayIdx];
+    const ratio = amt > 0 ? Math.pow(amt / maxDaySpend, 0.45) : 0;
+    bars.push(Math.round(8 + ratio * 34));
   }
   return {
     histogram: bars,
@@ -499,6 +533,7 @@ function formatEnvelopeDisplay(envelope: InvestmentEnvelope): { slug: string; la
 
 function formatAssetClassDisplay(assetClass: string): string {
   if (assetClass === "Action") return "Actions";
+  if (assetClass === "Or & Métaux") return "Or & Matières";
   return assetClass || "Autre";
 }
 
@@ -519,14 +554,24 @@ function formatUniqueAxisLabels(
   points: readonly PortfolioHistoryPoint[],
   mode: "day" | "month"
 ): Array<{ label: string; fullLabel: string; pt: PortfolioHistoryPoint }> {
+  const monthKeys = points.map((pt) => pt.date.slice(0, 7));
+  const hasDuplicateMonth =
+    mode === "month" && new Set(monthKeys).size < points.length;
+  const hasDuplicateDay =
+    mode === "day" && new Set(points.map((pt) => pt.date)).size < points.length;
   const used = new Set<string>();
+
   return points.map((pt) => {
     const d = new Date(`${pt.date}T12:00:00Z`);
     const baseLabel = Number.isNaN(d.getTime())
       ? pt.label
       : mode === "day"
-        ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" })
-        : d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
+        ? hasDuplicateDay
+          ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" })
+          : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" })
+        : hasDuplicateMonth
+          ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" })
+          : d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" });
     const fullLabel = Number.isNaN(d.getTime())
       ? pt.date
       : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -637,6 +682,7 @@ function buildRealInvestmentsBundle({
 
     return {
       id: pos.key,
+      symbol: pos.symbol,
       name: pos.name,
       ticker: pos.symbol.replace(/\.(PA|DE|AS|L|SW|MI)$/i, ""),
       ...(brandKey ? { brandKey } : {}),
@@ -987,12 +1033,12 @@ export function computeOperationsMeta({
     referenceDateIso
   );
 
-  const monthDebits = transactions.filter(
-    (tx) =>
-      (tx.month || tx.date.slice(0, 7)) === selectedMonth &&
-      tx.amount < 0 &&
-      !isTransactionExcluded(tx, settings.exclusionRules)
-  );
+  const monthExpenseOps = transactions.filter((tx) => {
+    if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
+    if (isTransactionExcluded(tx, settings.exclusionRules)) return false;
+    if (tx.amount < 0) return true;
+    return tx.amount > 0 && resolveTransactionCategoryKey(tx) !== "revenus";
+  });
 
   const shortM = formatShortMonthLabel(selectedMonth).toLowerCase();
   const sBounds = [
@@ -1003,14 +1049,15 @@ export function computeOperationsMeta({
   ];
 
   const weeklyExpenses = sBounds.map((b) => {
-    const amount = monthDebits.reduce((sum, tx) => {
+    const rawAmount = monthExpenseOps.reduce((sum, tx) => {
       const day = Number(tx.date.slice(8, 10));
-      return day >= b.start && day <= b.end ? sum + Math.abs(tx.amount) : sum;
+      if (day < b.start || day > b.end) return sum;
+      return sum + (tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount);
     }, 0);
     return {
       label: b.label,
       rangeLabel: `${b.start} – ${b.end} ${shortM}`,
-      amount: round2(amount),
+      amount: round2(Math.max(0, rawAmount)),
     };
   });
 
@@ -1020,17 +1067,18 @@ export function computeOperationsMeta({
   for (let d = 1; d <= current.elapsedDays; d++) {
     dailyBuckets.set(d, 0);
   }
-  for (const tx of monthDebits) {
+  for (const tx of monthExpenseOps) {
     const d = Number(tx.date.slice(8, 10));
     if (d >= 1 && d <= current.elapsedDays) {
-      dailyBuckets.set(d, round2((dailyBuckets.get(d) ?? 0) + Math.abs(tx.amount)));
+      const delta = tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount;
+      dailyBuckets.set(d, (dailyBuckets.get(d) ?? 0) + delta);
     }
   }
   const dailySpendSeries = hasTransactions
     ? Array.from(dailyBuckets.entries()).map(([day, amount]) => ({
         day,
         dateIso: `${selectedMonth}-${String(day).padStart(2, "0")}`,
-        amount,
+        amount: round2(Math.max(0, amount)),
       }))
     : [];
 

@@ -140,7 +140,10 @@ function normalizeInvestmentOrder(raw: Partial<InvestmentOrder> | null | undefin
     name: String(raw.name || raw.symbol).trim(),
     ...(raw.isin ? { isin: String(raw.isin).trim().toUpperCase() } : {}),
     envelope: raw.envelope || "PEA",
-    assetClass: raw.assetClass || "ETF",
+    assetClass:
+      (raw.assetClass as string) === "Or & Métaux"
+        ? "Or & Matières"
+        : raw.assetClass || "ETF",
     type: raw.type === "sell" || raw.type === "dividend" ? raw.type : "buy",
     date:
       typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)

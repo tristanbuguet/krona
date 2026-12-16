@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
+import { buildBrandLogoApiUrl } from "@/lib/brandLogos";
+
 export type NewsMediaSource =
   | "Bloomberg"
   | "Les Échos"
   | "Zonebourse"
   | "Le Figaro";
 
-export function MediaBrandIcon({ source }: { source: string }) {
+function MediaBrandFallbackSvg({ source }: { source: string }) {
   switch (source) {
     case "Bloomberg":
       return (
@@ -79,11 +82,42 @@ export function MediaBrandIcon({ source }: { source: string }) {
       return (
         <span
           aria-hidden="true"
-          className="flex h-6 w-6 items-center justify-center rounded-md border border-[#2b2b2d] bg-[#1c1c1e] text-[10px] font-semibold tracking-tight text-[#d4d4d8]"
+          className="flex h-6 w-6 items-center justify-center rounded-md bg-[#1f1f24] text-[10px] font-semibold tracking-tight text-[#d4d4d8]"
         >
           {code || "AC"}
         </span>
       );
     }
   }
+}
+
+export function MediaBrandIcon({
+  source,
+  url,
+}: {
+  source: string;
+  url?: string;
+}) {
+  const logoUrl = buildBrandLogoApiUrl({
+    kind: "media",
+    name: source,
+    url,
+  });
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  if (failedUrl !== logoUrl) {
+    return (
+      <img
+        src={logoUrl}
+        alt=""
+        width={22}
+        height={22}
+        loading="lazy"
+        onError={() => setFailedUrl(logoUrl)}
+        className="h-5 w-5 rounded-[5px] object-contain"
+      />
+    );
+  }
+
+  return <MediaBrandFallbackSvg source={source} />;
 }
