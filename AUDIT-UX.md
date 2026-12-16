@@ -24,7 +24,9 @@ Chaque point a un niveau de priorité : **Bug** (chiffre faux ou trompeur), **DS
 
 ---
 
-## 2. Banque : la limite de 4 actualisations
+## 2. Banque : la limite de 4 actualisations — points 1 et 2 CORRIGÉS le 17/12/2026
+
+> Hook `useBankRefreshQuota` : quota recalculé à l'heure courante depuis les horodatages, réveil automatique quand un créneau se libère (navbar, popover, paramètres). Libellés « sur 24 h » et « Prochaine actualisation à HHhMM ». Point 3 (en-têtes PSU) : reste à tester.
 
 **Le compte est juste à l'instant T.** Quatre synchros sur les dernières 24 h glissantes (heure de Paris) : 15/12 à 00h47, 16/12 à 02h17, 13h00 et 16h03. La prochaine se libère le **17/12 à 00h47**.
 

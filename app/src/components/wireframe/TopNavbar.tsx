@@ -17,6 +17,7 @@ import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { SettingsModal, SettingsTabKey } from "@/components/SettingsModal";
 import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
+import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
 
 function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
@@ -60,6 +61,7 @@ export function TopNavbar() {
   const { selectedMonth, setSelectedMonth } = usePeriod();
   const { settings } = useSettings();
   const { availableMonths, accounts, bankSession, isLoading } = useFinance();
+  const refreshQuota = useBankRefreshQuota(bankSession, settings.bankRefreshesRemaining);
   const {
     isSyncingBank,
     bankSyncError,
@@ -267,7 +269,9 @@ export function TopNavbar() {
                 }
                 consentDaysLeft={consentDaysLeft}
                 lastSyncTime={settings.bankLastSyncTime}
-                remainingRefreshes={settings.bankRefreshesRemaining}
+                remainingRefreshes={refreshQuota.remaining}
+                refreshLimit={refreshQuota.limit}
+                nextRefreshAt={refreshQuota.resetAt}
                 isSyncing={isSyncingBank}
                 syncError={bankSyncError}
                 syncWarnings={bankSyncWarnings}

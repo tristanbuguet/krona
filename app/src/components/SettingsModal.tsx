@@ -28,7 +28,8 @@ import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
 import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { formatEuro } from "@/lib/format";
-import { formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
+import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
+import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 
 export type SettingsTabKey = "budget" | "bank";
 
@@ -82,6 +83,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { settings, updateSettings } = useSettings();
   const { homeData, bankSession, isLiveBankData, isDemoMode } = useFinance();
+  const refreshQuota = useBankRefreshQuota(bankSession, settings.bankRefreshesRemaining);
   const {
     isSyncingBank,
     isRecategorizing,
@@ -664,7 +666,7 @@ export function SettingsModal({
                         disabled={
                           isSyncingBank ||
                           (settings.bankConnected &&
-                            settings.bankRefreshesRemaining <= 0)
+                            refreshQuota.remaining <= 0)
                         }
                         className={`${MODAL_BUTTON_PRIMARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
                       >
@@ -690,13 +692,15 @@ export function SettingsModal({
                   <div className="mt-2 flex items-center gap-1.5 px-2.5 text-[11.5px] text-subtle tabular-nums">
                     <Clock
                       className={`h-3 w-3 shrink-0 stroke-[2] ${
-                        settings.bankRefreshesRemaining <= 0
+                        refreshQuota.remaining <= 0
                           ? "text-amber-400"
                           : "text-subtle"
                       }`}
                     />
                     <span>
-                      {formatRemainingRefreshLabel(settings.bankRefreshesRemaining)}
+                      {refreshQuota.remaining <= 0 && formatNextRefreshLabel(refreshQuota.resetAt)
+                        ? formatNextRefreshLabel(refreshQuota.resetAt)
+                        : formatRemainingRefreshLabel(refreshQuota.remaining)}
                     </span>
                   </div>
                 )}

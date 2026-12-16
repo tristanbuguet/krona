@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, AlertTriangle, Clock, RefreshCw, Settings, Unlink } from "lucide-react";
-import { formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
+import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
 import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
 import { CloseButton } from "@/components/ui/CloseButton";
@@ -20,6 +20,8 @@ interface BankMenuPopoverProps {
   consentDaysLeft?: number | null;
   lastSyncTime: string;
   remainingRefreshes: number;
+  refreshLimit?: number;
+  nextRefreshAt?: string | null;
   isSyncing: boolean;
   syncError?: string | null;
   syncWarnings?: string[];
@@ -36,6 +38,8 @@ export function BankMenuPopover({
   consentDaysLeft = null,
   lastSyncTime,
   remainingRefreshes,
+  refreshLimit = 4,
+  nextRefreshAt = null,
   isSyncing,
   syncError,
   syncWarnings = [],
@@ -202,7 +206,11 @@ export function BankMenuPopover({
                 role="status"
                 className="rounded-[8px] border border-line bg-surface px-2.5 py-2 text-[11px] leading-relaxed text-subtle"
               >
-                Limite quotidienne de <span className="tabular-nums text-text-soft">4</span> consultations atteinte.
+                Limite de <span className="tabular-nums text-text-soft">{refreshLimit}</span> actualisations
+                sur 24 h atteinte.
+                {formatNextRefreshLabel(nextRefreshAt) && (
+                  <> {formatNextRefreshLabel(nextRefreshAt)}.</>
+                )}
               </p>
             )}
 

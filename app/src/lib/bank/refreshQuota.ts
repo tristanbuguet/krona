@@ -55,12 +55,12 @@ export function resolveBankRefreshQuota(
 
 export function formatRemainingRefreshLabel(remaining: number): string {
   if (remaining <= 0) {
-    return "0 actualisation restante aujourd'hui";
+    return "0 actualisation restante sur 24 h";
   }
   if (remaining === 1) {
-    return "1 actualisation restante aujourd'hui";
+    return "1 actualisation restante sur 24 h";
   }
-  return `${remaining} actualisations restantes aujourd'hui`;
+  return `${remaining} actualisations restantes sur 24 h`;
 }
 
 /**
@@ -90,4 +90,21 @@ export function consumeBankRefreshQuota(
     allowed: true,
     quota: updatedQuota,
   };
+}
+
+/**
+ * Heure à laquelle la prochaine actualisation se libère (fenêtre glissante de 24 h).
+ * « 00h47 » le jour même, « demain à 00h47 » sinon.
+ */
+export function formatNextRefreshLabel(resetAtIso: string | null | undefined, nowMs: number = Date.now()): string | null {
+  if (!resetAtIso) return null;
+  const reset = new Date(resetAtIso);
+  if (isNaN(reset.getTime())) return null;
+  const time = `${String(reset.getHours()).padStart(2, "0")}h${String(reset.getMinutes()).padStart(2, "0")}`;
+  const now = new Date(nowMs);
+  const sameDay =
+    reset.getFullYear() === now.getFullYear() &&
+    reset.getMonth() === now.getMonth() &&
+    reset.getDate() === now.getDate();
+  return sameDay ? `Prochaine actualisation à ${time}` : `Prochaine actualisation demain à ${time}`;
 }

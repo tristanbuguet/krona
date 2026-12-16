@@ -929,35 +929,35 @@ test('Enable Banking Quota DSP2 : incrémentation du compteur de rafraîchisseme
   assert.equal(initialQuota.limit, 4);
   assert.equal(initialQuota.used, 0);
   assert.equal(initialQuota.remaining, 4);
-  assert.equal(formatRemainingRefreshLabel(initialQuota.remaining), "4 actualisations restantes aujourd'hui");
+  assert.equal(formatRemainingRefreshLabel(initialQuota.remaining), "4 actualisations restantes sur 24 h");
 
   // 1ère actualisation -> 3 restantes
   const step1 = consumeBankRefreshQuota({ refreshTimestamps: initialQuota.timestamps }, baseNow + 1_000);
   assert.equal(step1.allowed, true);
   assert.equal(step1.quota.used, 1);
   assert.equal(step1.quota.remaining, 3);
-  assert.equal(formatRemainingRefreshLabel(step1.quota.remaining), "3 actualisations restantes aujourd'hui");
+  assert.equal(formatRemainingRefreshLabel(step1.quota.remaining), "3 actualisations restantes sur 24 h");
 
   // 2ème actualisation -> 2 restantes
   const step2 = consumeBankRefreshQuota({ refreshTimestamps: step1.quota.timestamps }, baseNow + 2_000);
   assert.equal(step2.allowed, true);
   assert.equal(step2.quota.used, 2);
   assert.equal(step2.quota.remaining, 2);
-  assert.equal(formatRemainingRefreshLabel(step2.quota.remaining), "2 actualisations restantes aujourd'hui");
+  assert.equal(formatRemainingRefreshLabel(step2.quota.remaining), "2 actualisations restantes sur 24 h");
 
   // 3ème actualisation -> 1 restante
   const step3 = consumeBankRefreshQuota({ refreshTimestamps: step2.quota.timestamps }, baseNow + 3_000);
   assert.equal(step3.allowed, true);
   assert.equal(step3.quota.used, 3);
   assert.equal(step3.quota.remaining, 1);
-  assert.equal(formatRemainingRefreshLabel(step3.quota.remaining), "1 actualisation restante aujourd'hui");
+  assert.equal(formatRemainingRefreshLabel(step3.quota.remaining), "1 actualisation restante sur 24 h");
 
   // 4ème actualisation -> 0 restante (quota atteint après ce 4ème appel)
   const step4 = consumeBankRefreshQuota({ refreshTimestamps: step3.quota.timestamps }, baseNow + 4_000);
   assert.equal(step4.allowed, true);
   assert.equal(step4.quota.used, 4);
   assert.equal(step4.quota.remaining, 0);
-  assert.equal(formatRemainingRefreshLabel(step4.quota.remaining), "0 actualisation restante aujourd'hui");
+  assert.equal(formatRemainingRefreshLabel(step4.quota.remaining), "0 actualisation restante sur 24 h");
 
   // Tentative de 5ème actualisation dans les 24h -> bloquée
   const step5 = consumeBankRefreshQuota({ refreshTimestamps: step4.quota.timestamps }, baseNow + 5_000);
@@ -1201,3 +1201,21 @@ test('Enable Banking Vercel Serverless : toutes les routes API bancaires exporte
 
 
 
+
+test("Quota recalculé à l'heure courante : un créneau se libère 24 h après la plus ancienne synchro", async () => {
+  const { resolveBankRefreshQuota, formatNextRefreshLabel } = await import("../src/lib/bank/refreshQuota");
+  const session = {
+    refreshTimestamps: [
+      "2026-12-15T23:47:21.068Z",
+      "2026-12-16T01:17:38.743Z",
+      "2026-12-16T12:00:16.102Z",
+      "2026-12-16T15:03:15.137Z",
+    ],
+  };
+  const before = resolveBankRefreshQuota(session, Date.parse("2026-12-16T22:55:00Z"));
+  assert.equal(before.remaining, 0);
+  assert.equal(before.resetAt, "2026-12-16T23:47:21.068Z");
+  const after = resolveBankRefreshQuota(session, Date.parse("2026-12-16T23:50:00Z"));
+  assert.equal(after.remaining, 1);
+  assert.match(formatNextRefreshLabel(before.resetAt, Date.parse("2026-12-16T22:55:00Z")) ?? "", /^Prochaine actualisation (demain )?à \d{2}h47$/);
+});
