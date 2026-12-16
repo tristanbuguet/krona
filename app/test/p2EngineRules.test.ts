@@ -162,3 +162,21 @@ test("Mes noms : sans nom renseigné, un virement déjà neutralisé n'est pas r
   assert.equal(self?.isInternalTransfer, true);
   assert.equal(self?.excludeFromSpending, true);
 });
+
+// --- P2-4 : migration de l'ancienne taxonomie ---
+
+test("Taxonomie : anciens libellés migrés vers le libellé officiel et categoryKey", () => {
+  const payload = normalizeUserFinancialPayload({
+    transactions: [
+      { id: "1", name: "McDo", type: "Restos & Fast-Food", amount: -12, date: "2026-12-01", month: "2026-12" },
+      { id: "2", name: "Club", type: "Sorties & Soirées", amount: -30, date: "2026-12-01", month: "2026-12" },
+      { id: "3", name: "Employeur", type: "Revenus & Aides", amount: 2000, date: "2026-12-01", month: "2026-12" },
+      { id: "4", name: "Carrefour", type: "Courses", categoryKey: "courses", amount: -40, date: "2026-12-01", month: "2026-12" },
+    ] as Transaction[],
+  });
+  const byId = new Map(payload.transactions.map((t) => [t.id, t]));
+  assert.deepEqual([byId.get("1")?.type, byId.get("1")?.categoryKey], ["Restaurants & Sorties", "restaurants"]);
+  assert.deepEqual([byId.get("2")?.type, byId.get("2")?.categoryKey], ["Loisirs", "loisirs"]);
+  assert.deepEqual([byId.get("3")?.type, byId.get("3")?.categoryKey], ["Revenus", "revenus"]);
+  assert.deepEqual([byId.get("4")?.type, byId.get("4")?.categoryKey], ["Courses", "courses"]);
+});

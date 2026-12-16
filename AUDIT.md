@@ -84,10 +84,10 @@ Autres problèmes :
 - **Moins-value présentée comme plus-value** : la carte « Plus-value latente » affiche « 141 € » avec un triangle orange vers le bas, alors que c'est une perte de 141 € (capital 7 785 € > valorisation 7 644 €). Il faut un signe et un libellé adapté.
 - **Clés React en double dans les actualités** : `marketNews.ts:140` construit l'id avec les 16 premiers caractères du base64 de l'URL, qui sont identiques pour toutes les URL commençant par `https://news…`. Erreurs console sur /investments, avec un risque d'articles dupliqués ou masqués.
 
-## P2 — Moteur et pipeline bancaire — CORRIGÉ le 16/12/2026 (sauf migration de taxonomie)
+## P2 — Moteur et pipeline bancaire — CORRIGÉ le 16/12/2026
 
 > Charges fixes : correspondance sur mots entiers et montant proche (±20 %, au moins 5 €), un débit ne solde qu'une charge, synonymes trop larges retirés (« agence », « orange », « free »). Déduplication : les noms de moyens de paiement (Lydia, Wero, PayPal…) ne suffisent plus à fusionner deux crédits, et deux contreparties différentes ne sont jamais fusionnées. Nouvelles catégories « Impôts & taxes », « Frais bancaires », « Retraits » (règles locales, MCC 6010/6011, prompt Gemini). Tests : `app/test/p2EngineRules.test.ts`.
-> Reste ouvert : la migration de l'ancienne taxonomie (`type`) vers `categoryKey`.
+> Taxonomie : `migrateLegacyTaxonomy` (cloudSync) réécrit les anciens libellés en libellé officiel et renseigne toujours `categoryKey`, à chaque chargement / sauvegarde.
 
 - **Charges fixes déjà payées** (`financialEngine.ts:179-210`) : correspondance par mots-clés très larges, sans tenir compte du montant (« agence », « orange », « free », tout token de 3 lettres ou plus). Une charge peut être considérée payée à tort, ce qui rend le reste à vivre trop optimiste.
 - **Déduplication des crédits « dérivés »** (`bankDeduplication.ts:521`) : deux crédits de même montant à ±2 jours partageant un mot (« lydia ») sont fusionnés entre deux synchros. Deux remboursements Lydia de 20 € par deux amis différents peuvent n'en faire qu'un.
@@ -96,10 +96,10 @@ Autres problèmes :
 
 ## P2 — Données personnelles et sécurité
 
-- **[CORRIGÉ] Les tests écrivent dans la vraie base locale** : chemin centralisé dans `lib/localStore.ts` (`KRONA_DATA_DIR`, dossier temporaire sous `node --test`). Les ~103 utilisateurs de test déjà présents dans `.krona-cloud/` restent à nettoyer. Constat d'origine : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
+- **[CORRIGÉ] Les tests écrivent dans la vraie base locale** : chemin centralisé dans `lib/localStore.ts` (`KRONA_DATA_DIR`, dossier temporaire sous `node --test`). Les utilisateurs de test ont disparu du store ; restent deux anciennes entrées Google (`google-tristan-bgt`, 45 opérations, et un identifiant numérique vide). Constat d'origine : `test/bankMaintenanceRoutes.test.ts` et `test/enableBanking.test.ts` utilisent `.krona-cloud/users-cloud-store.json`. Le fichier contient 108 utilisateurs, dont 103 de test. Il faut un dossier temporaire pour les tests, sinon un test peut écraser `personal_tristan`.
 - **[CORRIGÉ] Données personnelles en dur dans le code** : réglage « Mes noms » dans les paramètres (`ownerNames`, `lib/ownerNames.ts`), utilisé par le moteur, le pipeline bancaire et la sync. Tant qu'il est vide, un virement déjà neutralisé n'est jamais reclassé en dépense. Constat d'origine : « tristan buguet » dans les règles internes (`types.ts`, `categorization.ts`), et des noms d'amis réels dans le prompt Gemini (`bankPipeline.ts:93`), envoyé à Google à chaque catégorisation. À remplacer par des réglages (« mes noms / mes comptes ») et des exemples fictifs.
-- **Aucune authentification sur les routes API** : l'identité vient de `?userId=` ou de l'en-tête `x-krona-user-id`, avec `personal_tristan` par défaut. N'importe qui ayant accès au serveur peut lire et modifier les données financières ou déconnecter la banque. Le `state` OAuth Enable Banking est du JSON base64 non signé. Acceptable en local strict, **bloquant avant tout déploiement**.
-- **Neon non configuré** : `DATABASE_URL` est absent de `.env.local`, donc tout passe par le fichier local. `GOOGLE_CLIENT_SECRET` et `NEXT_PUBLIC_GOOGLE_CLIENT_ID` traînent encore alors que l'OAuth Google a été retiré.
+- **Aucune authentification sur les routes API** : l'identité vient de `?userId=` ou de l'en-tête `x-krona-user-id`, avec `personal_tristan` par défaut. N'importe qui ayant accès au serveur peut lire et modifier les données financières ou déconnecter la banque. Le `state` OAuth Enable Banking est du JSON base64 non signé. Usage strictement personnel : priorité basse, à traiter seulement si l'app est exposée hors de la machine.
+- **Neon non configuré** : `DATABASE_URL` est absent de `.env.local`, donc tout passe par le fichier local. Variables Google retirées de `.env.local` le 16/12/2026.
 
 ## P3 — Design system et dette
 
@@ -118,6 +118,6 @@ Autres problèmes :
 2. ~~Règles de remboursement~~ : fait.
 3. ~~Investissements : DCA, signe de la plus-value, clés des actualités~~ : fait.
 4. ~~Isolation des tests, retrait du prompt, nom en dur dans les règles~~ : faits.
-4b. ~~Moteur P2 : charges fixes, déduplication Lydia, nouvelles catégories~~ : faits. Reste : migration de taxonomie.
+4b. ~~Moteur P2 : charges fixes, déduplication Lydia, nouvelles catégories, migration de taxonomie~~ : faits.
 5. Authentification, avant tout déploiement.
 6. Nettoyage du design system et découpage des gros fichiers.

@@ -369,7 +369,7 @@ export function mergeCloudAndLocalData(
     }
 
     return tx;
-  });
+  }).map(migrateLegacyTaxonomy);
 
   const cloudBudgets =
     cloud?.settings?.categoryBudgets || cloud?.categoryBudgets || {};
@@ -618,6 +618,19 @@ export function mergeCloudAndLocalData(
 /**
  * Normalise un payload entrant (en mode overwrite ou lecture API) vers un UserFinancialPayload complet.
  */
+/**
+ * Migration unique de l'ancienne taxonomie : « Restos & Fast-Food », « Revenus & Aides »…
+ * deviennent le libellé officiel, et `categoryKey` est toujours renseigné. Les virements
+ * internes et régularisations gardent leur libellé (leurs drapeaux font foi).
+ */
+export function migrateLegacyTaxonomy(tx: Transaction): Transaction {
+  if (isInternalTransferCategory(tx.type) || isRegularisationCategory(tx.type)) return tx;
+  const key = tx.categoryKey && CATEGORIES[tx.categoryKey] ? tx.categoryKey : resolveCategoryKey(tx.type);
+  const label = CATEGORIES[key].label;
+  if (tx.type === label && tx.categoryKey === key) return tx;
+  return { ...tx, type: label, categoryKey: key };
+}
+
 export function normalizeUserFinancialPayload(
   input?: Partial<UserFinancialPayload> | null
 ): UserFinancialPayload {

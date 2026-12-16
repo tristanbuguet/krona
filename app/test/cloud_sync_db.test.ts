@@ -424,7 +424,7 @@ test("Scénario 4 : Recatégorisation et arbitrage par updatedAt (multi-appareil
 
   const merged = mergeCloudAndLocalData(staleLocalDeviceB, getBody.data);
   // L'ancienne catégorie "Autre" de l'appareil B DOIT être écrasée par "Alimentation & Courses" (plus récent)
-  assert.strictEqual(merged.transactions[0].type, "Alimentation & Courses");
+  assert.strictEqual(merged.transactions[0].type, "Courses");
   assert.strictEqual(merged.learningRules["Carrefour Market"]?.categorie, "Alimentation & Courses");
 });
 

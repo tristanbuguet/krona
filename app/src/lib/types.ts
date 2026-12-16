@@ -372,7 +372,7 @@ export const isSalaryTransaction = (
 ): boolean => {
   if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
   const key = resolveCategoryKey(tx.type);
-  if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  if (key === "sante" || key === "remboursements") return false;
   // Ventes d'occasion, impôts remboursés, primes ponctuelles : revenus, jamais un salaire.
   if (key === "revenus_annexes" || key === "revenus_exceptionnels") return false;
   // « REMUNERATION LIVRET » contient « remuneration » mais n'est pas un salaire.
@@ -400,7 +400,7 @@ export const isAidTransaction = (
 ): boolean => {
   if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
   const key = resolveCategoryKey(tx.type);
-  if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  if (key === "sante" || key === "remboursements") return false;
   const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
 
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
