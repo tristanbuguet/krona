@@ -8,6 +8,7 @@ import {
   EXPENSE_CATEGORY_KEYS,
 } from "@/lib/categories";
 import type { OperationItem } from "@/lib/financeTypes";
+import { spendingDelta } from "@/lib/cashflowRules";
 import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
@@ -35,12 +36,11 @@ function sumByExpenseCategory(operations: OperationItem[]) {
   for (const key of EXPENSE_CATEGORY_KEYS) {
     totals.set(key, { spent: 0, count: 0 });
   }
-  let rawGrandTotal = 0;
-
   for (const op of operations) {
-    if (op.isExcluded || op.categoryKey === "revenus") continue;
-    const delta = op.amount < 0 ? Math.abs(op.amount) : -op.amount;
-    rawGrandTotal += delta;
+    if (op.isExcluded) continue;
+    // Avoirs et remboursements réduisent leur catégorie ; crédits « Autre » neutres.
+    const delta = spendingDelta(op.amount, op.categoryKey);
+    if (delta === 0) continue;
     const prev = totals.get(op.categoryKey) ?? { spent: 0, count: 0 };
     totals.set(op.categoryKey, {
       spent: prev.spent + delta,
@@ -48,16 +48,17 @@ function sumByExpenseCategory(operations: OperationItem[]) {
     });
   }
 
+  // Total = somme des catégories bornées à 0 : cohérent avec le moteur (aggregateCashflow).
+  let grandTotal = 0;
   for (const [key, val] of totals.entries()) {
-    totals.set(key, {
-      spent: Math.round(Math.max(0, val.spent) * 100) / 100,
-      count: val.count,
-    });
+    const spent = Math.round(Math.max(0, val.spent) * 100) / 100;
+    grandTotal += spent;
+    totals.set(key, { spent, count: val.count });
   }
 
   return {
     totals,
-    grandTotal: Math.round(Math.max(0, rawGrandTotal) * 100) / 100,
+    grandTotal: Math.round(grandTotal * 100) / 100,
   };
 }
 

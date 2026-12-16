@@ -15,6 +15,7 @@ import {
   roundPercentagesTo100,
 } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
+import { aggregateCashflow } from "@/lib/cashflowRules";
 import type {
   MonthKey,
   OperationItem,
@@ -56,18 +57,8 @@ export function OperationsKpiGrid({
     const credits = activeOps.filter(
       (op) => (op.isCredit || op.amount > 0) && op.categoryKey === "revenus"
     );
-    const expenseOps = activeOps.filter(
-      (op) =>
-        op.amount < 0 ||
-        ((op.isCredit || op.amount > 0) && op.categoryKey !== "revenus")
-    );
-
-    const revSum = credits.reduce((sum, op) => sum + Math.abs(op.amount), 0);
-    const rawDepSum = expenseOps.reduce(
-      (sum, op) => sum + (op.amount < 0 ? Math.abs(op.amount) : -Math.abs(op.amount)),
-      0
-    );
-    const depSum = Math.round(Math.max(0, rawDepSum) * 100) / 100;
+    // Même agrégation que le moteur : avoirs par catégorie, crédits « Autre » neutres.
+    const { revenus: revSum, depenses: depSum } = aggregateCashflow(activeOps);
     const net = revSum - depSum;
     const rate = revSum > 0 ? (net / revSum) * 100 : 0;
 

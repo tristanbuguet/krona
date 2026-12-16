@@ -1,4 +1,5 @@
 import { CATEGORIES, CategoryKey, resolveCategoryKey } from "./categories";
+import { aggregateCashflow, spendingDelta } from "./cashflowRules";
 import {
   formatDayGroupLabel,
   formatDayShort,
@@ -274,40 +275,12 @@ export function computeMonthSummary(
     return true;
   });
 
-  let revenus = 0;
-  let rawDepenses = 0;
-  const rawCategoryTotals = new Map<CategoryKey, number>();
-
-  for (const tx of monthTxs) {
-    if (isTransactionExcluded(tx, settings.exclusionRules)) continue;
-    const catKey = resolveTransactionCategoryKey(tx);
-    if (tx.amount > 0) {
-      if (catKey === "revenus") {
-        revenus += tx.amount;
-      } else {
-        // Avoir commerçant, remboursement ou crédit reclassé en catégorie de dépense :
-        // réduit la dépense de la catégorie et les dépenses nettes du mois (jamais compté en revenus).
-        rawDepenses -= tx.amount;
-        rawCategoryTotals.set(catKey, (rawCategoryTotals.get(catKey) ?? 0) - tx.amount);
-      }
-    } else if (tx.amount < 0) {
-      const absAmt = Math.abs(tx.amount);
-      rawDepenses += absAmt;
-      if (catKey !== "revenus") {
-        rawCategoryTotals.set(catKey, (rawCategoryTotals.get(catKey) ?? 0) + absAmt);
-      }
-    }
-  }
-
-  revenus = round2(revenus);
-  const depenses = round2(Math.max(0, rawDepenses));
-  const categoryTotals = new Map<CategoryKey, number>();
-  for (const [catKey, netTotal] of rawCategoryTotals.entries()) {
-    const clamped = round2(Math.max(0, netTotal));
-    if (clamped > 0) {
-      categoryTotals.set(catKey, clamped);
-    }
-  }
+  // Avoirs et remboursements réduisent leur catégorie ; un crédit « Autre » non qualifié reste neutre.
+  const { revenus, depenses, categoryTotals } = aggregateCashflow(
+    monthTxs
+      .filter((tx) => !isTransactionExcluded(tx, settings.exclusionRules))
+      .map((tx) => ({ amount: tx.amount, categoryKey: resolveTransactionCategoryKey(tx) }))
+  );
   const cashflowNet = round2(revenus - depenses);
   const savingsRate = revenus > 0 ? Math.round(((cashflowNet / revenus) * 100) * 10) / 10 : 0;
 
@@ -402,11 +375,11 @@ function buildDailyCashflowHistogram(
   for (const tx of transactions) {
     if ((tx.month || tx.date.slice(0, 7)) !== monthKey) continue;
     if (isTransactionExcluded(tx, exclusionRules)) continue;
-    const catKey = resolveTransactionCategoryKey(tx);
-    if (tx.amount > 0 && catKey === "revenus") continue;
+    const delta = spendingDelta(tx.amount, resolveTransactionCategoryKey(tx));
+    if (delta === 0) continue;
     const d = Number(tx.date.slice(8, 10));
     if (Number.isFinite(d) && d >= 1 && d <= days) {
-      dailySpend[d - 1] += tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount;
+      dailySpend[d - 1] += delta;
     }
   }
   for (let i = 0; i < days; i++) {
@@ -1042,8 +1015,7 @@ export function computeOperationsMeta({
   const monthExpenseOps = transactions.filter((tx) => {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) return false;
     if (isTransactionExcluded(tx, settings.exclusionRules)) return false;
-    if (tx.amount < 0) return true;
-    return tx.amount > 0 && resolveTransactionCategoryKey(tx) !== "revenus";
+    return spendingDelta(tx.amount, resolveTransactionCategoryKey(tx)) !== 0;
   });
 
   const shortM = formatShortMonthLabel(selectedMonth).toLowerCase();
@@ -1058,7 +1030,7 @@ export function computeOperationsMeta({
     const rawAmount = monthExpenseOps.reduce((sum, tx) => {
       const day = Number(tx.date.slice(8, 10));
       if (day < b.start || day > b.end) return sum;
-      return sum + (tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount);
+      return sum + spendingDelta(tx.amount, resolveTransactionCategoryKey(tx));
     }, 0);
     return {
       label: b.label,
@@ -1076,7 +1048,7 @@ export function computeOperationsMeta({
   for (const tx of monthExpenseOps) {
     const d = Number(tx.date.slice(8, 10));
     if (d >= 1 && d <= current.elapsedDays) {
-      const delta = tx.amount < 0 ? Math.abs(tx.amount) : -tx.amount;
+      const delta = spendingDelta(tx.amount, resolveTransactionCategoryKey(tx));
       dailyBuckets.set(d, (dailyBuckets.get(d) ?? 0) + delta);
     }
   }

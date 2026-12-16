@@ -10,6 +10,7 @@ import {
 import {
   isSubscriptionCategory,
   isInternalTransferCategory,
+  isNeutralRegularisationLabel,
   isRegularisationCategory,
   LearningRuleItem,
   LearningRuleMap,
@@ -609,10 +610,10 @@ export function categorizeLocally({
   }
 
   // 2. EXCLUSION BUDGÉTAIRE DES FLUX NEUTRES (Régularisations & Ajustements comptables)
+  // Par libellé : uniquement un virement ou une régularisation du compte / du solde.
+  // « AJUSTEMENT LOYER » ou « REGULARISATION FRAIS BANCAIRES » restent de vraies opérations.
   if (
-    combined.includes("regularisation") ||
-    combined.includes("ajustement") ||
-    /\b(regularisation|regul|reguls|ajustement|ajustements)\b/.test(combined) ||
+    isNeutralRegularisationLabel(combined) ||
     normCat.includes("regularisation") ||
     normCat.includes("ajustement") ||
     normSub.includes("regularisation") ||

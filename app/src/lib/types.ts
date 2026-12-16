@@ -171,6 +171,49 @@ function normalizeForMatch(value?: string | null): string {
     .trim();
 }
 
+/** Texte normalis\u00e9 r\u00e9duit \u00e0 des mots s\u00e9par\u00e9s par un espace, encadr\u00e9 d'espaces (matching sur mots entiers). */
+function toWordSpace(value?: string | null): string {
+  const words = normalizeForMatch(value).replace(/[^a-z0-9+]+/g, " ").trim();
+  return words ? ` ${words} ` : " ";
+}
+
+const CARD_PAYMENT_PREFIX_RX = /^(cb|carte|card|paiement (par )?carte|paiement cb)\b/;
+
+/** Paiement par carte bancaire (libell\u00e9 \u00ab CB \u2026 \u00bb, \u00ab CARTE \u2026 \u00bb ou mention \u00ab card \u00bb). */
+export const isCardPaymentLabel = (tx: { name?: string; rawName?: string; rawLabel?: string }): boolean => {
+  const labels = [tx.rawLabel, tx.rawName, tx.name].map((l) => toWordSpace(l).trim());
+  return labels.some((l) => CARD_PAYMENT_PREFIX_RX.test(l) || / card /.test(` ${l} `));
+};
+
+const TRANSFER_MARKER_RX = /\b(vir|virement|virements|transfert)\b/;
+const REGUL_KEYWORD_RX = /\b(regularisation|regularisations|regul|reguls|ajustement|ajustements)\b/;
+/** Contexte qui fait d'une régularisation un mouvement neutre : virement, ou régularisation du compte / du solde. */
+const REGUL_NEUTRAL_CONTEXT_RX = /\b(vir|virement|virements|transfert|compte|comptes|solde)\b/;
+
+/** Régularisation neutre par libellé (« VIR REGULARISATION », « REGULARISATION DE COMPTE », « AJUSTEMENT DE SOLDE »). */
+export const isNeutralRegularisationLabel = (normalizedLabel: string): boolean =>
+  REGUL_KEYWORD_RX.test(normalizedLabel) && REGUL_NEUTRAL_CONTEXT_RX.test(normalizedLabel);
+
+/**
+ * Cr\u00e9dit d'int\u00e9r\u00eats d'\u00e9pargne (\u00ab INTERETS LIVRET A \u00bb, \u00ab REMUNERATION LIVRET BOURSO+ \u00bb) :
+ * c'est un revenu, jamais un virement interne, m\u00eame si le libell\u00e9 contient \u00ab livret \u00bb.
+ */
+export const isSavingsInterestCredit = (tx: {
+  name?: string;
+  rawName?: string;
+  rawLabel?: string;
+  amount?: number;
+}): boolean => {
+  if (typeof tx.amount !== "number" || tx.amount <= 0) return false;
+  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""}`);
+  if (/\b(agios|debiteur|debiteurs)\b/.test(combined)) return false;
+  if (TRANSFER_MARKER_RX.test(combined)) return false;
+  return (
+    /\binter[e]ts?\b/.test(combined) ||
+    /\bremuneration\s+(de\s+|du\s+)?(livret|epargne|compte\s+epargne|ldds|lep|cel|pel)\b/.test(combined)
+  );
+};
+
 export const isRegularisationCategory = (category?: string): boolean => {
   if (!category) return false;
   const c = normalizeForMatch(category);
@@ -204,15 +247,9 @@ export const isRegularisationTransaction = (
   }
 ): boolean => {
   if (isRegularisationCategory(tx.type)) return true;
-  const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
-  return Boolean(
-    combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i) ||
-    combined.includes("regularisation") ||
-    combined.includes("ajustement") ||
-    combined.includes("regul ") ||
-    combined.startsWith("regul") ||
-    combined.includes(" vir regul")
-  );
+  // Une régularisation n'est neutre que si c'est un virement ou une régularisation du compte :
+  // « AJUSTEMENT LOYER » ou « REGULARISATION FRAIS BANCAIRES » restent de vraies opérations.
+  return isNeutralRegularisationLabel(normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`));
 };
 
 export const isInternalTransferCategory = (category?: string): boolean => {
@@ -251,14 +288,19 @@ export const matchesExclusionRules = (
   exclusionRules?: readonly string[]
 ): boolean => {
   if (!Array.isArray(exclusionRules) || exclusionRules.length === 0) return false;
-  const haystack = normalizeForMatch(
+  const haystack = toWordSpace(
     `${tx.name || ""} ${tx.rawName || ""} ${tx.rawLabel || ""} ${tx.counterpartyName || ""} ${tx.type || ""}`
   );
-  if (!haystack) return false;
+  if (!haystack.trim()) return false;
 
+  // Un paiement par carte n'est jamais un virement interne : « Trade Republic » ne doit pas
+  // exclure un achat réglé avec la carte Trade Republic.
+  if (isCardPaymentLabel(tx)) return false;
+
+  // Correspondance sur mots entiers : « PEA » n'exclut ni « Pearl Street Bar » ni « Pearson ».
   return exclusionRules.some((rule) => {
-    const normRule = normalizeForMatch(rule);
-    return normRule.length > 0 && haystack.includes(normRule);
+    const normRule = toWordSpace(rule).trim();
+    return normRule.length > 0 && haystack.includes(` ${normRule} `);
   });
 };
 
@@ -272,10 +314,13 @@ export const isInternalTransferTransaction = (
     isInternalTransfer?: boolean;
     excludeFromSpending?: boolean;
     excludeFromIncome?: boolean;
+    amount?: number;
   },
   exclusionRules?: readonly string[]
 ): boolean => {
   if (Boolean(tx.isInternalTransfer || tx.excludeFromSpending || tx.excludeFromIncome)) return true;
+  // Les intérêts d'un livret sont un revenu : ni le mot « livret » ni la règle « Livret A » ne les excluent.
+  if (isSavingsInterestCredit(tx)) return false;
   if (isInternalTransferCategory(tx.type)) return true;
   if (isRegularisationCategory(tx.type)) return true;
   if (isRegularisationTransaction(tx)) return true;
@@ -305,7 +350,7 @@ export const isInternalTransferTransaction = (
     /\b(virement|vir)\s+(vers|depuis)\s+(livret|ldds|pea|epargne|bourso|mon compte|compte)\b/i.test(
       combined
     ) ||
-    combined.match(/\b(vir interne|vir compte|vir regul|regul|regularisation|ajustement)\b/i)
+    /\b(vir interne|vir compte)\b/.test(combined)
   );
 };
 
@@ -330,6 +375,8 @@ export const isSalaryTransaction = (
   if (tx.amount <= 0 || isInternalTransferTransaction(tx, exclusionRules) || isRegularisationTransaction(tx) || tx.excludeFromIncome) return false;
   const key = resolveCategoryKey(tx.type);
   if (key === "sante" || tx.type === "Virements proches & Remboursements") return false;
+  // « REMUNERATION LIVRET » contient « remuneration » mais n'est pas un salaire.
+  if (isSavingsInterestCredit(tx)) return false;
   const combined = normalizeForMatch(`${tx.name || ""} ${tx.rawName || ""}`);
 
   if (combined.match(/\b(regularisation|regul|reguls|ajustement|ajustements)\b/i)) return false;
