@@ -1,4 +1,5 @@
 import { OWNER_RULE_PREFIX } from "./ownerNames";
+import { sanitizeAllocationTargets, type AllocationTargets } from "./allocationTargets";
 
 export type SpendingCeilingMode = "percent" | "fixed";
 
@@ -15,6 +16,8 @@ export interface KronaSettings {
   categoryAlertThreshold: number;
   fixedCharges: FixedChargeItem[];
   monthlyDcaGoal: number;
+  /** Allocation cible du portefeuille : part visée (en %) par position (`symbole::enveloppe`). */
+  allocationTargets: AllocationTargets;
   exclusionRules: string[];
   /** « Mes noms » : prénom et nom du titulaire, pour reconnaître les virements entre ses comptes. */
   ownerNames: string[];
@@ -33,6 +36,7 @@ export const DEFAULT_SETTINGS: KronaSettings = {
   categoryAlertThreshold: 70,
   fixedCharges: [],
   monthlyDcaGoal: 0,
+  allocationTargets: {},
   exclusionRules: ["Livret A", "PEA", "Trade Republic", "Virement interne"],
   ownerNames: [],
   bankLastSyncTime: "—",
@@ -115,6 +119,7 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
     monthlyDcaGoal: Math.round(
       clampNumber(obj.monthlyDcaGoal, 0, 1000000, DEFAULT_SETTINGS.monthlyDcaGoal)
     ),
+    allocationTargets: sanitizeAllocationTargets(obj.allocationTargets),
     exclusionRules,
     ownerNames,
     bankLastSyncTime,

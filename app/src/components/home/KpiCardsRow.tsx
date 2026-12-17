@@ -7,15 +7,16 @@ import {
   Wallet,
   Banknote,
   CreditCard,
-  PieChart,
+  CalendarClock,
   ArrowUpRight,
 } from "lucide-react";
-import { formatEuro, formatPercent } from "@/lib/format";
+import { formatEuro } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { HomeComputedData } from "@/lib/financeTypes";
-import { CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
+import { CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { buildOperationsHref } from "@/lib/operationsLink";
+import { computeSpendingPace, resolveSpendingCeiling } from "@/lib/spendingPace";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
 interface KpiCardsRowProps {
@@ -26,50 +27,49 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
   const { settings } = useSettings();
   const sparkGradId = useId();
   const [isDepenseHovered, setIsDepenseHovered] = useState(false);
-  const [hoveredExpenseId, setHoveredExpenseId] = useState<string | null>(null);
-  const { patrimoineNet, resteAVivre, depense, tauxEpargne } = data;
+  const { patrimoineNet, resteAVivre, depense, finDeMois } = data;
 
-  const monthlyIncome = data.cashflowHeadline.revenus;
-  const rawCeilingPercent =
-    settings.spendingCeilingMode === "percent"
-      ? settings.spendingCeilingPercent
-      : monthlyIncome > 0
-        ? (settings.spendingCeilingAmount / monthlyIncome) * 100
-        : 70;
-  const ceilingMarkerPercent = Math.min(98, Math.max(2, rawCeilingPercent));
+  // Plafond (paramètres) et rythme normal : part du mois écoulée.
+  const isCurrentMonth = data.abonnements.currentDay !== null;
+  const elapsedDays = data.abonnements.currentDay ?? data.abonnements.daysInMonth;
+  const ceiling = resolveSpendingCeiling(settings, data.cashflowHeadline.revenus);
+  const pace = computeSpendingPace(
+    depense.value,
+    ceiling,
+    elapsedDays,
+    data.abonnements.daysInMonth
+  );
 
-  // Segments issus de toutes les catégories de dépenses du mois (somme exacte = 100 %)
-  const expenseSegments = depense.segments;
-  const spentPercentTotal =
-    depense.value > 0 ? Math.min(96, Math.max(12, depense.ratioPercent)) : 0;
-  const hoveredExpense =
-    hoveredExpenseId !== null
-      ? expenseSegments.find((c) => c.id === hoveredExpenseId) ?? null
-      : null;
-
-  // Compute smooth sparkline coordinates safely (handles empty or 1-point arrays)
-  const hasSparkline = tauxEpargne.sparkline.length > 0;
-  const minRate = hasSparkline ? Math.min(...tauxEpargne.sparkline) - 2 : 0;
-  const maxRate = hasSparkline ? Math.max(...tauxEpargne.sparkline) + 2 : 100;
+  // Fin de mois : trajectoire du solde (réelle puis projetée) sur les jours du mois.
+  const series = [...finDeMois.actualSeries, ...finDeMois.projectedSeries.slice(1)];
+  const hasSparkline = finDeMois.hasBalance && series.length > 1;
   const sparkHeight = 36;
   const sparkPadY = 6;
-  const sparkPoints = tauxEpargne.sparkline.map((val, idx) => {
-    const x = (idx / Math.max(tauxEpargne.sparkline.length - 1, 1)) * 98.5;
-    const norm = (val - minRate) / Math.max(maxRate - minRate, 1);
-    const y = sparkHeight - sparkPadY - norm * (sparkHeight - sparkPadY * 2);
-    return { x, y };
+  const minBal = hasSparkline ? Math.min(...series) : 0;
+  const maxBal = hasSparkline ? Math.max(...series) : 1;
+  const totalPoints = Math.max(series.length - 1, 1);
+  const toPoint = (val: number, idx: number) => ({
+    x: (idx / totalPoints) * 98.5,
+    y:
+      sparkHeight -
+      sparkPadY -
+      ((val - minBal) / Math.max(maxBal - minBal, 1)) * (sparkHeight - sparkPadY * 2),
   });
-  const sparkPath = buildSmoothPath(sparkPoints);
-  const avgRate = hasSparkline
-    ? tauxEpargne.sparkline.reduce((sum, val) => sum + val, 0) /
-      tauxEpargne.sparkline.length
-    : 0;
-  const avgRateNorm = (avgRate - minRate) / Math.max(maxRate - minRate, 1);
-  const avgRateY =
-    sparkHeight - sparkPadY - avgRateNorm * (sparkHeight - sparkPadY * 2);
-  const avgRateYPct = (avgRateY / sparkHeight) * 100;
-  const lastSparkPoint = sparkPoints[sparkPoints.length - 1];
-  const lastSparkYPct = lastSparkPoint ? (lastSparkPoint.y / sparkHeight) * 100 : 50;
+  const actualPoints = finDeMois.actualSeries.map((v, i) => toPoint(v, i));
+  const projectedPoints = finDeMois.projectedSeries.map((v, i) =>
+    toPoint(v, finDeMois.actualSeries.length - 1 + i)
+  );
+  const actualPath = buildSmoothPath(actualPoints);
+  const projectedPath = projectedPoints.length > 1 ? buildSmoothPath(projectedPoints) : "";
+  const todayPoint = actualPoints[actualPoints.length - 1];
+  const endPoint = projectedPoints[projectedPoints.length - 1] ?? todayPoint;
+  const zeroYPct =
+    hasSparkline && minBal < 0 && maxBal > 0
+      ? ((sparkHeight - sparkPadY - ((0 - minBal) / Math.max(maxBal - minBal, 1)) * (sparkHeight - sparkPadY * 2)) / sparkHeight) * 100
+      : null;
+  const finDeMoisNegative = finDeMois.value < 0;
+  const monthName = data.monthLabel.split(" ")[0]?.toLowerCase() ?? "";
+  const [isFinHovered, setIsFinHovered] = useState(false);
 
   return (
     <section
@@ -230,13 +230,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         </div>
       </article>
 
-      {/* 3. Dépense */}
+      {/* 3. Dépense : suivi du plafond et du rythme normal */}
       <article
         onMouseEnter={() => setIsDepenseHovered(true)}
-        onMouseLeave={() => {
-          setIsDepenseHovered(false);
-          setHoveredExpenseId(null);
-        }}
+        onMouseLeave={() => setIsDepenseHovered(false)}
         className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
       >
         <div className="flex h-7 items-center justify-between gap-3">
@@ -261,133 +258,132 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
-              {hoveredExpense ? (
-                <motion.div
-                  key={hoveredExpense.id}
+              {pace && isDepenseHovered && isCurrentMonth ? (
+                <motion.p
+                  key="pace-hover"
                   initial={{ opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                 >
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: hoveredExpense.color }}
-                    className="h-2 w-2 shrink-0 rounded-full"
-                  />
-                  <span className="font-medium text-foreground tabular-nums">
-                    {formatEuro(hoveredExpense.spent)}
+                  Rythme normal au {elapsedDays} :{" "}
+                  <span className="font-medium text-foreground">
+                    {formatEuro(pace.expectedAmount)}
                   </span>
-                  <span className="truncate text-muted-foreground tabular-nums">
-                    {hoveredExpense.label} · {hoveredExpense.sharePct} %
-                  </span>
-                </motion.div>
+                </motion.p>
               ) : (
-                <motion.div
-                  key="default"
+                <motion.p
+                  key="pace-default"
                   initial={{ opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
+                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                 >
-                  {depense.value > 0 || depense.ratioPercent > 0 ? (
-                    <span className="font-medium text-foreground tabular-nums">
-                      {depense.ratioPercent} %
-                    </span>
-                  ) : null}
-                  <span className="truncate text-muted-foreground">{depense.subtitle}</span>
-                </motion.div>
+                  {pace ? (
+                    pace.state === "over" ? (
+                      <>
+                        <span className="font-medium text-negative">
+                          Plafond dépassé de {formatEuro(depense.value - pace.ceiling)}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className={`font-medium ${
+                            pace.state === "ahead" ? "text-negative" : "text-foreground"
+                          }`}
+                        >
+                          {Math.round(pace.usedPct)} %
+                        </span>{" "}
+                        du plafond de {formatEuro(pace.ceiling)}
+                      </>
+                    )
+                  ) : (
+                    depense.subtitle
+                  )}
+                </motion.p>
               )}
             </AnimatePresence>
           </div>
         </div>
 
-        {/* Segmented category breakdown bar over a stationary diagonal-hatched track */}
+        {/* Jauge : dépensé / plafond, avec le repère du rythme normal (jour du mois) */}
         <div className="relative flex h-9 items-center">
-          <div
-            role="group"
-            aria-label="Répartition des dépenses par catégorie"
-            className="relative flex h-[16px] w-full items-center overflow-hidden rounded-[5px]"
-          >
-            {/* Stationary diagonal-hatched track spanning 100% behind the bars */}
-            <div
-              aria-hidden="true"
-              className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[5px]"
-            />
-
-            {/* Colored category segments gliding over the stationary hatched track */}
-            <div
-              style={{
-                width: isDepenseHovered ? "100%" : `${spentPercentTotal}%`,
-                paddingRight: isDepenseHovered ? "0px" : "3px",
-              }}
-              className="relative z-10 flex h-full shrink-0 items-center transition-[width,padding] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            >
-              <motion.div
-                key={data.key}
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={CHART_TRANSITION}
-                className="flex h-full w-full origin-left items-center gap-[3px] bg-surface"
+          {pace ? (
+            <>
+              <div
+                role="meter"
+                aria-valuenow={Math.round(pace.usedPct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Dépenses : ${Math.round(pace.usedPct)} % du plafond${
+                  isCurrentMonth ? `, rythme normal ${Math.round(pace.expectedPct)} %` : ""
+                }`}
+                className="relative h-[16px] w-full origin-center overflow-hidden rounded-[5px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.18]"
               >
-                {expenseSegments.map((cat) => {
-                  const isCatHovered = hoveredExpenseId === cat.id;
-                  const isCatDimmed = hoveredExpenseId !== null && !isCatHovered;
-                  return (
-                    <Link
-                      key={cat.id}
-                      href={buildOperationsHref({ category: cat.id })}
-                      aria-label={`Voir les opérations ${cat.label}`}
-                      onMouseEnter={() => setHoveredExpenseId(cat.id)}
-                      onMouseLeave={() => setHoveredExpenseId(null)}
-                      onFocus={() => setHoveredExpenseId(cat.id)}
-                      onBlur={() => setHoveredExpenseId(null)}
-                      style={{
-                        flex: `${cat.spent} 1 0%`,
-                        backgroundColor: cat.color,
-                      }}
-                      className={`h-full cursor-pointer rounded-[5px] focus-visible:outline-none transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isCatHovered
-                          ? "brightness-115"
-                          : isCatDimmed
-                            ? "opacity-65"
-                            : ""
-                      }`}
-                    />
-                  );
-                })}
-              </motion.div>
-            </div>
-          </div>
+                <div
+                  aria-hidden="true"
+                  className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[5px]"
+                />
+                <motion.div
+                  key={data.key}
+                  initial={{ width: "0%" }}
+                  animate={{ width: `${Math.min(100, Math.max(pace.usedPct > 0 ? 3 : 0, pace.usedPct))}%` }}
+                  transition={CHART_TRANSITION}
+                  className={`relative z-10 h-full overflow-hidden rounded-[5px] transition-[background-color,filter] duration-300 group-hover:brightness-115 ${
+                    pace.state === "under" ? "bg-[#14a44c]" : "bg-negative"
+                  }`}
+                >
+                  {/* Reflet qui traverse la jauge au survol de la carte */}
+                  <AnimatePresence>
+                    {isDepenseHovered && (
+                      <motion.span
+                        aria-hidden="true"
+                        initial={{ x: "-120%" }}
+                        animate={{ x: "320%" }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.9, ease: CHART_EASE }}
+                        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                      />
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              </div>
 
-          {/* Monthly spending ceiling marker */}
-          <div
-            aria-hidden="true"
-            style={{ left: `${ceilingMarkerPercent}%` }}
-            className={`pointer-events-none absolute top-1/2 z-20 h-[24px] w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_#121214] transition-[left,opacity,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              depense.ratioPercent > rawCeilingPercent
-                ? "bg-negative"
-                : "bg-foreground"
-            } ${
-              isDepenseHovered ? "opacity-65" : "opacity-100"
-            }`}
-          />
+              {isCurrentMonth && (
+                <div
+                  aria-hidden="true"
+                  style={{ left: `${Math.min(99, Math.max(1, pace.expectedPct))}%` }}
+                  className="pointer-events-none absolute top-1/2 z-20 h-[24px] w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground shadow-[0_0_0_2px_#121214] transition-[left,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:h-[28px]"
+                />
+              )}
+            </>
+          ) : (
+            <p className="text-[12px] text-subtle">
+              Plafond non défini : à régler dans les paramètres.
+            </p>
+          )}
         </div>
       </article>
 
-      {/* 4. Taux d'épargne */}
-      <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
+      {/* 4. Fin de mois : solde projeté au dernier jour */}
+      <article
+        onMouseEnter={() => setIsFinHovered(true)}
+        onMouseLeave={() => setIsFinHovered(false)}
+        className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]"
+      >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PieChart className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
+            <CalendarClock className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
             <h2 className="truncate text-[15px] font-normal text-muted-foreground">
-              Taux d&apos;épargne
+              Fin de mois
             </h2>
           </div>
           <Link
-            href="/investments"
-            aria-label="Consulter l'épargne et les investissements"
+            href="/operations"
+            aria-label="Voir les opérations du mois"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
           >
             <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
@@ -395,25 +391,57 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         </div>
 
         <div className="space-y-1">
-          <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatPercent(tauxEpargne.value, 1)}
+          <p
+            className={`font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight tabular-nums ${
+              finDeMois.hasBalance && finDeMoisNegative ? "text-negative" : "text-foreground"
+            }`}
+          >
+            {finDeMois.hasBalance ? (
+              <>
+                {finDeMois.isCurrentMonth && <span className="text-muted-foreground">≈ </span>}
+                {formatEuro(finDeMois.value)}
+              </>
+            ) : (
+              "—"
+            )}
           </p>
-          <p className="h-5 truncate text-[14px] leading-5 text-muted-foreground">
-            {tauxEpargne.subtitle}
-          </p>
+          <div className="relative h-5 overflow-hidden">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.p
+                key={isFinHovered && finDeMois.isCurrentMonth ? "detail" : "default"}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
+              >
+                {!finDeMois.hasBalance
+                  ? "Connecte ta banque pour l'estimer"
+                  : finDeMois.isCurrentMonth
+                    ? isFinHovered
+                      ? `${formatEuro(finDeMois.balanceNow)} auj.${
+                          finDeMois.expectedIncome > 0 ? ` + ${formatEuro(finDeMois.expectedIncome)}` : ""
+                        } − ${formatEuro(finDeMois.remainingFixedCharges + finDeMois.projectedVariable)} à venir`
+                      : `sur le compte au ${data.abonnements.daysInMonth} ${monthName}`
+                    : `solde au ${data.abonnements.daysInMonth} ${monthName}`}
+              </motion.p>
+            </AnimatePresence>
+          </div>
         </div>
 
-        {/* Violet smooth sparkline with round-dotted average reference + halo dot */}
+        {/* Trajectoire du solde : réelle (trait plein) puis projetée (pointillés) */}
         <div className="relative flex h-9 w-full items-center">
           {!hasSparkline ? (
             <div className="h-[2px] w-full bg-[radial-gradient(circle,rgba(255,255,255,0.14)_1px,transparent_1px)] bg-[length:6px_2px] bg-repeat-x" />
           ) : (
             <>
-              <div
-                aria-hidden="true"
-                style={{ top: `${avgRateYPct}%` }}
-                className="pointer-events-none absolute inset-x-0 -translate-y-1/2 h-[2px] bg-[radial-gradient(circle,rgba(255,255,255,0.18)_1px,transparent_1px)] bg-[length:5px_2px] bg-repeat-x"
-              />
+              {zeroYPct !== null && (
+                <div
+                  aria-hidden="true"
+                  style={{ top: `${zeroYPct}%` }}
+                  className="pointer-events-none absolute inset-x-0 -translate-y-1/2 h-[2px] bg-[radial-gradient(circle,rgba(255,255,255,0.18)_1px,transparent_1px)] bg-[length:5px_2px] bg-repeat-x"
+                />
+              )}
               <motion.div
                 key={data.key}
                 {...CHART_SWEEP_CLIP}
@@ -431,28 +459,47 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                       <stop offset="100%" stopColor="#a163f0" stopOpacity="0" />
                     </linearGradient>
                   </defs>
-                  {sparkPoints.length > 1 && (
+                  {actualPoints.length > 1 && (
                     <path
-                      d={`${sparkPath} L ${lastSparkPoint.x.toFixed(2)} ${sparkHeight} L ${sparkPoints[0].x.toFixed(2)} ${sparkHeight} Z`}
+                      d={`${actualPath} L ${todayPoint.x.toFixed(2)} ${sparkHeight} L ${actualPoints[0].x.toFixed(2)} ${sparkHeight} Z`}
                       fill={`url(#${sparkGradId})`}
                     />
                   )}
                   <path
-                    d={sparkPath}
+                    d={actualPath}
                     fill="none"
                     stroke="#a163f0"
                     strokeWidth="2"
                     strokeLinecap="round"
                     vectorEffect="non-scaling-stroke"
                   />
+                  {projectedPath && (
+                    <path
+                      d={projectedPath}
+                      fill="none"
+                      stroke="#a163f0"
+                      strokeOpacity={0.7}
+                      strokeWidth="2"
+                      strokeDasharray="3 4"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                      className="transition-[stroke-opacity] duration-300 group-hover:[stroke-opacity:1]"
+                    />
+                  )}
                 </svg>
-                {lastSparkPoint && (
+                {/* Aujourd'hui */}
+                {todayPoint && projectedPath && (
                   <span
                     aria-hidden="true"
-                    style={{
-                      left: `${lastSparkPoint.x}%`,
-                      top: `${lastSparkYPct}%`,
-                    }}
+                    style={{ left: `${todayPoint.x}%`, top: `${(todayPoint.y / sparkHeight) * 100}%` }}
+                    className="pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d2b4ff]"
+                  />
+                )}
+                {/* Fin de mois (projetée ou réelle) */}
+                {endPoint && (
+                  <span
+                    aria-hidden="true"
+                    style={{ left: `${endPoint.x}%`, top: `${(endPoint.y / sparkHeight) * 100}%` }}
                     className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex h-3 w-3 items-center justify-center rounded-full bg-[#a163f0]/25 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-150 group-hover:bg-[#a163f0]/45"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-[#d2b4ff]" />

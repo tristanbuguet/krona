@@ -92,7 +92,7 @@ function stripPublisherFromTitle(title: string, publisher: string): string {
   return title;
 }
 
-interface RawParsedNews {
+export interface RawParsedNews {
   id: string;
   title: string;
   source: string;
@@ -205,6 +205,51 @@ async function fetchYahooNewsForAsset(asset: PortfolioNewsQueryAsset): Promise<R
   }
 }
 
+function newsTitleKey(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 48);
+}
+
+/**
+ * Alterne les actualités entre les actifs : à chaque tour, l'article le plus récent de chaque
+ * actif (tour trié par date). Un actif très couvert (l'or) ne prend donc plus toutes les places.
+ * Doublons (titre ou URL) retirés.
+ */
+export function interleaveNewsByAsset(
+  batches: readonly (readonly RawParsedNews[])[],
+  limit: number
+): RawParsedNews[] {
+  const seenTitles = new Set<string>();
+  const seenUrls = new Set<string>();
+  const queues = batches.map((batch) =>
+    [...batch].sort((a, b) => b.publishedMs - a.publishedMs)
+  );
+  const result: RawParsedNews[] = [];
+
+  while (result.length < limit && queues.some((q) => q.length > 0)) {
+    const round: RawParsedNews[] = [];
+    for (const queue of queues) {
+      while (queue.length > 0) {
+        const item = queue.shift()!;
+        const titleKey = newsTitleKey(item.title);
+        if (!titleKey || seenTitles.has(titleKey) || seenUrls.has(item.url)) continue;
+        seenTitles.add(titleKey);
+        seenUrls.add(item.url);
+        round.push(item);
+        break;
+      }
+    }
+    round.sort((a, b) => b.publishedMs - a.publishedMs);
+    result.push(...round);
+  }
+
+  return result.slice(0, limit);
+}
+
 export async function fetchTargetedPortfolioNews(
   assets: PortfolioNewsQueryAsset[],
   options: { forceRefresh?: boolean; limit?: number } = {}
@@ -241,29 +286,9 @@ export async function fetchTargetedPortfolioNews(
     })
   );
 
-  // Entrelacer les actualités par actif puis trier du plus récent au plus ancien, sans doublons
-  const seenTitles = new Set<string>();
-  const seenUrls = new Set<string>();
-  const combined: RawParsedNews[] = [];
+  const combined = interleaveNewsByAsset(batches, limit);
 
-  for (const batch of batches) {
-    for (const item of batch) {
-      const titleKey = item.title
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]/g, "")
-        .slice(0, 48);
-      if (!titleKey || seenTitles.has(titleKey) || seenUrls.has(item.url)) continue;
-      seenTitles.add(titleKey);
-      seenUrls.add(item.url);
-      combined.push(item);
-    }
-  }
-
-  combined.sort((a, b) => b.publishedMs - a.publishedMs);
-
-  const finalItems: PortfolioNewsItem[] = combined.slice(0, limit).map((item) => ({
+  const finalItems: PortfolioNewsItem[] = combined.map((item) => ({
     id: item.id,
     title: item.title,
     source: item.source,

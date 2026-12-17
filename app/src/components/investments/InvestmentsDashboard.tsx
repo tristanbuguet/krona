@@ -6,7 +6,6 @@ import {
   SkeletonLineCard,
   SkeletonListCard,
   SkeletonPulse,
-  SkeletonRingCard,
   SkeletonTilesCard,
 } from "@/components/ui/Skeleton";
 import { useMemo, useState } from "react";
@@ -20,7 +19,7 @@ import { PortfolioEvolutionCard } from "./PortfolioEvolutionCard";
 import { PositionsCard } from "./PositionsCard";
 import { DcaMonthlyCard } from "./DcaMonthlyCard";
 import { PortfolioNewsCard } from "./PortfolioNewsCard";
-import { AllocationCard } from "./AllocationCard";
+import { TargetAllocationCard } from "./TargetAllocationCard";
 import { PositionDetailModal } from "./PositionDetailModal";
 import {
   InvestmentOrderModal,
@@ -66,7 +65,7 @@ function InvestmentsSkeleton() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <SkeletonListCard rows={2} />
         <SkeletonListCard rows={4} />
-        <SkeletonRingCard />
+        <SkeletonListCard rows={3} />
       </div>
     </SkeletonPulse>
   );
@@ -154,7 +153,7 @@ export function InvestmentsDashboard() {
         >
           <DcaMonthlyCard data={investmentsData} />
           <PortfolioNewsCard data={investmentsData} />
-          <AllocationCard data={investmentsData} />
+          <TargetAllocationCard data={investmentsData} />
         </section>
       </FadeIn>
 

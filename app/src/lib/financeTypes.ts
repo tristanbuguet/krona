@@ -204,6 +204,21 @@ export interface HomeComputedData {
     subtitle: string;
     sparkline: number[];
   };
+  /** Solde projeté au dernier jour du mois (mois en cours) ou solde reconstitué (mois passé). */
+  finDeMois: {
+    hasBalance: boolean;
+    isCurrentMonth: boolean;
+    value: number;
+    balanceNow: number;
+    expectedIncome: number;
+    remainingFixedCharges: number;
+    projectedVariable: number;
+    remainingDays: number;
+    /** Solde réel jour par jour jusqu'à aujourd'hui. */
+    actualSeries: number[];
+    /** Droite d'aujourd'hui jusqu'à la projection (vide pour un mois passé). */
+    projectedSeries: number[];
+  };
   cashflowHeadline: {
     net: number;
     revenus: number;
@@ -236,6 +251,13 @@ export interface OperationsComputedMeta {
   weeklyExpenses: WeeklyExpensePoint[];
   dailySpendSeries: Array<{ day: number; dateIso: string; amount: number }>;
   cashflowHistory: Array<{ monthKey: MonthKey; label: string; net: number }>;
+  /** Dépenses cumulées par jour : mois affiché (jusqu'à aujourd'hui) et mois précédent complet. */
+  spendingPace: {
+    current: number[];
+    previous: number[];
+    previousLabel: string;
+    ceiling: number | null;
+  };
 }
 
 export interface InvestmentsComputedData {

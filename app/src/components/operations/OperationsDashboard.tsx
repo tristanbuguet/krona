@@ -19,6 +19,7 @@ import type { MonthKey, OperationItem } from "@/lib/financeTypes";
 import { parseOperationsParams } from "@/lib/operationsLink";
 import { OperationsKpiGrid } from "./OperationsKpiGrid";
 import { TopMerchantsCard } from "./TopMerchantsCard";
+import { SpendingPaceCard } from "./SpendingPaceCard";
 import { CategoryBreakdownCard } from "./CategoryBreakdownCard";
 import {
   OperationsListCard,
@@ -43,6 +44,11 @@ function OperationsSkeleton() {
             <SkeletonKpiCard key={idx} />
           ))}
         </div>
+        <SkeletonCard className="min-h-[330px] gap-4 p-5 sm:p-6">
+          <SkeletonBlock className="h-5 w-40" />
+          <SkeletonBlock className="h-3.5 w-56 bg-control/60" />
+          <SkeletonBlock className="flex-1 rounded-[12px] bg-control/40" />
+        </SkeletonCard>
         <SkeletonListCard rows={6} columns={2} minH={CARD_MIN_H.merchants} />
         <SkeletonListCard rows={6} columns={2} minH={CARD_MIN_H.categories} />
       </div>
@@ -180,6 +186,8 @@ export function OperationsDashboard() {
             operations={operations}
             meta={operationsMeta}
           />
+
+          <SpendingPaceCard meta={operationsMeta} />
 
           <TopMerchantsCard
             operations={operations}

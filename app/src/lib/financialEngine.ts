@@ -6,6 +6,8 @@ import type { AccountFilterKey, CashflowPoint, CategoryUtilizationItem, HomeComp
 import type { MarketHistoryPoint, MarketQuote } from "./investmentCalculations";
 import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData";
 import { getEffectiveExclusionRules } from "./settings";
+import { cumulativeByDay, resolveSpendingCeiling } from "./spendingPace";
+import { buildBalanceTrajectory, projectEndOfMonth } from "./endOfMonthProjection";
 import type { AccountInfo, InvestmentsData, KronaSettings, OperationOverrideMap, Transaction } from "./types";
 import {
   cutMonthToDay,
@@ -328,10 +330,28 @@ export function computeOperationsMeta({
     }
   }
 
+  // Rythme de dépenses : cumul jour par jour, mois affiché (jusqu'à aujourd'hui) et mois précédent complet.
+  const exclusionRules = getEffectiveExclusionRules(settings);
+  const toDayDeltas = (monthKey: MonthKey) =>
+    transactions
+      .filter((tx) => (tx.month || tx.date.slice(0, 7)) === monthKey && !isTransactionExcluded(tx, exclusionRules))
+      .map((tx) => ({
+        day: Number(tx.date.slice(8, 10)),
+        delta: spendingDelta(tx.amount, resolveTransactionCategoryKey(tx)),
+      }))
+      .filter((entry) => entry.delta !== 0);
+  const spendingPace = {
+    current: hasTransactions ? cumulativeByDay(toDayDeltas(selectedMonth), current.elapsedDays) : [],
+    previous: hasTransactions ? cumulativeByDay(toDayDeltas(prevKey), getDaysInMonth(prevKey)) : [],
+    previousLabel: formatMonthLabel(prevKey),
+    ceiling: resolveSpendingCeiling(settings, current.revenus),
+  };
+
   return {
     daysInMonth: current.daysInMonth,
     elapsedDays: current.elapsedDays,
     isCurrentMonth: current.isCurrentMonth,
+    spendingPace,
     revenusDelta: formatSignedDeltaPercent(current.revenus, prev.revenus),
     depensesDelta: formatSignedDeltaPercent(current.depenses, prevDepensesToDate),
     dailyDelta: formatSignedDeltaPercent(current.dailyAverage, prevDailyToDate),
@@ -665,9 +685,62 @@ export function computeHomeData({
     ? buildDailyCashflowHistogram(transactions, selectedMonth, getEffectiveExclusionRules(settings))
     : { histogram: [], highlightStart: 0, highlightEnd: 0 };
 
+  // Fin de mois : solde projeté (mois en cours) ou solde reconstitué (mois passé).
+  const hasBalance = accounts.some((acc) => Number.isFinite(acc.initialBalance));
+  const homeExclusionRules = getEffectiveExclusionRules(settings);
+  const dailyNet = new Array<number>(current.daysInMonth).fill(0);
+  for (const tx of transactions) {
+    if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) continue;
+    if (isTransactionExcluded(tx, homeExclusionRules)) continue;
+    const day = Number(tx.date.slice(8, 10));
+    if (!(day >= 1 && day <= current.daysInMonth)) continue;
+    const categoryKey = resolveTransactionCategoryKey(tx);
+    const role = classifyCashflowRole(tx.amount, categoryKey);
+    dailyNet[day - 1] += role === "income" ? tx.amount : -spendingDelta(tx.amount, categoryKey);
+  }
+  const totalFixedCharges = settings.fixedCharges.reduce(
+    (sum, charge) => sum + (charge.amount > 0 ? charge.amount : 0),
+    0
+  );
+  const paidFixedCharges = current.isCurrentMonth
+    ? Math.max(0, totalFixedCharges - current.remainingFixedCharges)
+    : 0;
+  const expectedIncome =
+    current.isCurrentMonth && current.revenus === 0 && prev.revenus > 0 ? prev.revenus : 0;
+  const projection = current.isCurrentMonth
+    ? projectEndOfMonth({
+        balanceNow: monthLiquidities,
+        expectedIncome,
+        remainingFixedCharges: current.remainingFixedCharges,
+        variableSpentToDate: current.depenses - paidFixedCharges,
+        elapsedDays: current.elapsedDays,
+        daysInMonth: current.daysInMonth,
+      })
+    : null;
+  const trajectory = buildBalanceTrajectory(
+    monthLiquidities,
+    dailyNet,
+    current.isCurrentMonth ? current.elapsedDays : current.daysInMonth,
+    current.daysInMonth,
+    projection?.projected ?? null
+  );
+  const finDeMois = {
+    hasBalance,
+    isCurrentMonth: current.isCurrentMonth,
+    value: projection ? projection.projected : monthLiquidities,
+    balanceNow: monthLiquidities,
+    expectedIncome: round2(expectedIncome),
+    remainingFixedCharges: current.remainingFixedCharges,
+    projectedVariable: projection?.projectedVariable ?? 0,
+    remainingDays: projection?.remainingDays ?? 0,
+    actualSeries: trajectory.actual,
+    projectedSeries: trajectory.projected,
+  };
+
   return {
     key: selectedMonth,
     monthLabel: formatMonthLabel(selectedMonth),
+    finDeMois,
     patrimoineNet: {
       value: patrimoineNetValue,
       // Pas de variation : le patrimoine précédent serait reconstruit à partir du cashflow,

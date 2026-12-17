@@ -66,15 +66,20 @@ export function PositionsCard({
   );
 
 
+  // Grille adaptée au nombre de positions, sans trou : 2 colonnes, et quand le nombre est
+  // impair la plus grosse position prend toute la largeur. Jusqu'à 6, la grille remplit la
+  // hauteur de la carte (3 rangées au plus) ; au-delà, rangées fixes et défilement.
   const count = filteredPositions.length;
-  const isSixMode = count >= 5 && count <= 6;
   const isScrollMode = count > 6;
+  const hasWideFirst = count % 2 === 1;
+  const rowCount = Math.max(1, Math.ceil(count / 2));
+  const isSixMode = !isScrollMode && rowCount >= 3;
 
   const gridLayoutClass = isScrollMode
-    ? "grid grid-cols-1 gap-3 sm:grid-cols-2 auto-rows-max"
-    : isSixMode
-      ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:grid-rows-3 sm:h-full"
-      : "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-2 sm:h-full";
+    ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:auto-rows-[132px]"
+    : `grid grid-cols-1 sm:grid-cols-2 sm:h-full sm:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))] ${
+        isSixMode ? "gap-2.5" : "gap-3"
+      }`;
 
   return (
     <section
@@ -117,7 +122,7 @@ export function PositionsCard({
         </div>
       </div>
 
-      {/* Dynamic adaptive grid: 2x2 full-height (1-4), 2x3 compact (5-6), or scroll fallback (>6) */}
+      {/* Grille adaptative : 1 à 6 positions en pleine hauteur, au-delà défilement */}
       <div
         className={`min-h-0 flex-1 ${
           isScrollMode ? "overflow-y-auto scrollbar-none" : ""
@@ -144,7 +149,10 @@ export function PositionsCard({
             )}
           </div>
         ) : (
-        <div className={gridLayoutClass}>
+        <div
+          className={gridLayoutClass}
+          style={{ ["--pos-rows" as string]: rowCount }}
+        >
           {filteredPositions.map((pos, posIdx) => {
             const isPositive = pos.gainPct >= 0;
             const perfColor = isPositive ? "#02d05c" : "#ff6908";
@@ -180,7 +188,9 @@ export function PositionsCard({
                     : undefined
                 }
                 className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
-                  isSixMode ? "gap-2 p-3" : "gap-2.5 p-4"
+                  hasWideFirst && posIdx === 0 ? "sm:col-span-2" : ""
+                } ${
+                  isSixMode || isScrollMode ? "gap-2 p-3" : "gap-2.5 p-4"
                 } ${
                   onSelectPosition
                     ? "cursor-pointer active:scale-[0.99]"
@@ -226,7 +236,7 @@ export function PositionsCard({
                 <div className="flex shrink-0 items-baseline justify-between gap-2">
                   <p
                     className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-                      isSixMode
+                      isSixMode || isScrollMode
                         ? "text-[19px]"
                         : "text-[22px] sm:text-[24px]"
                     }`}
@@ -248,7 +258,7 @@ export function PositionsCard({
                 {/* Bottom: Sparkline filling all remaining card height */}
                 <div
                   className={`relative w-full flex-1 ${
-                    isSixMode ? "min-h-[28px]" : "min-h-[44px]"
+                    isSixMode || isScrollMode ? "min-h-[28px]" : "min-h-[44px]"
                   }`}
                 >
                     <div

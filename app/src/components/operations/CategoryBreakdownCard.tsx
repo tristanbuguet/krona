@@ -10,7 +10,6 @@ import {
 import type { OperationItem } from "@/lib/financeTypes";
 import { spendingDelta } from "@/lib/cashflowRules";
 import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
-import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
 interface CategoryBreakdownCardProps {
@@ -157,7 +156,7 @@ export function CategoryBreakdownCard({
           Détail par catégorie
         </h2>
         <span className="text-[12px] font-medium text-muted-foreground">
-          {selectedCategory ? "Filtre actif" : "Cliquer pour filtrer"}
+          {selectedCategory ? "Filtre actif" : "Variation à date · Cliquer pour filtrer"}
         </span>
       </div>
 
@@ -171,7 +170,7 @@ export function CategoryBreakdownCard({
           style={{
             ["--cat-rows" as string]: Math.max(1, Math.ceil(rows.length / 2)),
           }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:grid-flow-col sm:grid-rows-[repeat(var(--cat-rows),minmax(0,1fr))]"
+          className="grid grid-cols-1 gap-x-7 gap-y-0.5 sm:grid-cols-2 sm:grid-flow-col sm:grid-rows-[repeat(var(--cat-rows),minmax(0,1fr))]"
         >
           {rows.map((cat) => {
             const isSelected = selectedCategory === cat.key;
@@ -183,74 +182,60 @@ export function CategoryBreakdownCard({
                 type="button"
                 onClick={() => onToggleCategory(cat.key)}
                 aria-pressed={isSelected}
-                className={`flex flex-col justify-between gap-2 rounded-[14px] p-3 text-left transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] cursor-pointer ${
-                  isSelected
-                    ? "bg-[#1d1d22]"
-                    : isDimmed
-                      ? "bg-[#17171a] opacity-50"
-                      : "bg-[#17171a]"
+                aria-label={`${cat.label} : ${formatEuro(cat.spent, { decimals: 2 })}, ${cat.sharePct} % des dépenses`}
+                className={`-mx-2.5 flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:bg-control active:scale-[0.99] cursor-pointer ${
+                  isSelected ? "bg-control" : isDimmed ? "opacity-50" : ""
                 }`}
               >
-                {/* Top: Category icon + name + count on left, share % + ring on right */}
-                <div className="flex w-full items-start justify-between gap-2.5 min-w-0">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div
-                      aria-hidden="true"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
-                    >
-                      <CategoryBadgeIcon
-                        categoryKey={cat.key}
-                        color={cat.color}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium leading-tight text-foreground">
-                        {cat.label}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11.5px] leading-tight text-subtle tabular-nums">
-                        {cat.count} {cat.count > 1 ? "opérations" : "opération"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`flex shrink-0 items-center gap-1.5 text-[12px] font-medium tabular-nums ${
-                      isSelected ? "text-text-soft" : "text-subtle"
-                    }`}
-                  >
-                    <span>{cat.sharePct} %</span>
-                    <MiniProgressRing
-                      percentage={cat.sharePct}
-                      color={cat.color}
-                      size={13}
-                    />
-                  </span>
+                <div
+                  aria-hidden="true"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
+                >
+                  <CategoryBadgeIcon categoryKey={cat.key} color={cat.color} />
                 </div>
 
-                {/* Bottom: Amount on left, month-over-month triangle evolution on right */}
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="font-serif text-[19px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
-                    {formatEuro(cat.spent, { decimals: 2 })}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-[14px] font-medium text-foreground">
+                      {cat.label}
+                    </p>
+                    <p className="shrink-0 text-[14px] font-medium text-foreground tabular-nums">
+                      {formatEuro(cat.spent, { decimals: 2 })}
+                    </p>
+                  </div>
 
-                  {cat.deltaPct !== null && (
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 text-[12px] font-medium leading-none tabular-nums ${
-                        cat.deltaPct > 0
-                          ? "text-negative"
-                          : cat.deltaPct < 0
-                            ? "text-positive"
-                            : "text-subtle"
-                      }`}
-                    >
-                      {cat.deltaPct !== 0 && (
-                        <TrendTriangle
-                          direction={cat.deltaPct > 0 ? "up" : "down"}
-                        />
-                      )}
-                      <span>{Math.abs(cat.deltaPct)} %</span>
+                  {/* Part des dépenses : fine barre sous le nom */}
+                  <div aria-hidden="true" className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-control">
+                    <div
+                      style={{ width: `${Math.max(2, cat.sharePct)}%`, backgroundColor: cat.color }}
+                      className="h-full rounded-full transition-[width] duration-300 ease-out"
+                    />
+                  </div>
+
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
+                    <span className="truncate text-subtle">
+                      {cat.count} {cat.count > 1 ? "opérations" : "opération"} · {cat.sharePct} %
                     </span>
-                  )}
+                    {cat.deltaPct !== null && (
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 font-medium ${
+                          cat.deltaPct > 0
+                            ? "text-negative"
+                            : cat.deltaPct < 0
+                              ? "text-positive"
+                              : "text-subtle"
+                        }`}
+                      >
+                        {cat.deltaPct !== 0 && (
+                          <TrendTriangle
+                            direction={cat.deltaPct > 0 ? "up" : "down"}
+                            className="h-[7px] w-[7px]"
+                          />
+                        )}
+                        <span>{Math.abs(cat.deltaPct)} %</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </button>
             );

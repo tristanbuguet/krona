@@ -97,7 +97,10 @@ Base commune : `/operations` doit accepter des paramètres d'URL (`?category=`, 
 
 ---
 
-## 6. Cartes à remettre en question
+## 6. Cartes à remettre en question — CORRIGÉ le 17/12/2026
+
+> Home : KPI Dépense en jauge « dépensé / plafond » avec repère du rythme normal (`lib/spendingPace.ts`) et animation au survol ; Taux d'épargne remplacé par **Fin de mois** (solde projeté, `lib/endOfMonthProjection.ts`, trajectoire réelle puis projetée). Opérations : Détail par catégorie en liste (barre de part, variation à date, plus d'anneau ni de serif) ; nouvelle carte **Rythme de dépenses** (cumul du mois contre le mois précédent, ligne du plafond). Investissements : **Allocation cible** à la place de l'anneau (cibles par position dans les paramètres `allocationTargets`, répartition du prochain versement DCA, `lib/allocationTargets.ts`) ; grille des positions adaptée à tout nombre (2 colonnes, la plus grosse en pleine largeur si nombre impair, défilement au-delà de 6) ; actualités vraiment alternées entre actifs (`interleaveNewsByAsset`). Tests : `app/test/cardsSection6.test.ts`.
+> Limites : la projection repose sur le solde reconstitué des comptes (livrets absents, voir F3) ; les recherches d'actualités pour les ETF World / émergents ramènent parfois des pages de cotation.
 
 ### Home
 
