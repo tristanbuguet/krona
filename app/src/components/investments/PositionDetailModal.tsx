@@ -1,0 +1,155 @@
+"use client";
+
+import { useId } from "react";
+import { Plus } from "lucide-react";
+import {
+  Modal,
+  MODAL_BUTTON_PRIMARY_CLASS,
+  MODAL_BUTTON_SECONDARY_CLASS,
+} from "@/components/ui/Modal";
+import { CloseButton } from "@/components/ui/CloseButton";
+import { formatEuro, formatPercent } from "@/lib/format";
+import type { PositionItem } from "@/lib/financeTypes";
+import type { ComputedPosition } from "@/lib/investmentCalculations";
+import { isDcaContribution } from "@/lib/types";
+import { useSettings } from "@/components/SettingsProvider";
+import { PositionBrandIcon } from "./PositionBrandIcon";
+import { formatEnvelopeShort, formatOrderDateLabel } from "./orderForm";
+
+interface PositionDetailModalProps {
+  position: PositionItem | null;
+  detail: ComputedPosition | null;
+  onClose: () => void;
+  onReinforce: (position: PositionItem) => void;
+  onManageOrders: () => void;
+}
+
+function formatQuantity(value: number): string {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
+}
+
+function Stat({ label, value, valueClassName = "text-foreground" }: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
+  return (
+    <div className="rounded-[12px] bg-control px-3.5 py-3">
+      <p className="text-[12px] text-subtle">{label}</p>
+      <p className={`mt-1 text-[15px] font-medium tabular-nums ${valueClassName}`}>{value}</p>
+    </div>
+  );
+}
+
+/** Détail d'une position : PRU, quantité, plus-value et ordres passés. */
+export function PositionDetailModal({
+  position,
+  detail,
+  onClose,
+  onReinforce,
+  onManageOrders,
+}: PositionDetailModalProps) {
+  const titleId = useId();
+  const { settings } = useSettings();
+  const open = Boolean(position && detail);
+
+  return (
+    <Modal open={open} onClose={onClose} ariaLabelledBy={titleId} maxWidthClassName="max-w-md">
+      {position && detail && (
+        <div className="flex flex-col gap-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <PositionBrandIcon
+                brandKey={position.brandKey}
+                ticker={position.ticker}
+                symbol={detail.symbol}
+                name={position.name}
+                accentColor={position.accentColor || "#4566ff"}
+              />
+              <div className="min-w-0">
+                <h2 id={titleId} className="truncate text-[17px] font-semibold tracking-tight text-foreground">
+                  {position.name}
+                </h2>
+                <p className="truncate text-[12.5px] text-subtle tabular-nums">
+                  {position.ticker} · {formatEnvelopeShort(detail.envelope)}
+                </p>
+              </div>
+            </div>
+            <CloseButton onClick={onClose} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Valorisation" value={formatEuro(detail.currentValueEur, { decimals: 2 })} />
+            <Stat
+              label={detail.unrealizedPnlEur < 0 ? "Moins-value latente" : "Plus-value latente"}
+              value={`${formatEuro(detail.unrealizedPnlEur, { decimals: 2, signed: true })} · ${formatPercent(detail.unrealizedPnlPct, 1)}`}
+              valueClassName={detail.unrealizedPnlEur < 0 ? "text-negative" : "text-positive"}
+            />
+            <Stat label="Quantité" value={formatQuantity(detail.quantity)} />
+            <Stat label="PRU" value={formatEuro(detail.pruEur, { decimals: 2 })} />
+            <Stat
+              label={detail.hasLiveQuote ? "Cours actuel" : "Dernier prix connu"}
+              value={formatEuro(detail.currentPriceEur, { decimals: 2 })}
+            />
+            <Stat label="Capital investi" value={formatEuro(detail.costBasisEur, { decimals: 2 })} />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <h3 className="text-[13px] font-medium text-muted-foreground">
+              Ordres ({detail.orders.length})
+            </h3>
+            <div className="flex max-h-[220px] flex-col gap-0.5 overflow-y-auto rounded-[12px] bg-control p-1.5 no-scrollbar">
+              {detail.orders.map((ord) => {
+                const total =
+                  ord.type === "dividend"
+                    ? ord.quantity * ord.unitPriceEur
+                    : ord.quantity * ord.unitPriceEur + (ord.feesEur || 0);
+                const typeLabel =
+                  ord.type === "sell"
+                    ? "Vente"
+                    : ord.type === "dividend"
+                      ? "Dividende"
+                      : isDcaContribution(ord, settings.monthlyDcaGoal)
+                        ? "Achat programmé"
+                        : "Achat ponctuel";
+                return (
+                  <div key={ord.id} className="flex items-center justify-between gap-3 rounded-[9px] px-2.5 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-foreground">{typeLabel}</p>
+                      <p className="truncate text-[11.5px] text-subtle tabular-nums">
+                        {formatOrderDateLabel(ord.date)}
+                        {ord.type !== "dividend" &&
+                          ` · ${formatQuantity(ord.quantity)} × ${formatEuro(ord.unitPriceEur, { decimals: 2 })}`}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[13px] font-medium tabular-nums ${
+                        ord.type === "buy" ? "text-foreground" : "text-positive"
+                      }`}
+                    >
+                      {formatEuro(ord.type === "buy" ? -total : total, { decimals: 2, signed: true })}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onManageOrders} className={MODAL_BUTTON_SECONDARY_CLASS}>
+              Gérer les ordres
+            </button>
+            <button
+              type="button"
+              onClick={() => onReinforce(position)}
+              className={`inline-flex items-center gap-1.5 ${MODAL_BUTTON_PRIMARY_CLASS}`}
+            >
+              <Plus className="h-3.5 w-3.5 stroke-[2]" />
+              Renforcer
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

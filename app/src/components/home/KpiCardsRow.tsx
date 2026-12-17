@@ -15,6 +15,7 @@ import { buildSmoothPath } from "@/lib/svgCharts";
 import type { HomeComputedData } from "@/lib/financeTypes";
 import { CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
+import { buildOperationsHref } from "@/lib/operationsLink";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
 interface KpiCardsRowProps {
@@ -246,7 +247,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             </h2>
           </div>
           <Link
-            href="/operations"
+            href={buildOperationsHref({ filter: "expenses" })}
             aria-label="Consulter les dépenses"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
           >
@@ -305,10 +306,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         {/* Segmented category breakdown bar over a stationary diagonal-hatched track */}
         <div className="relative flex h-9 items-center">
           <div
-            role="progressbar"
-            aria-valuenow={depense.ratioPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
+            role="group"
             aria-label="Répartition des dépenses par catégorie"
             className="relative flex h-[16px] w-full items-center overflow-hidden rounded-[5px]"
           >
@@ -337,15 +335,19 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                   const isCatHovered = hoveredExpenseId === cat.id;
                   const isCatDimmed = hoveredExpenseId !== null && !isCatHovered;
                   return (
-                    <div
+                    <Link
                       key={cat.id}
+                      href={buildOperationsHref({ category: cat.id })}
+                      aria-label={`Voir les opérations ${cat.label}`}
                       onMouseEnter={() => setHoveredExpenseId(cat.id)}
                       onMouseLeave={() => setHoveredExpenseId(null)}
+                      onFocus={() => setHoveredExpenseId(cat.id)}
+                      onBlur={() => setHoveredExpenseId(null)}
                       style={{
                         flex: `${cat.spent} 1 0%`,
                         backgroundColor: cat.color,
                       }}
-                      className={`h-full cursor-pointer rounded-[5px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`h-full cursor-pointer rounded-[5px] focus-visible:outline-none transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         isCatHovered
                           ? "brightness-115"
                           : isCatDimmed

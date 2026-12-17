@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { OperationsDashboard } from "@/components/operations/OperationsDashboard";
 
 export default function OperationsPage() {
-  return <OperationsDashboard />;
+  return (
+    <Suspense>
+      <OperationsDashboard />
+    </Suspense>
+  );
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDayShort, formatEuro, formatPercent } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
@@ -12,6 +13,7 @@ import type {
 } from "@/lib/financeTypes";
 import { CHART_EASE, CHART_SWEEP_CLIP } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
+import { buildOperationsHref } from "@/lib/operationsLink";
 import { DataRow } from "@/components/ui/DataRow";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -30,6 +32,7 @@ interface BottomWidgetsRowProps {
 
 export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
   const { settings } = useSettings();
+  const router = useRouter();
   const [subView, setSubView] = useState<SubscriptionViewMode>("list");
   const [hoveredSubDay, setHoveredSubDay] = useState<number | null>(null);
   const [invRange, setInvRange] = useState<InvestmentRangeKey>("1a");
@@ -226,6 +229,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         rightPrimary={formatEuro(sub.amount, { decimals: 2 })}
                         rightSecondary="/ mois"
                         rightInline
+                        href={buildOperationsHref({ merchant: sub.name })}
+                        ariaLabel={`Voir les prélèvements ${sub.name}`}
                         className="shrink-0"
                       />
                     ))}
@@ -312,7 +317,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         onMouseEnter={() => setHoveredSubDay(dayNum)}
                         onFocus={() => setHoveredSubDay(dayNum)}
                         onBlur={() => setHoveredSubDay(null)}
-                        className={`group/day relative flex items-center justify-between gap-1 rounded-[7px] px-1.5 sm:px-2 transition-colors duration-150 cursor-pointer ${
+                        className={`group/day relative flex items-center justify-between gap-1 rounded-[7px] px-1.5 sm:px-2 transition-colors duration-150 cursor-default ${
                           isToday
                             ? isHovered
                               ? "bg-[#2a2a33]"
@@ -411,17 +416,30 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 rightPrimaryClassName={
                   op.isCredit ? "text-positive" : "text-foreground"
                 }
+                href={buildOperationsHref({ op: op.id })}
+                ariaLabel={`Ouvrir l'opération ${op.merchant}`}
               />
             ))}
           </div>
         )}
       </article>
 
-      {/* 3. Investissement */}
-      <article className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6">
+      {/* 3. Investissement : la carte entière mène au portefeuille (sauf le sélecteur de période) */}
+      <article
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button, a")) return;
+          router.push("/investments");
+        }}
+        className="flex cursor-pointer flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 ease-out hover:bg-surface-raised"
+      >
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
-            Investissement
+            <Link
+              href="/investments"
+              className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
+            >
+              Investissement
+            </Link>
           </h2>
 
           {/* Timeframe segmented control */}
@@ -600,7 +618,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 <div
                   key={`${pt.label}-${idx}`}
                   onMouseEnter={() => setHoveredInvIdx(idx)}
-                  className="h-full w-full cursor-crosshair"
+                  className="h-full w-full cursor-pointer"
                 />
               ))}
             </div>

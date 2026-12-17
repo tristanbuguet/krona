@@ -166,7 +166,7 @@ export function PositionsCard({
                 tabIndex={onSelectPosition ? 0 : undefined}
                 aria-label={
                   onSelectPosition
-                    ? `Renforcer ou gérer ${pos.name} (${pos.ticker})`
+                    ? `Voir le détail de ${pos.name} (${pos.ticker})`
                     : undefined
                 }
                 onKeyDown={

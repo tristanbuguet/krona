@@ -78,7 +78,10 @@ Correction : un `CardShell` partagé, avec la hauteur minimale de chaque carte, 
 
 ---
 
-## 5. Comportement au clic
+## 5. Comportement au clic — CORRIGÉ le 17/12/2026
+
+> `lib/operationsLink.ts` (`buildOperationsHref`, `parseOperationsParams`) : `/operations` lit `?category=`, `?merchant=`, `?op=` et `?filter=depenses|revenus|a-classer`, applique les filtres puis nettoie l'URL. `?op=` bascule la période si besoin, défile jusqu'à la ligne et ouvre l'édition. Nouveau filtre « À classer » dans la liste. Home : dernières opérations, colonnes de Principales catégories, segments du KPI Dépense, abonnements et flèche Dépense branchés ; carte Investissement cliquable en entier. Clic sur un mois du Cashflow = période globale. Investissements : fenêtre de détail d'une position (PRU, quantité, cours, plus-value, ordres) avec « Renforcer » et « Gérer les ordres ». `DataRow` accepte `href`. Tests : `app/test/operationsLink.test.ts`.
+> Limite : `?merchant=` filtre le mois affiché, pas tout l'historique des prélèvements.
 
 Base commune : `/operations` doit accepter des paramètres d'URL (`?category=`, `?merchant=`, `?op=`, `?filter=a-classer`). Aujourd'hui il n'en lit aucun, donc aucun lien précis n'est possible.
 

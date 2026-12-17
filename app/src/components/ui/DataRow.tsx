@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import Link from "next/link";
 
 interface DataRowProps {
   icon: ReactNode;
@@ -15,6 +16,9 @@ interface DataRowProps {
   rightInline?: boolean;
   rightAction?: ReactNode;
   onClick?: (e: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) => void;
+  /** Lien de navigation : la ligne devient un <Link> (prioritaire sur onClick). */
+  href?: string;
+  ariaLabel?: string;
   dataOperationRow?: string;
   className?: string;
 }
@@ -32,30 +36,20 @@ export function DataRow({
   rightInline = false,
   rightAction,
   onClick,
+  href,
+  ariaLabel,
   dataOperationRow,
   className = "",
 }: DataRowProps) {
   void _accentColor;
-  const interactiveClasses = onClick ? "cursor-pointer hover:bg-control active:scale-[0.99]" : "";
+  const isInteractive = Boolean(onClick || href);
+  const interactiveClasses = isInteractive
+    ? "cursor-pointer hover:bg-control active:scale-[0.99] focus-visible:outline-none focus-visible:bg-control"
+    : "";
+  const rootClassName = `group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 ${interactiveClasses} ${className}`;
 
-  return (
-    <div
-      data-operation-row={dataOperationRow}
-      onClick={onClick}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={
-        onClick
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick(e);
-              }
-            }
-          : undefined
-      }
-      className={`group flex items-center justify-between gap-3 rounded-[12px] px-2.5 py-2.5 -mx-2.5 transition-colors duration-150 ${interactiveClasses} ${className}`}
-    >
+  const content = (
+    <>
       <div className="flex items-center gap-3 min-w-0 flex-1">
         {iconVariant === "boxed" ? (
           <div
@@ -128,6 +122,42 @@ export function DataRow({
           {rightAction}
         </div>
       )}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        aria-label={ariaLabel}
+        data-operation-row={dataOperationRow}
+        className={rootClassName}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      data-operation-row={dataOperationRow}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      aria-label={ariaLabel}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick(e);
+              }
+            }
+          : undefined
+      }
+      className={rootClassName}
+    >
+      {content}
     </div>
   );
 }

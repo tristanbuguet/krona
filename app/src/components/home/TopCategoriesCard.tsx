@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { formatEuro } from "@/lib/format";
@@ -8,6 +9,7 @@ import type { AccountFilterKey, HomeComputedData } from "@/lib/financeTypes";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useSettings } from "@/components/SettingsProvider";
+import { buildOperationsHref } from "@/lib/operationsLink";
 
 interface TopCategoriesCardProps {
   data: HomeComputedData;
@@ -126,11 +128,15 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                 const isHovered = hoveredId === cat.id;
                 const isDimmed = hoveredId !== null && !isHovered;
                 return (
-                  <div
+                  <Link
                     key={cat.id}
+                    href={buildOperationsHref({ category: cat.id })}
+                    aria-label={`Voir les opérations ${cat.label} (${cat.percentage} % des dépenses)`}
                     onMouseEnter={() => setHoveredId(cat.id)}
                     onMouseLeave={() => setHoveredId(null)}
-                    className="relative flex h-full flex-col justify-end overflow-visible rounded-[10px]"
+                    onFocus={() => setHoveredId(cat.id)}
+                    onBlur={() => setHoveredId(null)}
+                    className="relative flex h-full flex-col justify-end overflow-visible rounded-[10px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
                   >
                     {/* Diagonal hatched lines filling the track behind the bar */}
                     <div
@@ -180,7 +186,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                         {cat.percentage} %
                       </span>
                     </motion.div>
-                  </div>
+                  </Link>
                 );
               })}
             </div>

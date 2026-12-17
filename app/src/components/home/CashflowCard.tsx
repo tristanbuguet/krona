@@ -9,6 +9,8 @@ import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { usePeriod } from "@/components/PeriodProvider";
+import { useFinance } from "@/components/FinanceProvider";
 
 interface CashflowCardProps {
   data: HomeComputedData;
@@ -17,6 +19,12 @@ interface CashflowCardProps {
 export function CashflowCard({ data }: CashflowCardProps) {
   const [range, setRange] = useState<CashflowRangeKey>("6m");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const { selectedMonth, setSelectedMonth } = usePeriod();
+  const { availableMonths } = useFinance();
+  const selectableMonths = useMemo(
+    () => new Set(availableMonths.map((opt) => opt.key)),
+    [availableMonths]
+  );
   const clipId = useId();
   const animKey = `${data.key}-${range}`;
 
@@ -198,13 +206,36 @@ export function CashflowCard({ data }: CashflowCardProps) {
             const depX = centerX + barGap / 2;
             const isHovered = hoveredIdx === idx;
             const dimmed = hoveredIdx !== null && !isHovered;
+            // Clic sur un mois : bascule la période globale sur ce mois.
+            const canSelect = selectableMonths.has(pt.monthKey) && pt.monthKey !== selectedMonth;
+            // La série se recale sur le mois choisi : on efface le survol pour ne pas afficher un autre mois.
+            const selectMonth = () => {
+              setHoveredIdx(null);
+              setSelectedMonth(pt.monthKey);
+            };
 
             return (
               <g
                 key={pt.month}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="cursor-pointer"
+                onFocus={() => setHoveredIdx(idx)}
+                onBlur={() => setHoveredIdx(null)}
+                onClick={canSelect ? selectMonth : undefined}
+                onKeyDown={
+                  canSelect
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          selectMonth();
+                        }
+                      }
+                    : undefined
+                }
+                role={canSelect ? "button" : undefined}
+                tabIndex={canSelect ? 0 : undefined}
+                aria-label={canSelect ? `Afficher ${pt.fullLabel}` : undefined}
+                className={`outline-none ${canSelect ? "cursor-pointer" : "cursor-default"}`}
               >
                 {/* Invisible hit column */}
                 <rect

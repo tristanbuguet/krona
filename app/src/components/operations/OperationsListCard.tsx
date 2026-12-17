@@ -16,8 +16,9 @@ import {
   CategoryBadgeIcon,
 } from "@/components/home/BrandAndCategoryIcons";
 import { Dropdown } from "@/components/ui/Dropdown";
+import type { OperationTypeFilter } from "@/lib/operationsLink";
 
-export type OperationTypeFilter = "all" | "expenses" | "income";
+export type { OperationTypeFilter };
 
 interface OperationsListCardProps {
   operations: OperationItem[];
@@ -45,6 +46,7 @@ const TYPE_FILTER_OPTIONS: { key: OperationTypeFilter; label: string }[] = [
   { key: "all", label: "Tout" },
   { key: "expenses", label: "Dépenses" },
   { key: "income", label: "Revenus" },
+  { key: "review", label: "À classer" },
 ];
 
 export function OperationsListCard({
@@ -72,6 +74,7 @@ export function OperationsListCard({
         const isIncomeOp = isPositive && isIncomeCategory(op.categoryKey);
         if (typeFilter === "expenses" && (isIncomeOp || op.isExcluded)) return false;
         if (typeFilter === "income" && (!isIncomeOp || op.isExcluded)) return false;
+        if (typeFilter === "review" && !op.needsReview) return false;
 
         if (selectedCategory && op.categoryKey !== selectedCategory) {
           return false;

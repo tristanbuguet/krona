@@ -10,11 +10,13 @@ import {
   SkeletonPulse,
 } from "@/components/ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { CategoryKey } from "@/lib/categories";
 import { findMatchingMerchantTransactionIds } from "@/lib/categorization";
-import type { OperationItem } from "@/lib/financeTypes";
+import type { MonthKey, OperationItem } from "@/lib/financeTypes";
+import { parseOperationsParams } from "@/lib/operationsLink";
 import { OperationsKpiGrid } from "./OperationsKpiGrid";
 import { TopMerchantsCard } from "./TopMerchantsCard";
 import { CategoryBreakdownCard } from "./CategoryBreakdownCard";
@@ -70,7 +72,10 @@ function OperationsSkeleton() {
 }
 
 export function OperationsDashboard() {
-  const { selectedMonth } = usePeriod();
+  const { selectedMonth, setSelectedMonth } = usePeriod();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const {
     isLoading,
     isLiveBankData,
@@ -91,9 +96,54 @@ export function OperationsDashboard() {
     null
   );
 
+  // Opération à ouvrir depuis un lien (?op=), dès qu'elle est affichée.
+  const [pendingOpId, setPendingOpId] = useState<string | null>(null);
+
   useEffect(() => {
     setEditingTarget(null);
   }, [selectedMonth, selectedCategory, typeFilter, searchQuery]);
+
+  // Liens précis : ?category=, ?merchant=, ?op=, ?filter=. Appliqués une fois, puis retirés de l'URL.
+  const searchKey = searchParams.toString();
+  useEffect(() => {
+    const parsed = parseOperationsParams(new URLSearchParams(searchKey));
+    if (!parsed.hasAny) return;
+    setSelectedCategory(parsed.category);
+    setSearchQuery(parsed.merchant ?? "");
+    setTypeFilter(parsed.filter ?? "all");
+    setPendingOpId(parsed.op);
+    router.replace(pathname, { scroll: false });
+  }, [searchKey, router, pathname]);
+
+  // L'opération demandée peut appartenir à un autre mois : on bascule la période.
+  useEffect(() => {
+    if (!pendingOpId || isLoading) return;
+    if (operations.some((op) => op.id === pendingOpId)) return;
+    const tx = transactions.find((item) => item.id === pendingOpId);
+    const month = (tx?.month || tx?.date?.slice(0, 7)) as MonthKey | undefined;
+    if (month && month !== selectedMonth) {
+      setSelectedMonth(month);
+    } else {
+      setPendingOpId(null);
+    }
+  }, [pendingOpId, isLoading, operations, transactions, selectedMonth, setSelectedMonth]);
+
+  // Défile jusqu'à la ligne et ouvre l'édition (après le reset de l'effet ci-dessus).
+  useEffect(() => {
+    if (!pendingOpId || isLoading) return;
+    if (!operations.some((op) => op.id === pendingOpId)) return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-operation-row="${CSS.escape(pendingOpId)}"]`
+      );
+      if (row) {
+        row.scrollIntoView({ block: "center" });
+        setEditingTarget({ id: pendingOpId, anchorEl: row });
+      }
+      setPendingOpId(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingOpId, isLoading, operations]);
 
   const editingOperation =
     editingTarget !== null

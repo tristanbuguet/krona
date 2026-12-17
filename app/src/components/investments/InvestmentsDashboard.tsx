@@ -9,10 +9,11 @@ import {
   SkeletonRingCard,
   SkeletonTilesCard,
 } from "@/components/ui/Skeleton";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useFinance } from "@/components/FinanceProvider";
 import type { PositionItem } from "@/lib/financeTypes";
 import { findCatalogAssetBySymbol } from "@/lib/marketCatalog";
+import { computePortfolioSummary } from "@/lib/investmentCalculations";
 import type { InvestmentAssetClass, InvestmentEnvelope } from "@/lib/types";
 import { InvestmentsKpiRow } from "./InvestmentsKpiRow";
 import { PortfolioEvolutionCard } from "./PortfolioEvolutionCard";
@@ -20,6 +21,7 @@ import { PositionsCard } from "./PositionsCard";
 import { DcaMonthlyCard } from "./DcaMonthlyCard";
 import { PortfolioNewsCard } from "./PortfolioNewsCard";
 import { AllocationCard } from "./AllocationCard";
+import { PositionDetailModal } from "./PositionDetailModal";
 import {
   InvestmentOrderModal,
   type OrderAssetPrefill,
@@ -85,6 +87,14 @@ export function InvestmentsDashboard() {
   } = useFinance();
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [prefilledAsset, setPrefilledAsset] = useState<OrderAssetPrefill | null>(null);
+  const [detailPosition, setDetailPosition] = useState<PositionItem | null>(null);
+
+  // Détail (PRU, quantité, ordres) calculé sur les mêmes ordres et cours que la carte.
+  const positionDetail = useMemo(() => {
+    if (!detailPosition) return null;
+    const summary = computePortfolioSummary(investments, marketQuotes);
+    return summary.positions.find((p) => p.key === detailPosition.id) ?? null;
+  }, [detailPosition, investments, marketQuotes]);
 
   if (isLoading) {
     return <InvestmentsSkeleton />;
@@ -95,8 +105,14 @@ export function InvestmentsDashboard() {
     setOrderModalOpen(true);
   }
 
+  function handleOpenPositionDetail(pos: PositionItem) {
+    if (isDemoMode) return;
+    setDetailPosition(pos);
+  }
+
   function handleSelectPosition(pos: PositionItem) {
     if (isDemoMode) return;
+    setDetailPosition(null);
     const rawSymbol = (pos.symbol || pos.id.split("::")[0] || pos.ticker).trim().toUpperCase();
     const cat = findCatalogAssetBySymbol(rawSymbol);
     const resolvedEnvelope = resolveEnvelopeFromPosition(pos);
@@ -127,7 +143,7 @@ export function InvestmentsDashboard() {
             isLoadingMarket={isLoadingMarket}
             marketError={marketError}
             onManagePositions={!isDemoMode ? handleOpenNewOrder : undefined}
-            onSelectPosition={!isDemoMode ? handleSelectPosition : undefined}
+            onSelectPosition={!isDemoMode ? handleOpenPositionDetail : undefined}
           />
         </div>
 
@@ -141,6 +157,17 @@ export function InvestmentsDashboard() {
           <AllocationCard data={investmentsData} />
         </section>
       </FadeIn>
+
+      <PositionDetailModal
+        position={detailPosition}
+        detail={positionDetail}
+        onClose={() => setDetailPosition(null)}
+        onReinforce={handleSelectPosition}
+        onManageOrders={() => {
+          setDetailPosition(null);
+          handleOpenNewOrder();
+        }}
+      />
 
       <InvestmentOrderModal
         open={orderModalOpen}
