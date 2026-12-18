@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="flex h-dvh w-full items-center justify-center px-4">
+    <div className="fixed inset-0 flex items-center justify-center px-4">
       <Suspense>
         <LoginForm />
       </Suspense>
