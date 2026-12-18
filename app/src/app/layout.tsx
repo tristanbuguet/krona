@@ -1,3 +1,4 @@
+import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
@@ -53,6 +54,27 @@ export const viewport: Viewport = {
   themeColor: "#101010",
 };
 
+/**
+ * App iPhone (écran d'accueil, barre d'état translucide) : iOS donne une fenêtre
+ * plus courte que l'écran, de la hauteur de la barre d'état, et laisse une bande
+ * vide en bas. On prend alors la vraie hauteur de l'écran (--app-height), lue
+ * avant le premier affichage puis à chaque rotation.
+ */
+const APP_HEIGHT_SCRIPT = `(function(){
+  var standalone = navigator.standalone === true ||
+    (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  if (!standalone) return;
+  function apply(){
+    var portrait = window.innerHeight >= window.innerWidth;
+    var screenH = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    var h = Math.max(window.innerHeight, screenH);
+    document.documentElement.style.setProperty("--app-height", h + "px");
+  }
+  apply();
+  window.addEventListener("resize", apply);
+  window.addEventListener("orientationchange", function(){ setTimeout(apply, 250); });
+})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -63,6 +85,11 @@ export default function RootLayout({
       lang="fr"
       className={`dark ${spaceGrotesk.variable} ${recoleta.variable}`}
     >
+      <head>
+        <Script id="app-height" strategy="beforeInteractive">
+          {APP_HEIGHT_SCRIPT}
+        </Script>
+      </head>
       <body className="font-sans antialiased h-full overflow-hidden bg-background text-foreground">
         {children}
       </body>

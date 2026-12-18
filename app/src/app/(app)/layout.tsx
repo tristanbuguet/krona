@@ -15,9 +15,9 @@ export default function AppShellLayout({
     <PeriodProvider>
       <SettingsProvider>
         <FinanceProvider>
-          {/* Collé aux 4 bords plutôt que h-dvh : en app iPhone (barre d'état translucide),
-              100dvh ne compte pas la barre d'état et laissait une bande vide en bas. */}
-          <div className="fixed inset-0 flex flex-col overflow-hidden">
+          {/* Hauteur réelle de l'écran en app iPhone (--app-height, voir app/layout.tsx) :
+              sans elle, iOS laisse une bande vide de la hauteur de la barre d'état en bas. */}
+          <div className="fixed inset-x-0 top-0 flex h-[var(--app-height,100dvh)] flex-col overflow-hidden">
             <TopNavbar />
             <ScrollContainer>
               <main className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6">
