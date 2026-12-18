@@ -6,6 +6,16 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { formatEuro, formatPercent } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
+import { buildAreaPath, resampleByX } from "@/lib/chartScrub";
+import {
+  CHART_LABEL_COLOR,
+  ChartCursorDot,
+  ChartCursorLabel,
+  ChartReferenceLine,
+  ChartYGrid,
+  SplitPath,
+  useChartScrub,
+} from "@/components/ui/ChartScrub";
 import type {
   InvestmentsComputedData,
   PortfolioRangeKey,
@@ -25,6 +35,9 @@ const PORTFOLIO_RANGE_OPTIONS: { key: PortfolioRangeKey; label: string }[] = [
   { key: "max", label: "Max" },
 ];
 
+/** Nombre de points des tracés, identique pour toutes les périodes (transition fluide). */
+const MORPH_POINTS = 160;
+
 function formatAxisEuro(val: number): string {
   if (val === 0) return "0 €";
   if (Math.abs(val) < 1500) {
@@ -39,12 +52,10 @@ function formatAxisEuro(val: number): string {
 
 export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   const [range, setRange] = useState<PortfolioRangeKey>("1a");
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [chartSize, setChartSize] = useState({ width: 620, height: 290 });
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
   const areaGradId = useId();
-  const animKey = `${data.key}-${range}`;
 
   useEffect(() => {
     const el = chartContainerRef.current;
@@ -76,7 +87,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   const chartH = chartSize.height;
   const padLeft = 52;
   const padRight = 14;
-  const padTop = 14;
+  const padTop = 26;
   const padBottom = 28;
   const plotW = Math.max(chartW - padLeft - padRight, 40);
   const plotH = Math.max(chartH - padTop - padBottom, 40);
@@ -107,24 +118,18 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
     padLeft +
     (idx / Math.max(points.length - 1, 1)) * plotW;
 
-  const valCoords = points.map((pt, idx) => ({
-    x: getX(idx),
-    y: getY(pt.value),
-  }));
-  const invCoords = points.map((pt, idx) => ({
-    x: getX(idx),
-    y: getY(pt.invested),
-  }));
+  const valCoords = points.map((pt, idx) => ({ x: getX(idx), y: getY(pt.value) }));
+  const invCoords = points.map((pt, idx) => ({ x: getX(idx), y: getY(pt.invested) }));
+  const xs = useMemo(() => valCoords.map((c) => c.x), [valCoords]);
+  const scrub = useChartScrub(xs, chartW);
+  const hoveredIdx = scrub.activeIdx;
 
-  const valPath = buildSmoothPath(valCoords);
-  const invPath = buildSmoothPath(invCoords);
-
-  const firstCoord = valCoords[0];
-  const lastCoord = valCoords[valCoords.length - 1];
-  const areaPath =
-    valCoords.length > 1
-      ? `${valPath} L ${lastCoord.x.toFixed(2)} ${padTop + plotH} L ${firstCoord.x.toFixed(2)} ${padTop + plotH} Z`
-      : "";
+  // Tracés rééchantillonnés à nombre de points fixe : la courbe se transforme d'une période à l'autre.
+  const valDraw = resampleByX(valCoords, MORPH_POINTS);
+  const invDraw = resampleByX(invCoords, MORPH_POINTS);
+  const valPath = buildSmoothPath(valDraw);
+  const invPath = buildSmoothPath(invDraw);
+  const areaPath = buildAreaPath(valPath, valDraw, padTop + plotH);
 
   const latestPoint = points[points.length - 1];
   const basePoint = points[0];
@@ -144,7 +149,10 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       : activeSeries.deltaPct;
   const isDeltaPositive = displayDeltaPct >= 0;
 
-  const slotWidth = plotW / Math.max(points.length - 1, 1);
+  const cursorX = hoveredIdx !== null ? valCoords[hoveredIdx]?.x ?? null : null;
+  const focusIdx = hoveredIdx ?? points.length - 1;
+  // Libellés de l'axe des x : au plus 7, en évitant celui que le curseur recouvre.
+  const labelStep = Math.max(1, Math.ceil(points.length / 7));
 
   return (
     <section
@@ -166,7 +174,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
           value={range}
           onChange={(next) => {
             setRange(next);
-            setHoveredIdx(null);
+            scrub.clear();
           }}
           ariaLabel="Période du portefeuille"
         />
@@ -213,11 +221,9 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
         </div>
       </div>
 
-      {/* SVG Area + Capital Invested Curve matching CashflowCard proportions */}
       <div
         ref={chartContainerRef}
         className="relative aspect-[620/220] min-h-[214px] w-full flex-1"
-        onMouseLeave={() => setHoveredIdx(null)}
       >
         {!hasPoints && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
@@ -235,7 +241,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
           <defs>
             <clipPath id={clipId}>
               <motion.rect
-                key={`clip-${animKey}`}
+                key={`clip-${data.key}`}
                 x={padLeft - 8}
                 y={0}
                 height={chartH}
@@ -244,181 +250,124 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
                 transition={CHART_TRANSITION}
               />
             </clipPath>
-            <linearGradient
-              id={areaGradId}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
+            <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#4566ff" stopOpacity="0.28" />
               <stop offset="100%" stopColor="#4566ff" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
-          {/* Horizontal round-dotted gridlines & Y labels */}
-          {yTicks.map((tick) => {
-            const y = getY(tick);
-            return (
-              <g key={tick}>
-                <line
-                  x1={padLeft}
-                  y1={y}
-                  x2={chartW - padRight}
-                  y2={y}
-                  stroke="#2a2a2e"
-                  strokeDasharray="0.1 6"
-                  strokeLinecap="round"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={padLeft - 8}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill="#858589"
-                  fontSize="10.5"
-                  className="tabular-nums"
-                >
-                  {formatAxisEuro(tick)}
-                </text>
-              </g>
-            );
-          })}
+          <ChartYGrid
+            ticks={yTicks}
+            labels={yTicks.map(formatAxisEuro)}
+            yOf={getY}
+            x1={padLeft}
+            x2={chartW - padRight}
+          />
 
-          {/* Starting valuation horizontal reference line (round dots) */}
+          {/* Niveau de début de période */}
           {basePoint && (
-            <line
+            <ChartReferenceLine
+              y={getY(basePoint.value)}
               x1={padLeft}
-              y1={getY(basePoint.value)}
               x2={chartW - padRight}
-              y2={getY(basePoint.value)}
-              stroke="rgba(255,255,255,0.28)"
-              strokeDasharray="0.1 5.5"
-              strokeLinecap="round"
-              strokeWidth="1.5"
-              pointerEvents="none"
             />
           )}
 
-          {/* Clipped synchronized curves & endpoint indicators */}
           <g clipPath={`url(#${clipId})`} pointerEvents="none">
-            {/* Area fill under valorisation curve */}
-            {areaPath && (
-              <path d={areaPath} fill={`url(#${areaGradId})`} />
-            )}
-
-            {/* Secondary subtle round-dotted curve: Capital investi */}
-            <path
+            <SplitPath
+              d={areaPath}
+              cursorX={cursorX}
+              width={chartW}
+              height={chartH}
+              fill={`url(#${areaGradId})`}
+              dimColor="transparent"
+              morph
+            />
+            <SplitPath
               d={invPath}
-              fill="none"
+              cursorX={cursorX}
+              width={chartW}
+              height={chartH}
               stroke="#a163f0"
-              strokeOpacity="0.8"
-              strokeWidth="1.75"
-              strokeDasharray="0.1 5.5"
-              strokeLinecap="round"
+              strokeOpacity={0.8}
+              strokeWidth={1.75}
+              dashArray="0.1 5.5"
+              morph
             />
-
-            {/* Primary curve: Valorisation */}
-            <path
+            <SplitPath
               d={valPath}
-              fill="none"
+              cursorX={cursorX}
+              width={chartW}
+              height={chartH}
               stroke="#4566ff"
-              strokeWidth="2.25"
-              strokeLinecap="round"
+              morph
             />
 
-            {/* Active point indicators (latest by default, or hovered point) */}
-            {(() => {
-              const targetIdx =
-                hoveredIdx !== null ? hoveredIdx : points.length - 1;
-              const vPt = valCoords[targetIdx];
-              const iPt = invCoords[targetIdx];
-              if (!vPt || !iPt) return null;
-              return (
-                <g>
-                  {hoveredIdx !== null && (
-                    <circle
-                      cx={iPt.x}
-                      cy={iPt.y}
-                      r="3.25"
-                      fill="#a163f0"
-                      stroke="#121214"
-                      strokeWidth="1.5"
-                    />
-                  )}
-                  <circle
-                    cx={vPt.x}
-                    cy={vPt.y}
-                    r="6.5"
-                    fill="#4566ff"
-                    fillOpacity="0.25"
-                  />
-                  <circle
-                    cx={vPt.x}
-                    cy={vPt.y}
-                    r="3.5"
-                    fill="#9eb2ff"
-                    stroke="#121214"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              );
-            })()}
+            {hoveredIdx !== null && invCoords[hoveredIdx] && (
+              <circle
+                cx={invCoords[hoveredIdx].x}
+                cy={invCoords[hoveredIdx].y}
+                r="3.25"
+                fill="#a163f0"
+                stroke="#121214"
+                strokeWidth="1.5"
+              />
+            )}
+            {valCoords[focusIdx] && (
+              <ChartCursorDot
+                x={valCoords[focusIdx].x}
+                y={valCoords[focusIdx].y}
+                color="#4566ff"
+              />
+            )}
           </g>
 
-          {/* Hover vertical hairline */}
-          {hoveredIdx !== null && valCoords[hoveredIdx] && (
-            <line
-              x1={valCoords[hoveredIdx].x}
-              y1={padTop}
-              x2={valCoords[hoveredIdx].x}
-              y2={padTop + plotH}
-              stroke="rgba(255,255,255,0.16)"
-              strokeWidth="1"
-              pointerEvents="none"
+          {/* Date au-dessus du curseur */}
+          {activePoint && cursorX !== null && (
+            <ChartCursorLabel
+              x={cursorX}
+              y={11}
+              text={activePoint.fullLabel}
+              minX={padLeft}
+              maxX={chartW - padRight}
             />
           )}
 
-          {/* X-axis labels & invisible hover columns */}
           {points.map((pt, idx) => {
-            const cx = getX(idx);
             const isHovered = hoveredIdx === idx;
-            const colX =
-              idx === 0
-                ? padLeft
-                : cx - slotWidth / 2;
-            const colW =
-              idx === 0 || idx === points.length - 1
-                ? slotWidth / 2
-                : slotWidth;
-
+            const isRegular = idx % labelStep === 0 || idx === points.length - 1;
+            const isCovered =
+              hoveredIdx !== null && !isHovered && Math.abs(idx - hoveredIdx) < labelStep;
+            if ((!isRegular && !isHovered) || isCovered) return null;
             return (
-              <g
-                key={pt.label}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                className="cursor-crosshair"
+              <text
+                key={`${pt.label}-${idx}`}
+                x={getX(idx)}
+                y={chartH - 6}
+                textAnchor="middle"
+                fill={isHovered ? "#f5f5f5" : CHART_LABEL_COLOR}
+                fontSize="11"
+                fontWeight={isHovered ? "500" : "400"}
+                className="tabular-nums"
+                pointerEvents="none"
               >
-                <rect
-                  x={colX}
-                  y={padTop}
-                  width={Math.max(colW, 12)}
-                  height={plotH + padBottom}
-                  fill="transparent"
-                />
-                <text
-                  x={cx}
-                  y={chartH - 6}
-                  textAnchor="middle"
-                  fill={isHovered ? "#f5f5f5" : "#858589"}
-                  fontSize="11"
-                  fontWeight={isHovered ? "500" : "400"}
-                  className="tabular-nums"
-                >
-                  {pt.label}
-                </text>
-              </g>
+                {pt.label}
+              </text>
             );
           })}
+
+          {/* Zone de survol : souris ou doigt */}
+          {hasPoints && (
+            <rect
+              x={padLeft}
+              y={0}
+              width={plotW}
+              height={chartH}
+              fill="transparent"
+              className="cursor-crosshair"
+              {...scrub.bind}
+            />
+          )}
         </svg>
       </div>
 

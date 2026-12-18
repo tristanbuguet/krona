@@ -32,6 +32,9 @@ export interface MarketQuote {
   fxRateToEur: number;
   marketState?: string;
   updatedAt: string;
+  /** Début et fin de la séance (ms), renseignés pour les requêtes 1 jour. */
+  sessionStart?: number;
+  sessionEnd?: number;
 }
 
 export interface ComputedPosition {

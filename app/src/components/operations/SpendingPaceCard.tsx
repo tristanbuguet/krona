@@ -5,6 +5,16 @@ import { motion } from "framer-motion";
 import { formatEuro, formatMonthLabel } from "@/lib/format";
 import type { OperationsComputedMeta } from "@/lib/financeTypes";
 import { buildSmoothPath } from "@/lib/svgCharts";
+import { buildAreaPath } from "@/lib/chartScrub";
+import {
+  CHART_LABEL_COLOR,
+  ChartCursorDot,
+  ChartCursorLabel,
+  ChartReferenceLine,
+  ChartYGrid,
+  SplitPath,
+  useChartScrub,
+} from "@/components/ui/ChartScrub";
 import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
@@ -17,7 +27,7 @@ interface SpendingPaceCardProps {
 const CHART_H = 220;
 const PAD_LEFT = 52;
 const PAD_RIGHT = 14;
-const PAD_TOP = 14;
+const PAD_TOP = 26;
 const PAD_BOTTOM = 28;
 
 const SPEND_COLOR = "#ff6908";
@@ -36,7 +46,6 @@ function monthName(monthKey: string): string {
 export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
   const { current, previous, previousLabel, ceiling } = meta.spendingPace;
   const { selectedMonth } = usePeriod();
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const [chartW, setChartW] = useState(620);
   const containerRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
@@ -75,16 +84,19 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
   const yOf = (val: number) =>
     PAD_TOP + plotH - ((val - scale.min) / Math.max(scale.max - scale.min, 1)) * plotH;
 
+  const dayXs = useMemo(
+    () => Array.from({ length: days }, (_, i) => PAD_LEFT + (i / Math.max(days - 1, 1)) * plotW),
+    [days, plotW]
+  );
+  const scrub = useChartScrub(dayXs, chartW);
+  const hoveredDay = hasData && scrub.activeIdx !== null ? scrub.activeIdx + 1 : null;
+  const cursorX = hoveredDay !== null ? xOf(hoveredDay) : null;
+
   const currentCoords = current.map((v, i) => ({ x: xOf(i + 1), y: yOf(v) }));
   const previousCoords = previous.map((v, i) => ({ x: xOf(i + 1), y: yOf(v) }));
   const currentPath = buildSmoothPath(currentCoords);
   const previousPath = buildSmoothPath(previousCoords);
-  const firstCoord = currentCoords[0];
-  const lastCoord = currentCoords[currentCoords.length - 1];
-  const areaPath =
-    currentCoords.length > 1
-      ? `${currentPath} L ${lastCoord.x.toFixed(2)} ${PAD_TOP + plotH} L ${firstCoord.x.toFixed(2)} ${PAD_TOP + plotH} Z`
-      : "";
+  const areaPath = buildAreaPath(currentPath, currentCoords, PAD_TOP + plotH);
 
   // Jour mis en avant : survolé, sinon le dernier jour connu du mois affiché.
   const focusDay = hoveredDay ?? lastDay;
@@ -106,7 +118,6 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
     hoveredDay === null
       ? baseTicks
       : [...baseTicks.filter((d) => Math.abs(d - hoveredDay) > 2), hoveredDay];
-  const slot = plotW / Math.max(days - 1, 1);
 
   return (
     <section
@@ -162,11 +173,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
         </div>
       </div>
 
-      <div
-        ref={containerRef}
-        className="relative w-full"
-        onMouseLeave={() => setHoveredDay(null)}
-      >
+      <div ref={containerRef} className="relative w-full">
         {!hasData && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span className="rounded-[8px] border border-line bg-surface-raised/90 px-3.5 py-2 text-[13px] text-subtle">
@@ -198,75 +205,46 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
             </linearGradient>
           </defs>
 
-          {/* Graduations en pointillés ronds */}
-          {scale.ticks.map((tick, idx) => {
-            const y = yOf(tick);
-            return (
-              <g key={tick}>
-                <line
-                  x1={PAD_LEFT}
-                  y1={y}
-                  x2={chartW - PAD_RIGHT}
-                  y2={y}
-                  stroke="#2a2a2e"
-                  strokeDasharray="0.1 6"
-                  strokeLinecap="round"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={PAD_LEFT - 8}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill="#858589"
-                  fontSize="10.5"
-                  className="tabular-nums"
-                >
-                  {yLabels[idx]}
-                </text>
-              </g>
-            );
-          })}
+          <ChartYGrid
+            ticks={scale.ticks}
+            labels={yLabels}
+            yOf={yOf}
+            x1={PAD_LEFT}
+            x2={chartW - PAD_RIGHT}
+          />
 
           {/* Plafond : repère horizontal, comme le niveau initial du portefeuille */}
           {ceiling !== null && ceiling <= scale.max && (
-            <line
-              x1={PAD_LEFT}
-              y1={yOf(ceiling)}
-              x2={chartW - PAD_RIGHT}
-              y2={yOf(ceiling)}
-              stroke="rgba(255,255,255,0.28)"
-              strokeDasharray="0.1 5.5"
-              strokeLinecap="round"
-              strokeWidth="1.5"
-              pointerEvents="none"
-            />
+            <ChartReferenceLine y={yOf(ceiling)} x1={PAD_LEFT} x2={chartW - PAD_RIGHT} />
           )}
 
           <g clipPath={`url(#${clipId})`} pointerEvents="none">
-            {areaPath && <path d={areaPath} fill={`url(#${areaGradId})`} />}
-
+            <SplitPath
+              d={areaPath}
+              cursorX={cursorX}
+              width={chartW}
+              height={CHART_H}
+              fill={`url(#${areaGradId})`}
+              dimColor="transparent"
+            />
             {/* Mois précédent : courbe secondaire grise, le pointillé reste réservé au plafond */}
-            {previousPath && (
-              <path
-                d={previousPath}
-                fill="none"
-                stroke={PREVIOUS_COLOR}
-                strokeOpacity="0.55"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-              />
-            )}
-
-            {/* Mois affiché */}
-            {currentPath && (
-              <path
-                d={currentPath}
-                fill="none"
-                stroke={SPEND_COLOR}
-                strokeWidth="2.25"
-                strokeLinecap="round"
-              />
-            )}
+            <SplitPath
+              d={previousPath}
+              cursorX={cursorX}
+              width={chartW}
+              height={CHART_H}
+              stroke={PREVIOUS_COLOR}
+              strokeOpacity={0.55}
+              strokeWidth={1.75}
+              dimColor="#262629"
+            />
+            <SplitPath
+              d={currentPath}
+              cursorX={cursorX}
+              width={chartW}
+              height={CHART_H}
+              stroke={SPEND_COLOR}
+            />
 
             {hoveredDay !== null && focusPrevious !== null && previousCoords[focusDay - 1] && (
               <circle
@@ -279,36 +257,22 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
               />
             )}
             {focusCurrent !== null && currentCoords[focusDay - 1] && (
-              <g>
-                <circle
-                  cx={currentCoords[focusDay - 1].x}
-                  cy={currentCoords[focusDay - 1].y}
-                  r="6.5"
-                  fill={SPEND_COLOR}
-                  fillOpacity="0.25"
-                />
-                <circle
-                  cx={currentCoords[focusDay - 1].x}
-                  cy={currentCoords[focusDay - 1].y}
-                  r="3.5"
-                  fill="#ffa36b"
-                  stroke="#121214"
-                  strokeWidth="1.5"
-                />
-              </g>
+              <ChartCursorDot
+                x={currentCoords[focusDay - 1].x}
+                y={currentCoords[focusDay - 1].y}
+                color={SPEND_COLOR}
+              />
             )}
           </g>
 
-          {/* Trait vertical du jour survolé */}
-          {hoveredDay !== null && (
-            <line
-              x1={xOf(hoveredDay)}
-              y1={PAD_TOP}
-              x2={xOf(hoveredDay)}
-              y2={PAD_TOP + plotH}
-              stroke="rgba(255,255,255,0.16)"
-              strokeWidth="1"
-              pointerEvents="none"
+          {/* Date au-dessus du curseur */}
+          {hoveredDay !== null && cursorX !== null && (
+            <ChartCursorLabel
+              x={cursorX}
+              y={11}
+              text={`${hoveredDay} ${currentMonthName}`}
+              minX={PAD_LEFT}
+              maxX={chartW - PAD_RIGHT}
             />
           )}
 
@@ -320,35 +284,29 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 x={xOf(day)}
                 y={CHART_H - 6}
                 textAnchor="middle"
-                fill={isHovered ? "#f5f5f5" : "#858589"}
+                fill={isHovered ? "#f5f5f5" : CHART_LABEL_COLOR}
                 fontSize="11"
                 fontWeight={isHovered ? "500" : "400"}
                 className="tabular-nums"
+                pointerEvents="none"
               >
                 {day}
               </text>
             );
           })}
 
-          {/* Zones de survol, une par jour */}
-          {hasData &&
-            Array.from({ length: days }).map((_, idx) => {
-              const day = idx + 1;
-              const x = day === 1 ? PAD_LEFT : xOf(day) - slot / 2;
-              const w = day === 1 || day === days ? slot / 2 : slot;
-              return (
-                <rect
-                  key={day}
-                  x={x}
-                  y={PAD_TOP}
-                  width={Math.max(w, 4)}
-                  height={plotH + PAD_BOTTOM}
-                  fill="transparent"
-                  className="cursor-crosshair"
-                  onMouseEnter={() => setHoveredDay(day)}
-                />
-              );
-            })}
+          {/* Zone de survol : souris ou doigt */}
+          {hasData && (
+            <rect
+              x={PAD_LEFT}
+              y={0}
+              width={plotW}
+              height={CHART_H}
+              fill="transparent"
+              className="cursor-crosshair"
+              {...scrub.bind}
+            />
+          )}
         </svg>
       </div>
 

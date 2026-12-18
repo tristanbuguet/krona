@@ -9,8 +9,12 @@ import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { CHART_DIM_COLOR, ChartCursorDot, SplitPath } from "@/components/ui/ChartScrub";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useFinance } from "@/components/FinanceProvider";
+
+/** Barres des mois après le curseur : plus sombres que la courbe grisée, qui reste lisible. */
+const DIM_BAR_COLOR = "#26262a";
 
 interface CashflowCardProps {
   data: HomeComputedData;
@@ -205,7 +209,8 @@ export function CashflowCard({ data }: CashflowCardProps) {
             const revX = centerX - barWidth - barGap / 2;
             const depX = centerX + barGap / 2;
             const isHovered = hoveredIdx === idx;
-            const dimmed = hoveredIdx !== null && !isHovered;
+            // Comme sur les courbes : les mois après le curseur passent au second plan.
+            const dimmed = hoveredIdx !== null && idx > hoveredIdx;
             // Clic sur un mois : bascule la période globale sur ce mois.
             const canSelect = selectableMonths.has(pt.monthKey) && pt.monthKey !== selectedMonth;
             // La série se recale sur le mois choisi : on efface le survol pour ne pas afficher un autre mois.
@@ -264,17 +269,16 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={revX}
                   width={barWidth}
                   rx={range === "6m" ? 5 : 3}
-                  fill="#3567ff"
-                  initial={{ y: zeroY, height: 0, fillOpacity: 1 }}
+                  initial={{ y: zeroY, height: 0, fill: "#3567ff" }}
                   animate={{
+                    fill: dimmed ? DIM_BAR_COLOR : "#3567ff",
                     y: zeroY - revH,
                     height: revH,
-                    fillOpacity: dimmed ? 0.32 : 1,
                   }}
                   transition={{
                     y: CHART_TRANSITION,
                     height: CHART_TRANSITION,
-                    fillOpacity: { duration: 0.2, ease: CHART_EASE },
+                    fill: { duration: 0.2, ease: CHART_EASE },
                   }}
                 />
 
@@ -284,17 +288,16 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={depX}
                   width={barWidth}
                   rx={range === "6m" ? 5 : 3}
-                  fill="#ff6908"
-                  initial={{ y: zeroY, height: 0, fillOpacity: 1 }}
+                  initial={{ y: zeroY, height: 0, fill: "#ff6908" }}
                   animate={{
+                    fill: dimmed ? DIM_BAR_COLOR : "#ff6908",
                     y: zeroY - depH,
                     height: depH,
-                    fillOpacity: dimmed ? 0.32 : 1,
                   }}
                   transition={{
                     y: CHART_TRANSITION,
                     height: CHART_TRANSITION,
-                    fillOpacity: { duration: 0.2, ease: CHART_EASE },
+                    fill: { duration: 0.2, ease: CHART_EASE },
                   }}
                 />
 
@@ -315,36 +318,30 @@ export function CashflowCard({ data }: CashflowCardProps) {
 
           {/* Net cashflow curve & nodes revealed synchronously */}
           <g clipPath={`url(#${clipId})`} pointerEvents="none">
-            <path
+            <SplitPath
               d={netLinePath}
-              fill="none"
+              cursorX={hoveredIdx !== null ? netLinePoints[hoveredIdx]?.x ?? null : null}
+              width={chartW}
+              height={chartH}
               stroke="#02d05c"
-              strokeWidth="2.25"
-              strokeLinecap="round"
             />
 
             {netLinePoints.map((pt, idx) => {
               const isHovered = hoveredIdx === idx;
+              const isAfter = hoveredIdx !== null && idx > hoveredIdx;
+              if (isHovered) {
+                return <ChartCursorDot key={idx} x={pt.x} y={pt.y} color="#02d05c" />;
+              }
               return (
-                <g key={idx}>
-                  {isHovered && (
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="6"
-                      fill="#02d05c"
-                      fillOpacity="0.25"
-                    />
-                  )}
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isHovered ? "3.5" : "2.5"}
-                    fill="#02d05c"
-                    stroke="#121214"
-                    strokeWidth="1.5"
-                  />
-                </g>
+                <circle
+                  key={idx}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r="2.5"
+                  fill={isAfter ? CHART_DIM_COLOR : "#02d05c"}
+                  stroke="#121214"
+                  strokeWidth="1.5"
+                />
               );
             })}
           </g>

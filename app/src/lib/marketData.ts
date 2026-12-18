@@ -100,6 +100,8 @@ interface YahooChartResponse {
         chartPreviousClose?: number;
         previousClose?: number;
         marketState?: string;
+        currentTradingPeriod?: { regular?: { start?: number; end?: number } };
+        tradingPeriods?: Array<Array<{ start?: number; end?: number }>> | { regular?: Array<Array<{ start?: number; end?: number }>> };
       };
       timestamp?: number[];
       indicators?: {
@@ -220,6 +222,33 @@ function getYahooRangeParams(
   }
 }
 
+type YahooChartMeta = NonNullable<NonNullable<NonNullable<YahooChartResponse["chart"]>["result"]>[number]["meta"]>;
+
+/**
+ * Horaires de la séance renvoyée par une requête 1 jour (ms) : la dernière période de
+ * cotation de la réponse, sinon la période courante. Sert à placer la courbe du jour sur
+ * toute la séance au lieu de l'étirer jusqu'à droite.
+ */
+function resolveTradingSession(
+  meta: YahooChartMeta,
+  history: MarketHistoryPoint[]
+): { start: number; end: number } | null {
+  const raw = meta.tradingPeriods;
+  const periods = Array.isArray(raw) ? raw : raw?.regular;
+  const flat = (periods ?? []).flat().filter(
+    (p): p is { start: number; end: number } =>
+      typeof p?.start === "number" && typeof p?.end === "number" && p.end > p.start
+  );
+  const lastTs = history.length > 0 ? history[history.length - 1].timestamp / 1000 : null;
+  const matching =
+    lastTs !== null ? flat.find((p) => p.start <= lastTs && lastTs <= p.end + 60) : undefined;
+  const pick = matching ?? flat[flat.length - 1] ?? meta.currentTradingPeriod?.regular;
+  if (!pick || typeof pick.start !== "number" || typeof pick.end !== "number" || pick.end <= pick.start) {
+    return null;
+  }
+  return { start: pick.start * 1000, end: pick.end * 1000 };
+}
+
 export async function fetchAssetChartInEur(
   rawSymbol: string,
   range: PortfolioRange,
@@ -315,6 +344,8 @@ export async function fetchAssetChartInEur(
   const dayChangeEur = previousCloseEur > 0 ? priceEur - previousCloseEur : 0;
   const dayChangePct = previousCloseEur > 0 ? (dayChangeEur / previousCloseEur) * 100 : 0;
 
+  const session = range === "1d" ? resolveTradingSession(meta, history) : null;
+
   const quote: MarketQuote = {
     symbol,
     name: catalogMatch?.name || meta.shortName || meta.longName || symbol,
@@ -327,6 +358,7 @@ export async function fetchAssetChartInEur(
     fxRateToEur: fx.rate,
     marketState: meta.marketState,
     updatedAt: new Date().toISOString(),
+    ...(session ? { sessionStart: session.start, sessionEnd: session.end } : {}),
   };
 
   const payload = { quote, history };

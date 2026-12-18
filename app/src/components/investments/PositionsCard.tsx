@@ -1,10 +1,24 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";
-import { buildFullWidthSparkline } from "@/lib/svgCharts";
+import { buildSmoothPath } from "@/lib/svgCharts";
+import {
+  buildAreaPath,
+  resampleByX,
+  type PositionChartRange,
+  type PositionChartSeries,
+} from "@/lib/chartScrub";
+import {
+  ChartCursorDot,
+  ChartReferenceLine,
+  SplitPath,
+  useChartScrub,
+} from "@/components/ui/ChartScrub";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { usePositionCharts } from "./usePositionCharts";
 import type {
   EnvelopeFilterKey,
   InvestmentsComputedData,
@@ -15,6 +29,21 @@ import { CHART_SWEEP_CLIP } from "@/lib/chartMotion";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
+
+const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[] = [
+  { key: "1d", label: "1 jour" },
+  { key: "1m", label: "1 mois" },
+  { key: "1y", label: "1 an" },
+];
+
+const RANGE_SUFFIX: Record<PositionChartRange, string> = {
+  "1d": "auj.",
+  "1m": "1 mois",
+  "1y": "1 an",
+};
+
+/** Points des tracés, identiques d'une période à l'autre pour la transition. */
+const TILE_MORPH_POINTS = 96;
 
 interface PositionsCardProps {
   data: InvestmentsComputedData;
@@ -31,8 +60,8 @@ export function PositionsCard({
   onManagePositions,
   onSelectPosition,
 }: PositionsCardProps) {
-  const sparkIdPrefix = useId();
   const [envelope, setEnvelope] = useState<EnvelopeFilterKey>("all");
+  const [chartRange, setChartRange] = useState<PositionChartRange>("1d");
 
 
   const envelopeOptions = data.envelopeOptions;
@@ -59,6 +88,8 @@ export function PositionsCard({
     });
     return map;
   }, [data.positions]);
+
+  const seriesById = usePositionCharts(filteredPositions, chartRange);
 
   const filteredTotal = useMemo(
     () => filteredPositions.reduce((sum, p) => sum + p.value, 0),
@@ -99,8 +130,14 @@ export function PositionsCard({
           </p>
         </div>
 
-        {/* Envelope filter dropdown + discreet Manage/Add button */}
+        {/* Période des courbes, filtre d'enveloppe et ajout d'ordre */}
         <div className="flex items-center gap-2 shrink-0">
+          <SegmentedControl
+            options={POSITION_RANGE_OPTIONS}
+            value={chartRange}
+            onChange={setChartRange}
+            ariaLabel="Période des courbes"
+          />
           <Dropdown
             ariaLabel="Filtrer par enveloppe"
             options={envelopeOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
@@ -153,191 +190,241 @@ export function PositionsCard({
           className={gridLayoutClass}
           style={{ ["--pos-rows" as string]: rowCount }}
         >
-          {filteredPositions.map((pos, posIdx) => {
-            const isPositive = pos.gainPct >= 0;
-            const perfColor = isPositive ? "#02d05c" : "#ff6908";
-            const formattedGain = formatPercent(Math.abs(pos.gainPct), 1);
-            const displayEnvelope = pos.envelopeLabel || pos.envelope;
-            const accentColor = pos.accentColor || "#4566ff";
-            const portfolioWeight = positionWeightsById.get(pos.id) ?? 0;
-            const { linePath, areaPath, firstYPct, lastYPct } = buildFullWidthSparkline(
-              pos.sparkline
-            );
-            const safePrefix = sparkIdPrefix.replace(/[^a-zA-Z0-9_-]/g, "");
-            const gradId = `pos-grad-${safePrefix}-${posIdx}`;
-
-            return (
-              <article
-                key={pos.id}
-                onClick={onSelectPosition ? () => onSelectPosition(pos) : undefined}
-                role={onSelectPosition ? "button" : undefined}
-                tabIndex={onSelectPosition ? 0 : undefined}
-                aria-label={
-                  onSelectPosition
-                    ? `Voir le détail de ${pos.name} (${pos.ticker})`
-                    : undefined
-                }
-                onKeyDown={
-                  onSelectPosition
-                    ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onSelectPosition(pos);
-                        }
-                      }
-                    : undefined
-                }
-                className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
-                  hasWideFirst && posIdx === 0 ? "sm:col-span-2" : ""
-                } ${
-                  isSixMode || isScrollMode ? "gap-2 p-3" : "gap-2.5 p-4"
-                } ${
-                  onSelectPosition
-                    ? "cursor-pointer active:scale-[0.99]"
-                    : ""
-                }`}
-              >
-                {/* Top: Logo + Name + Ticker/Envelope on left, Portfolio weight on right */}
-                <div className="flex shrink-0 items-start justify-between gap-2.5 min-w-0">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div
-                      aria-hidden="true"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center"
-                    >
-                      <PositionBrandIcon
-                        brandKey={pos.brandKey}
-                        ticker={pos.ticker}
-                        symbol={pos.symbol || pos.id.split("::")[0]}
-                        name={pos.name}
-                        accentColor={accentColor}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium leading-tight text-foreground">
-                        {pos.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[12px] leading-tight text-subtle tabular-nums">
-                        {pos.ticker} · {displayEnvelope}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums">
-                    <span>{portfolioWeight} %</span>
-                    <MiniProgressRing
-                      percentage={portfolioWeight}
-                      color={accentColor}
-                      size={13}
-                    />
-                  </span>
-                </div>
-
-                {/* Middle: Value + Perf directly under header (matching Détail par catégorie) */}
-                <div className="flex shrink-0 items-baseline justify-between gap-2">
-                  <p
-                    className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-                      isSixMode || isScrollMode
-                        ? "text-[19px]"
-                        : "text-[22px] sm:text-[24px]"
-                    }`}
-                  >
-                    {formatEuro(pos.value)}
-                  </p>
-                  <span
-                    className="inline-flex items-center gap-1 text-[12px] font-medium leading-none tabular-nums"
-                    style={{ color: perfColor }}
-                  >
-                    <TrendTriangle
-                      direction={isPositive ? "up" : "down"}
-                      className="h-[7px] w-[7px]"
-                    />
-                    <span>{formattedGain}</span>
-                  </span>
-                </div>
-
-                {/* Bottom: Sparkline filling all remaining card height */}
-                <div
-                  className={`relative w-full flex-1 ${
-                    isSixMode || isScrollMode ? "min-h-[28px]" : "min-h-[44px]"
-                  }`}
-                >
-                    <div
-                      aria-hidden="true"
-                      style={{ top: `${firstYPct}%` }}
-                      className="pointer-events-none absolute inset-x-0 -translate-y-1/2 h-[2px] bg-[radial-gradient(circle,rgba(255,255,255,0.18)_1px,transparent_1px)] bg-[length:5px_2px] bg-repeat-x"
-                    />
-                    <motion.div
-                      key={`${data.key}-${effectiveEnvelope}-${pos.id}`}
-                      {...CHART_SWEEP_CLIP}
-                      className="absolute inset-0"
-                    >
-                      <svg
-                        viewBox="0 0 100 36"
-                        preserveAspectRatio="none"
-                        className="h-full w-full origin-bottom overflow-visible opacity-85 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.07] group-hover:opacity-100 group-hover:brightness-115"
-                        aria-hidden="true"
-                      >
-                        <defs>
-                          <linearGradient
-                            id={gradId}
-                            gradientUnits="userSpaceOnUse"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="36"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor={perfColor}
-                              stopOpacity={0.22}
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor={perfColor}
-                              stopOpacity={0}
-                            />
-                          </linearGradient>
-                        </defs>
-                        {areaPath && (
-                          <path d={areaPath} fill={`url(#${gradId})`} />
-                        )}
-                        {linePath && (
-                          <path
-                            d={linePath}
-                            fill="none"
-                            stroke={perfColor}
-                            strokeWidth="1.6"
-                            strokeLinecap="round"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                        )}
-                      </svg>
-
-                      {/* Luminous endpoint dot appearing cleanly on mini-card hover */}
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          left: "100%",
-                          top: `${lastYPct}%`,
-                          backgroundColor: `${perfColor}40`,
-                        }}
-                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex h-3 w-3 items-center justify-center rounded-full opacity-0 scale-75 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 group-hover:scale-100"
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{
-                            backgroundColor: isPositive ? "#b8ffd4" : "#ffd2b3",
-                          }}
-                        />
-                      </span>
-                    </motion.div>
-                </div>
-              </article>
-            );
-          })}
+          {filteredPositions.map((pos, posIdx) => (
+            <PositionTile
+              key={pos.id}
+              pos={pos}
+              series={seriesById.get(pos.id) ?? null}
+              range={chartRange}
+              animKey={`${data.key}-${effectiveEnvelope}-${pos.id}`}
+              weight={positionWeightsById.get(pos.id) ?? 0}
+              isWide={hasWideFirst && posIdx === 0}
+              isCompact={isSixMode || isScrollMode}
+              onSelect={onSelectPosition}
+            />
+          ))}
         </div>
         )}
       </div>
     </section>
+  );
+}
+
+function formatCursorTime(t: number, range: PositionChartRange): string {
+  const date = new Date(t);
+  if (range === "1d") {
+    return new Intl.DateTimeFormat("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Europe/Paris",
+    }).format(date);
+  }
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    ...(range === "1y" ? { year: "numeric" as const } : {}),
+  }).format(date);
+}
+
+interface PositionTileProps {
+  pos: PositionItem;
+  series: PositionChartSeries | null;
+  range: PositionChartRange;
+  animKey: string;
+  weight: number;
+  isWide: boolean;
+  isCompact: boolean;
+  onSelect?: (position: PositionItem) => void;
+}
+
+/**
+ * Tuile d'une position : valeur, variation sur la période et courbe qu'on parcourt au survol
+ * (valeur et variation suivent le curseur, la suite de la courbe passe en gris).
+ */
+function PositionTile({ pos, series, range, animKey, weight, isWide, isCompact, onSelect }: PositionTileProps) {
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 240, height: 56 });
+  const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+
+  useEffect(() => {
+    const el = chartRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
+      }
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Sans série (chargement, titre sans cotation) : la sparkline du moteur, sans dates.
+  const points = useMemo(
+    () =>
+      series?.points ??
+      pos.sparkline.map((value, idx) => ({ t: idx, value })),
+    [series, pos.sparkline]
+  );
+  const domain: [number, number] = series?.domain ?? [0, Math.max(points.length - 1, 1)];
+  const baseline = series?.baseline ?? points[0]?.value ?? pos.value;
+  const hasDates = series !== null;
+
+  const { width, height } = size;
+  const padTop = 6;
+  const padBottom = 4;
+  const values = points.map((p) => p.value);
+  const minVal = Math.min(...values, baseline);
+  const maxVal = Math.max(...values, baseline);
+  const span = Math.max(maxVal - minVal, maxVal * 0.002, 0.01);
+  const xOf = (t: number) => ((t - domain[0]) / Math.max(domain[1] - domain[0], 1)) * width;
+  const yOf = (v: number) => padTop + (1 - (v - minVal) / span) * (height - padTop - padBottom);
+
+  const coords = points.map((p) => ({ x: xOf(p.t), y: yOf(p.value) }));
+  const xs = useMemo(() => coords.map((c) => c.x), [coords]);
+  const scrub = useChartScrub(xs, width);
+  const activeIdx = scrub.activeIdx;
+
+  const draw = resampleByX(coords, TILE_MORPH_POINTS);
+  const linePath = buildSmoothPath(draw);
+  const areaPath = buildAreaPath(linePath, draw, height);
+
+  const lastValue = points[points.length - 1]?.value ?? pos.value;
+  const shownValue = activeIdx !== null ? points[activeIdx]?.value ?? lastValue : pos.value;
+  const changePct = baseline > 0 ? ((activeIdx !== null ? shownValue : lastValue) / baseline - 1) * 100 : 0;
+  const isPositive = changePct >= 0;
+  const perfColor = isPositive ? "#02d05c" : "#ff6908";
+  const accentColor = pos.accentColor || "#4566ff";
+  const cursorX = activeIdx !== null ? coords[activeIdx]?.x ?? null : null;
+  const focus = coords[activeIdx ?? coords.length - 1];
+  const caption =
+    activeIdx !== null && hasDates ? formatCursorTime(points[activeIdx].t, range) : RANGE_SUFFIX[range];
+
+  return (
+    <article
+      onClick={onSelect ? () => onSelect(pos) : undefined}
+      role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      aria-label={onSelect ? `Voir le détail de ${pos.name} (${pos.ticker})` : undefined}
+      onKeyDown={
+        onSelect
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(pos);
+              }
+            }
+          : undefined
+      }
+      className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
+        isWide ? "sm:col-span-2" : ""
+      } ${isCompact ? "gap-2 p-3" : "gap-2.5 p-4"} ${
+        onSelect ? "cursor-pointer active:scale-[0.99]" : ""
+      }`}
+    >
+      {/* Logo, nom, ticker et enveloppe ; poids dans le portefeuille à droite */}
+      <div className="flex shrink-0 items-start justify-between gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center">
+            <PositionBrandIcon
+              brandKey={pos.brandKey}
+              ticker={pos.ticker}
+              symbol={pos.symbol || pos.id.split("::")[0]}
+              name={pos.name}
+              accentColor={accentColor}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-medium leading-tight text-foreground">{pos.name}</p>
+            <p className="mt-0.5 truncate text-[12px] leading-tight text-subtle tabular-nums">
+              {pos.ticker} · {pos.envelopeLabel || pos.envelope}
+            </p>
+          </div>
+        </div>
+
+        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums">
+          <span>{weight} %</span>
+          <MiniProgressRing percentage={weight} color={accentColor} size={13} />
+        </span>
+      </div>
+
+      {/* Valeur et variation sur la période, mises à jour au survol */}
+      <div className="flex shrink-0 items-baseline justify-between gap-2">
+        <p
+          className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
+            isCompact ? "text-[19px]" : "text-[22px] sm:text-[24px]"
+          }`}
+        >
+          {formatEuro(shownValue)}
+        </p>
+        <span className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium leading-none tabular-nums">
+          <span className="inline-flex items-center gap-1" style={{ color: perfColor }}>
+            <TrendTriangle direction={isPositive ? "up" : "down"} className="h-[7px] w-[7px]" />
+            <span>{formatPercent(Math.abs(changePct), 1)}</span>
+          </span>
+          <span className="truncate font-normal text-subtle">· {caption}</span>
+        </span>
+      </div>
+
+      {/* Courbe : occupe la hauteur restante, se parcourt au survol */}
+      <div
+        ref={chartRef}
+        className={`relative w-full flex-1 ${isCompact ? "min-h-[28px]" : "min-h-[44px]"}`}
+      >
+        <motion.div key={animKey} {...CHART_SWEEP_CLIP} className="absolute inset-0">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={height}>
+                <stop offset="0%" stopColor={perfColor} stopOpacity={0.22} />
+                <stop offset="100%" stopColor={perfColor} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+
+            {/* Ouverture : clôture de la veille en 1 jour, début de période sinon */}
+            <ChartReferenceLine y={yOf(baseline)} x1={0} x2={width} opacity={0.2} />
+
+            <SplitPath
+              d={areaPath}
+              cursorX={cursorX}
+              width={width}
+              height={height}
+              fill={`url(#${gradId})`}
+              dimColor="transparent"
+              morph
+            />
+            <SplitPath
+              d={linePath}
+              cursorX={cursorX}
+              width={width}
+              height={height}
+              stroke={perfColor}
+              strokeWidth={1.75}
+              morph
+            />
+
+            {focus && (activeIdx !== null || range === "1d") && (
+              <ChartCursorDot x={focus.x} y={focus.y} color={perfColor} size="sm" />
+            )}
+
+            <rect
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              fill="transparent"
+              className="cursor-crosshair"
+              {...scrub.bind}
+            />
+          </svg>
+        </motion.div>
+      </div>
+    </article>
   );
 }

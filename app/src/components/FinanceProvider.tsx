@@ -32,7 +32,7 @@ import type {
   PortfolioNewsItem,
 } from "@/lib/financeTypes";
 import { mergeInvestmentsData, normalizeInvestmentsData } from "@/lib/cloudSync";
-import type { MarketQuote } from "@/lib/investmentCalculations";
+import type { MarketHistoryPoint, MarketQuote } from "@/lib/investmentCalculations";
 import { SEED_ACCOUNTS, SEED_INVESTMENTS_BY_MONTH, SEED_TRANSACTIONS, type SeedInvestmentsMonth } from "@/lib/seedData";
 import { formatSyncTime, getEffectiveExclusionRules } from "@/lib/settings";
 import {
@@ -86,6 +86,7 @@ interface FinanceContextValue {
   investmentsData: InvestmentsComputedData;
   investments: InvestmentsData;
   marketQuotes: Record<string, MarketQuote>;
+  marketHistories: Record<string, MarketHistoryPoint[]>;
   isLoadingMarket: boolean;
   marketError: string | null;
   portfolioNews: PortfolioNewsItem[];
@@ -746,6 +747,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         investmentsData,
         investments,
         marketQuotes,
+        marketHistories,
         isLoadingMarket,
         marketError,
         portfolioNews,
