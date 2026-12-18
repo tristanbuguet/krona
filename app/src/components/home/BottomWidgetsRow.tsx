@@ -128,8 +128,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
     >
       {/* 1. Abonnements */}
       <article className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6">
-        <div className="flex min-h-[32px] items-center justify-between gap-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-x-2.5 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-[230px] items-center gap-2.5">
             <h2 className="shrink-0 text-[17px] font-semibold tracking-tight text-foreground">
               Abonnements
             </h2>

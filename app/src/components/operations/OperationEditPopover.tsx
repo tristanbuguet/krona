@@ -65,6 +65,9 @@ export function OperationEditPopover({
   onClose,
   onSave,
 }: OperationEditPopoverProps) {
+  const canAutoFocus =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches === true;
   const [merchant, setMerchant] = useState("");
   const [categoryKey, setCategoryKey] = useState<CategoryKey>("courses");
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
@@ -276,7 +279,8 @@ export function OperationEditPopover({
               type="text"
               value={merchant}
               onChange={(e) => setMerchant(e.target.value)}
-              autoFocus
+              // Focus direct à la souris ; au doigt, il ferait monter le clavier par-dessus.
+              autoFocus={canAutoFocus}
               aria-label="Nom de l'opération"
               placeholder="Nom de l'opération"
               className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
@@ -353,6 +357,12 @@ export function OperationEditPopover({
                 );
               })}
             </div>
+
+            {/* Nom de la catégorie choisie : au toucher, il n'y a pas d'infobulle */}
+            <p className="-mt-0.5 text-[12px] text-muted-foreground">
+              Catégorie ·{" "}
+              <span className="font-medium text-foreground">{CATEGORIES[categoryKey].label}</span>
+            </p>
 
             {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
               <p className="text-[11px] leading-snug text-subtle">

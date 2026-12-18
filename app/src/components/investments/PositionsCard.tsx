@@ -134,17 +134,17 @@ export function PositionsCard({
   const scrollRowH = viewportH > 0 ? Math.max(120, (viewportH - GRID_GAP) / 2) : 150;
 
   const gridLayoutClass = isScrollMode
-    ? "grid grid-cols-1 gap-3 sm:grid-cols-2 auto-rows-[148px] lg:auto-rows-[var(--pos-row-h)]"
-    : "grid grid-cols-1 gap-3 sm:grid-cols-2 auto-rows-[148px] lg:h-full lg:auto-rows-auto lg:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))]";
+    ? "grid grid-cols-2 gap-2.5 auto-rows-[164px] sm:gap-3 sm:auto-rows-[148px] lg:auto-rows-[var(--pos-row-h)]"
+    : "grid grid-cols-2 gap-2.5 auto-rows-[164px] sm:gap-3 sm:auto-rows-[148px] lg:h-full lg:auto-rows-auto lg:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))]";
 
   return (
     <section
       aria-label="Mes positions"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7 lg:[contain:size]"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7 lg:[contain:size]"
     >
       {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1 min-w-0 flex-1">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[200px] space-y-1">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Mes positions
           </h2>
@@ -156,7 +156,7 @@ export function PositionsCard({
         </div>
 
         {/* Période des courbes, filtre d'enveloppe et ajout d'ordre */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
           <SegmentedControl
             options={POSITION_RANGE_OPTIONS}
             value={chartRange}
@@ -279,6 +279,7 @@ interface PositionTileProps {
  */
 function PositionTile({ pos, series, range, animKey, weight, isWide, snap = false, onSelect }: PositionTileProps) {
   const chartRef = useRef<HTMLDivElement>(null);
+  const pressXRef = useRef<number | null>(null);
   const [size, setSize] = useState({ width: 240, height: 56 });
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
@@ -341,7 +342,19 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
 
   return (
     <article
-      onClick={onSelect ? () => onSelect(pos) : undefined}
+      onPointerDownCapture={(e) => {
+        pressXRef.current = e.clientX;
+      }}
+      onClick={
+        onSelect
+          ? (e) => {
+              // Un glissé sur la courbe sert à la parcourir, pas à ouvrir le détail.
+              const start = pressXRef.current;
+              if (start !== null && Math.abs(e.clientX - start) > 8) return;
+              onSelect(pos);
+            }
+          : undefined
+      }
       role={onSelect ? "button" : undefined}
       tabIndex={onSelect ? 0 : undefined}
       aria-label={onSelect ? `Voir le détail de ${pos.name} (${pos.ticker})` : undefined}
@@ -356,8 +369,8 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
           : undefined
       }
       className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
-        isWide ? "sm:col-span-2" : ""
-      } gap-2.5 p-4 ${snap ? "snap-start" : ""} ${
+        isWide ? "col-span-2" : ""
+      } gap-2 p-3 sm:gap-2.5 sm:p-4 ${snap ? "snap-start" : ""} ${
         onSelect ? "cursor-pointer active:scale-[0.99]" : ""
       }`}
     >
@@ -374,24 +387,24 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-medium leading-tight text-foreground">{pos.name}</p>
+            <p className="truncate text-[13px] font-medium leading-tight text-foreground sm:text-[14px]">{pos.name}</p>
             <p className="mt-0.5 truncate text-[12px] leading-tight text-subtle tabular-nums">
               {pos.ticker} · {pos.envelopeLabel || pos.envelope}
             </p>
           </div>
         </div>
 
-        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums">
+        <span className="hidden shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums sm:flex">
           <span>{weight} %</span>
           <MiniProgressRing percentage={weight} color={accentColor} size={13} />
         </span>
       </div>
 
       {/* Valeur et variation sur la période, mises à jour au survol */}
-      <div className="flex shrink-0 items-baseline justify-between gap-2">
+      <div className="flex shrink-0 flex-col items-start gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
         <p
           className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-            "text-[22px] sm:text-[24px]"
+            "text-[19px] sm:text-[24px]"
           }`}
         >
           {formatEuro(shownValue)}

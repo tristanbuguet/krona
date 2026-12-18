@@ -156,7 +156,13 @@ export function CategoryBreakdownCard({
           Détail par catégorie
         </h2>
         <span className="text-[12px] font-medium text-muted-foreground">
-          {selectedCategory ? "Filtre actif" : "Variation à date · Cliquer pour filtrer"}
+          {selectedCategory ? (
+            "Filtre actif"
+          ) : (
+            <>
+              Variation à date<span className="hidden sm:inline"> · Cliquer pour filtrer</span>
+            </>
+          )}
         </span>
       </div>
 

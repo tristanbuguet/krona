@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useId, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { motion } from "framer-motion";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { nearestIndex } from "@/lib/chartScrub";
@@ -15,6 +22,29 @@ import { nearestIndex } from "@/lib/chartScrub";
 export const CHART_DIM_COLOR = "#3a3a3f";
 export const CHART_LABEL_COLOR = "#858589";
 export const CHART_GRID_COLOR = "#2a2a2e";
+
+/**
+ * Largeur réelle d'un conteneur de graphique : le viewBox suit l'écran, pour que les textes
+ * des axes gardent leur taille sur téléphone au lieu d'être réduits avec le dessin.
+ */
+export function useChartWidth<T extends HTMLElement = HTMLDivElement>(fallback = 620) {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 0) setWidth(next);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
 
 /**
  * Suit la position du pointeur sur une zone de survol SVG et renvoie l'index du point le plus

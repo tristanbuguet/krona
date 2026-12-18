@@ -1,5 +1,6 @@
 import { TopNavbar } from "@/components/wireframe/TopNavbar";
 import { ScrollContainer } from "@/components/wireframe/ScrollContainer";
+import { BottomTabBar } from "@/components/wireframe/BottomTabBar";
 import { PeriodProvider } from "@/components/PeriodProvider";
 import { SettingsProvider } from "@/components/SettingsProvider";
 import { FinanceProvider } from "@/components/FinanceProvider";
@@ -21,6 +22,7 @@ export default function AppShellLayout({
                 {children}
               </main>
             </ScrollContainer>
+            <BottomTabBar />
           </div>
         </FinanceProvider>
       </SettingsProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import {
   FadeIn,
   SkeletonKpiCard,
@@ -53,7 +54,7 @@ function resolveAssetClassFromPosition(raw: string): InvestmentAssetClass {
 function InvestmentsSkeleton() {
   return (
     <SkeletonPulse label="Chargement du portefeuille" className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`${KPI_ROW_CLASS} xl:grid-cols-4`}>
         {Array.from({ length: 4 }).map((_, idx) => (
           <SkeletonKpiCard key={idx} />
         ))}

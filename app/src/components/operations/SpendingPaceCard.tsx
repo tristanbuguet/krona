@@ -121,7 +121,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
   return (
     <section
       aria-label="Rythme de dépenses"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
     >
       <div className="space-y-1">
         <h2 className="text-[17px] font-semibold tracking-tight text-foreground">

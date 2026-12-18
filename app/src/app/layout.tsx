@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -37,6 +37,12 @@ const recoleta = localFont({
 export const metadata: Metadata = {
   title: "krona | Vue d'ensemble",
   description: "Gestion patrimoniale, cashflow, dépenses et investissements.",
+};
+
+export const viewport: Viewport = {
+  // Contenu sous l'encoche et la barre d'accueil de l'iPhone, compensé par safe-area-inset.
+  viewportFit: "cover",
+  themeColor: "#101010",
 };
 
 export default function RootLayout({

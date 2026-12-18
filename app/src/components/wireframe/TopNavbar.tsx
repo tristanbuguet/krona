@@ -4,14 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  LayoutGrid,
-  ArrowLeftRight,
-  TrendingUp,
-  ChevronDown,
-  Calendar,
-  Settings,
-} from "lucide-react";
+import { ChevronDown, Calendar, Landmark, Settings } from "lucide-react";
+import { NAV_ITEMS, isNavItemActive } from "./navItems";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
@@ -49,12 +43,6 @@ function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
     </svg>
   );
 }
-
-const NAV_ITEMS = [
-  { label: "Home", href: "/", icon: LayoutGrid },
-  { label: "Opérations", href: "/operations", icon: ArrowLeftRight },
-  { label: "Investissements", href: "/investments", icon: TrendingUp },
-] as const;
 
 export function TopNavbar() {
   const pathname = usePathname();
@@ -114,7 +102,7 @@ export function TopNavbar() {
   return (
     <>
       <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background">
-        <div className="mx-auto flex h-[72px] w-full max-w-[1920px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
           <div className="flex items-center gap-6 sm:gap-9">
             <Link
@@ -127,29 +115,30 @@ export function TopNavbar() {
               </span>
             </Link>
 
+            {/* Sur téléphone, les onglets passent dans la barre du bas (BottomTabBar) */}
             <nav
               aria-label="Navigation principale"
-              className="flex items-center gap-1.5 sm:gap-2"
+              className="hidden items-center gap-2 md:flex"
             >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const isActive =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(item.href);
+                const isActive = isNavItemActive(item.href, pathname);
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2 rounded-[8px] px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-colors duration-200 ${
+                    aria-label={item.label}
+                    title={item.label}
+                    className={`flex items-center gap-2 rounded-[8px] px-3 py-2.5 text-sm font-medium lg:px-3.5 transition-colors duration-200 ${
                       isActive
                         ? "bg-control text-foreground"
                         : "text-[#a2a2a4] hover:bg-control hover:text-foreground"
                     }`}
                   >
                     <Icon className="h-4 w-4 stroke-[1.75]" />
-                    <span>{item.label}</span>
+                    {/* Tablette : icônes seules, pour laisser la place au mois et à la banque */}
+                    <span className="hidden lg:inline">{item.label}</span>
                   </Link>
                 );
               })}
@@ -157,7 +146,7 @@ export function TopNavbar() {
           </div>
 
           {/* Right group: Period Selector + Bank sync pill */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
             {/* Period Selector */}
             <div className="relative" ref={dropdownRef}>
               <button
@@ -214,7 +203,43 @@ export function TopNavbar() {
             </div>
 
             {/* Bank Sync Pill + Anchored Pop-in */}
-            <div className="relative hidden sm:block">
+            <div className="relative">
+              {/* Téléphone : bouton carré, pastille d'état dans le coin */}
+              <button
+                type="button"
+                disabled={!settings.bankConnected && isSyncingBank}
+                aria-label={
+                  settings.bankConnected
+                    ? `${bankSession?.aspspName || "BoursoBank"} · ${isSyncingBank ? "Synchro…" : settings.bankLastSyncTime}`
+                    : "Connecter BoursoBank"
+                }
+                aria-expanded={settings.bankConnected ? bankMenuOpen : undefined}
+                data-bank-status-pill="true"
+                onClick={() => {
+                  if (!settings.bankConnected) {
+                    void connectBank();
+                    return;
+                  }
+                  setMonthMenuOpen(false);
+                  setBankMenuOpen((prev) => !prev);
+                }}
+                className="relative flex h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 active:scale-[0.96] cursor-pointer sm:hidden"
+              >
+                <Landmark className="h-4 w-4 stroke-[1.75]" />
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-[6px] top-[6px] h-[7px] w-[7px] rounded-full ring-2 ring-control ${
+                    !settings.bankConnected
+                      ? "bg-[#5a5a60]"
+                      : bankSyncError
+                        ? "bg-negative"
+                        : bankSyncWarnings.length > 0
+                          ? "bg-amber-400"
+                          : "bg-positive"
+                  } ${isSyncingBank || isLoading ? "animate-pulse" : ""}`}
+                />
+              </button>
+
               {settings.bankConnected ? (
                 <button
                   type="button"
@@ -224,7 +249,7 @@ export function TopNavbar() {
                     setMonthMenuOpen(false);
                     setBankMenuOpen((prev) => !prev);
                   }}
-                  className="flex items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
+                  className="hidden items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer sm:flex"
                 >
                   <span
                     aria-hidden="true"
@@ -246,7 +271,7 @@ export function TopNavbar() {
                   type="button"
                   disabled={isSyncingBank}
                   onClick={() => void connectBank()}
-                  className="flex items-center gap-2 rounded-[8px] bg-foreground px-3.5 py-2 text-[13px] font-medium text-background transition-opacity duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  className="hidden items-center gap-2 rounded-[8px] bg-foreground px-3.5 py-2 text-[13px] font-medium text-background transition-opacity duration-200 hover:opacity-90 active:scale-[0.98] disabled:opacity-60 cursor-pointer sm:flex"
                 >
                   <span
                     aria-hidden="true"

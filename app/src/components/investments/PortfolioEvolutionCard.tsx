@@ -150,13 +150,14 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
   const cursorX = hoveredIdx !== null ? valCoords[hoveredIdx]?.x ?? null : null;
   const focusIdx = hoveredIdx ?? points.length - 1;
-  // Libellés de l'axe des x : au plus 7, en évitant celui que le curseur recouvre.
-  const labelStep = Math.max(1, Math.ceil(points.length / 7));
+  // Libellés de l'axe des x : autant que la largeur le permet (7 au plus), sans chevauchement.
+  const maxLabels = Math.max(3, Math.min(7, Math.floor(plotW / 52)));
+  const labelStep = Math.max(1, Math.ceil(points.length / maxLabels));
 
   return (
     <section
       aria-label="Évolution du portefeuille"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
@@ -324,7 +325,8 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
           {points.map((pt, idx) => {
             const isHovered = hoveredIdx === idx;
-            const isRegular = idx % labelStep === 0 || idx === points.length - 1;
+            // Compté depuis la fin : le dernier point (aujourd'hui) a toujours son libellé.
+            const isRegular = (points.length - 1 - idx) % labelStep === 0;
             const isCovered =
               hoveredIdx !== null && !isHovered && Math.abs(idx - hoveredIdx) < labelStep;
             if ((!isRegular && !isHovered) || isCovered) return null;

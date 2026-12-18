@@ -149,7 +149,13 @@ export function TopMerchantsCard({
           Top commerçants
         </h2>
         <span className="text-[12px] font-medium text-muted-foreground">
-          {hasActiveMerchant ? "Filtre actif" : "Top 6 · Cliquer pour filtrer"}
+          {hasActiveMerchant ? (
+            "Filtre actif"
+          ) : (
+            <>
+              Top 6<span className="hidden sm:inline"> · Cliquer pour filtrer</span>
+            </>
+          )}
         </span>
       </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -74,7 +75,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
   return (
     <section
       aria-label="Indicateurs financiers clés"
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      className={`${KPI_ROW_CLASS} xl:grid-cols-4`}
     >
       {/* 1. Patrimoine net */}
       <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">

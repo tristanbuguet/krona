@@ -131,3 +131,12 @@ input[type="number"] {
 .krona-slider:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.1);
 }
+
+/* Écrans tactiles : iOS zoome sur un champ dont le texte fait moins de 16 px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

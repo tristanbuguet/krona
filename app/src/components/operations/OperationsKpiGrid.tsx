@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import { useId, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -177,7 +178,7 @@ export function OperationsKpiGrid({
   return (
     <section
       aria-label="Indicateurs mensuels des opérations"
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+      className={`${KPI_ROW_CLASS}`}
     >
       {/* 1. Revenus */}
       <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">

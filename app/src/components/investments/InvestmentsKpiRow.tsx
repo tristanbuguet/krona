@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import { useId, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Landmark, TrendingUp, TrendingDown, Layers, Activity } from "lucide-react";
@@ -86,7 +87,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
   return (
     <section
       aria-label="Indicateurs clés d'investissement"
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      className={`${KPI_ROW_CLASS} xl:grid-cols-4`}
     >
       {/* 1. Patrimoine investi */}
       <article

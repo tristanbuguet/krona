@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import { useFinance } from "@/components/FinanceProvider";
 import { KpiCardsRow } from "./KpiCardsRow";
 import { CashflowCard } from "./CashflowCard";
@@ -19,7 +20,7 @@ import {
 function HomeSkeleton() {
   return (
     <SkeletonPulse label="Chargement du tableau de bord" className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`${KPI_ROW_CLASS} xl:grid-cols-4`}>
         {Array.from({ length: 4 }).map((_, idx) => (
           <SkeletonKpiCard key={idx} />
         ))}

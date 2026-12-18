@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_ROW_CLASS } from "@/lib/responsive";
 import {
   CARD_MIN_H,
   FadeIn,
@@ -40,7 +41,7 @@ function OperationsSkeleton() {
       className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start"
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className={KPI_ROW_CLASS}>
           {Array.from({ length: 4 }).map((_, idx) => (
             <SkeletonKpiCard key={idx} />
           ))}

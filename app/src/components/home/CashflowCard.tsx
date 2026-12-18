@@ -9,7 +9,7 @@ import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { CHART_DIM_COLOR, ChartCursorDot, SplitPath } from "@/components/ui/ChartScrub";
+import { CHART_DIM_COLOR, ChartCursorDot, SplitPath, useChartWidth } from "@/components/ui/ChartScrub";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useFinance } from "@/components/FinanceProvider";
 
@@ -36,7 +36,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
   const hasSeriesData =
     series.length > 0 &&
     series.some((pt) => pt.revenus > 0 || pt.depenses > 0 || pt.net !== 0);
-  const chartW = 620;
+  const { ref: chartRef, width: chartW } = useChartWidth();
   const chartH = 220;
   const padLeft = 50;
   const padRight = 14;
@@ -60,8 +60,11 @@ export function CashflowCard({ data }: CashflowCardProps) {
   const zeroY = getY(0);
 
   const slotW = plotW / Math.max(series.length, 1);
-  const barWidth = range === "6m" ? 18 : 10;
+  // Barres à la largeur disponible : deux barres et leur écart tiennent dans 70 % d'un mois.
   const barGap = range === "6m" ? 6 : 3;
+  const barWidth = Math.max(3, Math.min(range === "6m" ? 18 : 10, (slotW * 0.7 - barGap) / 2));
+
+  const labelEvery = slotW < 34 ? 2 : 1;
 
   const netLinePoints = series.map((pt, idx) => ({
     x: padLeft + slotW * idx + slotW / 2,
@@ -82,7 +85,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
   return (
     <section
       aria-label="Graphique Cashflow"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -145,7 +148,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
       </div>
 
       {/* SVG Paired Bar + Net Cashflow Curve */}
-      <div className="relative flex-1 w-full min-h-[210px]">
+      <div ref={chartRef} className="relative w-full flex-1 sm:min-h-[210px]">
         {!hasSeriesData && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span className="rounded-[8px] border border-line bg-surface-raised/90 px-3.5 py-2 text-[13px] text-subtle">
@@ -268,7 +271,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   key={`rev-${animKey}-${pt.month}`}
                   x={revX}
                   width={barWidth}
-                  rx={range === "6m" ? 5 : 3}
+                  rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
                   initial={{ y: zeroY, height: 0, fill: "#3567ff" }}
                   animate={{
                     fill: dimmed ? DIM_BAR_COLOR : "#3567ff",
@@ -287,7 +290,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   key={`dep-${animKey}-${pt.month}`}
                   x={depX}
                   width={barWidth}
-                  rx={range === "6m" ? 5 : 3}
+                  rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
                   initial={{ y: zeroY, height: 0, fill: "#ff6908" }}
                   animate={{
                     fill: dimmed ? DIM_BAR_COLOR : "#ff6908",
@@ -301,7 +304,10 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   }}
                 />
 
-                {/* Month label */}
+                {/* Libellé du mois : un sur deux quand la place manque (1 an sur téléphone) */}
+                {(isHovered ||
+                  ((series.length - 1 - idx) % labelEvery === 0 &&
+                    !(labelEvery > 1 && hoveredIdx !== null && Math.abs(idx - hoveredIdx) < labelEvery))) && (
                 <text
                   x={centerX}
                   y={chartH - 6}
@@ -312,6 +318,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                 >
                   {pt.month}
                 </text>
+                )}
               </g>
             );
           })}

@@ -36,11 +36,11 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   return (
     <section
       aria-label="Principales catégories"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1 min-w-0 flex-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[220px] space-y-1">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Principales catégories
           </h2>
