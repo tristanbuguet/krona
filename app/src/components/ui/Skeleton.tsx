@@ -13,6 +13,7 @@ export const CARD_MIN_H = {
   widget: "min-h-[300px] lg:min-h-[348px]",
   merchants: "min-h-[273px]",
   categories: "min-h-[365px]",
+  pace: "min-h-[454px]",
 } as const;
 
 const CARD = "rounded-[18px] border border-line bg-surface";
@@ -75,10 +76,20 @@ export function SkeletonBarsCard({ bars = 6 }: { bars?: number }) {
 }
 
 /** Courbe (évolution du portefeuille). */
-export function SkeletonLineCard() {
+export function SkeletonLineCard({
+  minH = CARD_MIN_H.chart,
+  withControl = true,
+}: { minH?: string; withControl?: boolean } = {}) {
   return (
-    <SkeletonCard className={`gap-5 p-6 sm:p-7 ${CARD_MIN_H.chart}`}>
-      <SkeletonHeader control="w-44" />
+    <SkeletonCard className={`gap-5 p-6 sm:p-7 ${minH}`}>
+      {withControl ? (
+        <SkeletonHeader control="w-44" />
+      ) : (
+        <div className="space-y-2">
+          <SkeletonBlock className="h-5 w-40" />
+          <SkeletonBlock className="h-4 w-56 bg-control/70" />
+        </div>
+      )}
       <SkeletonBlock className="h-10 w-40" />
       <SkeletonBlock className="flex-1 w-full rounded-[12px] bg-control/50" />
     </SkeletonCard>

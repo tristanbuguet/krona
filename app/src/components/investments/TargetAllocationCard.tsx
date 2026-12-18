@@ -55,7 +55,7 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
       aria-label="Allocation cible"
       className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
-      <div className="flex min-h-[32px] items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             Allocation cible
@@ -68,9 +68,9 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
           <button
             type="button"
             onClick={() => setEditorOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-control px-2.5 text-[12px] font-medium text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer"
+            className="flex h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] bg-control px-3 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 stroke-[1.75]" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground stroke-[1.75]" />
             {hasTargets ? "Ajuster" : "Définir"}
           </button>
         )}
