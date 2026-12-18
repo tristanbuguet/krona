@@ -7,8 +7,8 @@ import { nearestIndex } from "@/lib/chartScrub";
 
 /**
  * Briques communes des courbes de Krona, sur le modèle de Trade Republic : un curseur qu'on
- * promène à la souris ou au doigt, la partie de la courbe après le curseur grisée, un point
- * lumineux et la date au-dessus. Chaque carte garde ses données et ses couleurs.
+ * promène à la souris ou au doigt, la partie de la courbe après le curseur grisée et un point
+ * lumineux. Pas d'étiquette au-dessus : la date se lit sur l'axe et dans le chiffre de la carte. Chaque carte garde ses données et ses couleurs.
  */
 
 /** Gris de la partie de courbe située après le curseur. */
@@ -72,6 +72,8 @@ interface SplitPathProps {
   dimColor?: string;
   /** Passe d'un tracé à l'autre en douceur (même nombre de points requis, voir resampleByX). */
   morph?: boolean;
+  /** Épaisseur constante quand le SVG est étiré (preserveAspectRatio="none"). */
+  nonScalingStroke?: boolean;
 }
 
 /** Courbe (ou aire) coupée au curseur : couleur avant, gris après. */
@@ -87,6 +89,7 @@ export function SplitPath({
   dashArray,
   dimColor = CHART_DIM_COLOR,
   morph = false,
+  nonScalingStroke = false,
 }: SplitPathProps) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const splitX = cursorX ?? width + 20;
@@ -98,6 +101,7 @@ export function SplitPath({
     strokeDasharray: dashArray,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
+    vectorEffect: nonScalingStroke ? ("non-scaling-stroke" as const) : undefined,
   };
   const renderPath = (color: string, opacity: number) =>
     morph ? (
@@ -154,39 +158,6 @@ export function ChartCursorDot({
       <circle cx={x} cy={y} r={halo} fill={color} fillOpacity={0.28} />
       <circle cx={x} cy={y} r={core} fill="#f5f5f5" stroke="#121214" strokeWidth={1.5} />
     </g>
-  );
-}
-
-/** Date au-dessus du curseur, maintenue dans la largeur du graphique. */
-export function ChartCursorLabel({
-  x,
-  y,
-  text,
-  minX,
-  maxX,
-}: {
-  x: number;
-  y: number;
-  text: string;
-  minX: number;
-  maxX: number;
-}) {
-  // Largeur estimée du texte (11 px, chiffres tabulaires) pour ne pas déborder.
-  const half = (text.length * 6.2) / 2;
-  const cx = Math.min(Math.max(x, minX + half), maxX - half);
-  return (
-    <text
-      x={cx}
-      y={y}
-      textAnchor="middle"
-      fill={CHART_LABEL_COLOR}
-      fontSize="11"
-      fontWeight="500"
-      className="tabular-nums"
-      pointerEvents="none"
-    >
-      {text}
-    </text>
   );
 }
 

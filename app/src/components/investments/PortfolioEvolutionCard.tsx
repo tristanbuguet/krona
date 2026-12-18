@@ -10,7 +10,6 @@ import { buildAreaPath, resampleByX } from "@/lib/chartScrub";
 import {
   CHART_LABEL_COLOR,
   ChartCursorDot,
-  ChartCursorLabel,
   ChartReferenceLine,
   ChartYGrid,
   SplitPath,
@@ -87,7 +86,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   const chartH = chartSize.height;
   const padLeft = 52;
   const padRight = 14;
-  const padTop = 26;
+  const padTop = 14;
   const padBottom = 28;
   const plotW = Math.max(chartW - padLeft - padRight, 40);
   const plotH = Math.max(chartH - padTop - padBottom, 40);
@@ -322,16 +321,6 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
             )}
           </g>
 
-          {/* Date au-dessus du curseur */}
-          {activePoint && cursorX !== null && (
-            <ChartCursorLabel
-              x={cursorX}
-              y={11}
-              text={activePoint.fullLabel}
-              minX={padLeft}
-              maxX={chartW - padRight}
-            />
-          )}
 
           {points.map((pt, idx) => {
             const isHovered = hoveredIdx === idx;

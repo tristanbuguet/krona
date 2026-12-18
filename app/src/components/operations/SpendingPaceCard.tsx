@@ -9,7 +9,6 @@ import { buildAreaPath } from "@/lib/chartScrub";
 import {
   CHART_LABEL_COLOR,
   ChartCursorDot,
-  ChartCursorLabel,
   ChartReferenceLine,
   ChartYGrid,
   SplitPath,
@@ -27,7 +26,7 @@ interface SpendingPaceCardProps {
 const CHART_H = 220;
 const PAD_LEFT = 52;
 const PAD_RIGHT = 14;
-const PAD_TOP = 26;
+const PAD_TOP = 14;
 const PAD_BOTTOM = 28;
 
 const SPEND_COLOR = "#ff6908";
@@ -265,16 +264,6 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
             )}
           </g>
 
-          {/* Date au-dessus du curseur */}
-          {hoveredDay !== null && cursorX !== null && (
-            <ChartCursorLabel
-              x={cursorX}
-              y={11}
-              text={`${hoveredDay} ${currentMonthName}`}
-              minX={PAD_LEFT}
-              maxX={chartW - PAD_RIGHT}
-            />
-          )}
 
           {xTicks.map((day) => {
             const isHovered = hoveredDay === day;

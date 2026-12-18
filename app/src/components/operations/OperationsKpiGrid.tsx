@@ -14,6 +14,7 @@ import {
   formatPercent,
   roundPercentagesTo100,
 } from "@/lib/format";
+import { SplitPath } from "@/components/ui/ChartScrub";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import { aggregateCashflow } from "@/lib/cashflowRules";
 import { isIncomeCategory } from "@/lib/categories";
@@ -387,6 +388,7 @@ export function OperationsKpiGrid({
                   <div
                     key={week.label}
                     onMouseEnter={() => setHoveredWeekIdx(idx)}
+                    onPointerDown={() => setHoveredWeekIdx(idx)}
                     className="relative flex h-full flex-1 cursor-pointer items-end overflow-hidden rounded-[5px]"
                   >
                     <div
@@ -512,10 +514,13 @@ export function OperationsKpiGrid({
                     dayItem.amount > 0 ? Math.max(6, Math.round(6 + softRatio * 26)) : 4;
                   const aboveAvg = dayItem.amount > 0 && dayItem.amount >= avgDailySeries;
                   const isHovered = hoveredDayIdx === idx;
+                  // Comme sur les courbes : les jours après le curseur passent au second plan.
+                  const isAfter = hoveredDayIdx !== null && idx > hoveredDayIdx;
                   return (
                     <div
                       key={dayItem.dateIso}
                       onMouseEnter={() => setHoveredDayIdx(idx)}
+                      onPointerDown={() => setHoveredDayIdx(idx)}
                       className="flex h-full flex-1 cursor-pointer items-end justify-center"
                     >
                       <span
@@ -526,7 +531,9 @@ export function OperationsKpiGrid({
                         className={`w-full origin-bottom rounded-[2px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
                           isHovered
                             ? "bg-[#6b8aff]"
-                            : aboveAvg
+                            : isAfter
+                              ? "bg-[#232326]"
+                              : aboveAvg
                               ? "bg-[#3567ff]"
                               : "bg-[#303033] group-hover:bg-[#3f3f45]"
                         }`}
@@ -665,18 +672,23 @@ export function OperationsKpiGrid({
                     </linearGradient>
                   </defs>
                   {cfPoints.length > 1 && (
-                    <path
+                    <SplitPath
                       d={`${cfPath} L ${lastCfPoint.x.toFixed(2)} ${sparkHeight} L ${cfPoints[0].x.toFixed(2)} ${sparkHeight} Z`}
+                      cursorX={activeCfPoint ? activeCfPoint.x : null}
+                      width={100}
+                      height={sparkHeight}
                       fill={`url(#${cashflowGradId})`}
+                      dimColor="transparent"
                     />
                   )}
-                  <path
+                  <SplitPath
                     d={cfPath}
-                    fill="none"
+                    cursorX={activeCfPoint ? activeCfPoint.x : null}
+                    width={100}
+                    height={sparkHeight}
                     stroke={cashflowAccent}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
+                    strokeWidth={2}
+                    nonScalingStroke
                   />
                 </svg>
 
@@ -708,6 +720,7 @@ export function OperationsKpiGrid({
                   <div
                     key={pt.label}
                     onMouseEnter={() => setHoveredCashflowIdx(idx)}
+                    onPointerDown={() => setHoveredCashflowIdx(idx)}
                     className="h-full w-full cursor-crosshair"
                   />
                 ))}

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Landmark, TrendingUp, TrendingDown, Layers, Activity } from "lucide-react";
 import { formatEuro, formatPercent } from "@/lib/format";
+import { SplitPath } from "@/components/ui/ChartScrub";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
 import { CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
@@ -183,6 +184,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                     <div
                       key={seg.id}
                       onMouseEnter={() => setHoveredEnvelope(seg.id)}
+                    onPointerDown={() => setHoveredEnvelope(seg.id)}
                       style={{
                         flex: `${Math.max(seg.amount, 1)} 1 0%`,
                         backgroundColor: seg.color,
@@ -308,10 +310,13 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                 const isRecent = idx >= plusValueLatente.history.length - 6;
                 const isHovered = hoveredGainIdx === idx;
                 const isNegative = pt.value < 0;
+                // Comme sur les courbes : les mois après le curseur passent au second plan.
+                const isAfter = hoveredGainIdx !== null && idx > hoveredGainIdx;
                 return (
                   <div
                     key={pt.month}
                     onMouseEnter={() => setHoveredGainIdx(idx)}
+                    onPointerDown={() => setHoveredGainIdx(idx)}
                     className="flex h-full flex-1 cursor-pointer items-end justify-center"
                   >
                     <span
@@ -320,7 +325,9 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                         transitionDelay: `${idx * 6}ms`,
                       }}
                       className={`w-full origin-bottom rounded-[2px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
-                        isNegative
+                        isAfter
+                          ? "bg-[#232326]"
+                          : isNegative
                           ? isHovered
                             ? "bg-[#ff8533]"
                             : "bg-negative"
@@ -522,18 +529,23 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                     </linearGradient>
                   </defs>
                   {perfPoints.length > 1 && (
-                    <path
+                    <SplitPath
                       d={`${perfPath} L ${lastPerfPoint.x.toFixed(2)} ${sparkHeight} L ${perfPoints[0].x.toFixed(2)} ${sparkHeight} Z`}
+                      cursorX={hoveredPerfIdx !== null ? perfPoints[hoveredPerfIdx]?.x ?? null : null}
+                      width={100}
+                      height={sparkHeight}
                       fill={`url(#${perfGradId})`}
+                      dimColor="transparent"
                     />
                   )}
-                  <path
+                  <SplitPath
                     d={perfPath}
-                    fill="none"
+                    cursorX={hoveredPerfIdx !== null ? perfPoints[hoveredPerfIdx]?.x ?? null : null}
+                    width={100}
+                    height={sparkHeight}
                     stroke={perfAccent}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
+                    strokeWidth={2}
+                    nonScalingStroke
                   />
                 </svg>
 
@@ -565,6 +577,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                   <div
                     key={pt.dateLabel}
                     onMouseEnter={() => setHoveredPerfIdx(idx)}
+                    onPointerDown={() => setHoveredPerfIdx(idx)}
                     className="h-full w-full cursor-crosshair"
                   />
                 ))}
