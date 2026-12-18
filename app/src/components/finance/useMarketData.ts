@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MarketHistoryPoint, MarketQuote } from "@/lib/investmentCalculations";
 import type { InvestmentOrder } from "@/lib/types";
+
+/** Rafraîchissement silencieux : toutes les minutes en séance, toutes les 10 minutes sinon. */
+const LIVE_REFRESH_OPEN_MS = 60_000;
+const LIVE_REFRESH_CLOSED_MS = 600_000;
+
+export interface IntradayMarketData {
+  histories: Record<string, MarketHistoryPoint[]>;
+  fetchedAt: number;
+}
 
 /**
  * Cours et historiques de marché des positions réelles (1 an, plus l'historique complet
  * si le premier ordre a plus d'un an). Rechargés dès que la liste des titres change.
+ * Ensuite, les cours et la séance du jour se mettent à jour en silence, sans indicateur de
+ * chargement, tant que l'onglet est visible (et dès qu'on y revient).
  */
 export function useMarketData({
   orders,
@@ -21,6 +32,8 @@ export function useMarketData({
   const [marketHistories, setMarketHistories] = useState<Record<string, MarketHistoryPoint[]>>({});
   const [isLoadingMarket, setIsLoadingMarket] = useState(false);
   const [marketError, setMarketError] = useState<string | null>(null);
+  const [intraday, setIntraday] = useState<IntradayMarketData | null>(null);
+  const lastLiveRef = useRef(0);
 
   const activeSymbolsKey = useMemo(() => {
     const syms = Array.from(
@@ -45,6 +58,7 @@ export function useMarketData({
     if (isDemoMode || !activeSymbolsKey) {
       setMarketQuotes({});
       setMarketHistories({});
+      setIntraday(null);
       setMarketError(null);
       return;
     }
@@ -127,5 +141,61 @@ export function useMarketData({
     void refreshMarketData();
   }, [isInitialLoading, refreshMarketData]);
 
-  return { marketQuotes, marketHistories, isLoadingMarket, marketError, refreshMarketData };
+  // Cours en direct : requête 1 jour (cours, clôture de la veille, séance en 5 min).
+  const refreshLive = useCallback(async () => {
+    if (isDemoMode || !activeSymbolsKey) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    lastLiveRef.current = Date.now();
+    try {
+      const res = await fetch("/api/market/portfolio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbols: activeSymbolsKey.split(","), range: "1d" }),
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        quotes?: Record<string, MarketQuote>;
+        histories?: Record<string, MarketHistoryPoint[]>;
+      };
+      const liveQuotes = json.quotes ?? {};
+      if (Object.keys(liveQuotes).length > 0) {
+        setMarketQuotes((prev) => ({ ...prev, ...liveQuotes }));
+      }
+      setIntraday({ histories: json.histories ?? {}, fetchedAt: Date.now() });
+    } catch {
+      // Hors ligne : on garde les derniers cours, la prochaine tentative suivra.
+    }
+  }, [isDemoMode, activeSymbolsKey]);
+
+  const isMarketOpen = useMemo(
+    () => Object.values(marketQuotes).some((q) => q.marketState === "REGULAR"),
+    [marketQuotes]
+  );
+
+  useEffect(() => {
+    // Après le chargement complet, pour que ses cours n'écrasent pas des cours plus récents.
+    if (isInitialLoading || isLoadingMarket || isDemoMode || !activeSymbolsKey) return;
+    const interval = isMarketOpen ? LIVE_REFRESH_OPEN_MS : LIVE_REFRESH_CLOSED_MS;
+    if (Date.now() - lastLiveRef.current > interval) void refreshLive();
+    const timer = window.setInterval(() => void refreshLive(), interval);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastLiveRef.current > 30_000) {
+        void refreshLive();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [isInitialLoading, isLoadingMarket, isDemoMode, activeSymbolsKey, isMarketOpen, refreshLive]);
+
+  return {
+    marketQuotes,
+    marketHistories,
+    intraday,
+    isLoadingMarket,
+    marketError,
+    refreshMarketData,
+  };
 }

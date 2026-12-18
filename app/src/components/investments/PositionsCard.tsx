@@ -97,25 +97,50 @@ export function PositionsCard({
   );
 
 
-  // Grille adaptée au nombre de positions, sans trou : 2 colonnes, et quand le nombre est
-  // impair la plus grosse position prend toute la largeur. Jusqu'à 6, la grille remplit la
-  // hauteur de la carte (3 rangées au plus) ; au-delà, rangées fixes et défilement.
+  // Grille sans trou : 2 colonnes, et quand le nombre est impair la plus grosse position
+  // prend toute la largeur. Jusqu'à 4, les tuiles remplissent la carte. Au-delà, elles gardent
+  // la taille qu'elles ont à 4 (2 rangées visibles) et la carte défile rangée par rangée.
   const count = filteredPositions.length;
-  const isScrollMode = count > 6;
+  const isScrollMode = count > 4;
   const hasWideFirst = count % 2 === 1;
   const rowCount = Math.max(1, Math.ceil(count / 2));
-  const isSixMode = !isScrollMode && rowCount >= 3;
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [viewportH, setViewportH] = useState(0);
+  const [canScrollMore, setCanScrollMore] = useState(false);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      setViewportH(el.clientHeight);
+      setCanScrollMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    if (typeof ResizeObserver === "undefined") {
+      return () => el.removeEventListener("scroll", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [count]);
+
+  const GRID_GAP = 12;
+  // Hauteur d'une rangée quand la carte défile : la moitié de la zone visible.
+  const scrollRowH = viewportH > 0 ? Math.max(120, (viewportH - GRID_GAP) / 2) : 150;
 
   const gridLayoutClass = isScrollMode
-    ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:auto-rows-[132px]"
-    : `grid grid-cols-1 sm:grid-cols-2 sm:h-full sm:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))] ${
-        isSixMode ? "gap-2.5" : "gap-3"
-      }`;
+    ? "grid grid-cols-1 gap-3 sm:grid-cols-2 auto-rows-[148px] lg:auto-rows-[var(--pos-row-h)]"
+    : "grid grid-cols-1 gap-3 sm:grid-cols-2 auto-rows-[148px] lg:h-full lg:auto-rows-auto lg:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))]";
 
   return (
     <section
       aria-label="Mes positions"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-6 sm:p-7 lg:[contain:size]"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
@@ -159,10 +184,17 @@ export function PositionsCard({
         </div>
       </div>
 
-      {/* Grille adaptative : 1 à 6 positions en pleine hauteur, au-delà défilement */}
+      {/* Grille : 1 à 4 positions en pleine hauteur, au-delà défilement rangée par rangée */}
       <div
-        className={`min-h-0 flex-1 ${
-          isScrollMode ? "overflow-y-auto scrollbar-none" : ""
+        ref={scrollRef}
+        className={`relative min-h-0 flex-1 ${
+          isScrollMode
+            ? "lg:snap-y lg:snap-mandatory lg:overflow-y-auto lg:overscroll-contain scrollbar-none"
+            : ""
+        } ${
+          isScrollMode && canScrollMore
+            ? "lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]"
+            : ""
         }`}
       >
         {filteredPositions.length === 0 ? (
@@ -188,7 +220,10 @@ export function PositionsCard({
         ) : (
         <div
           className={gridLayoutClass}
-          style={{ ["--pos-rows" as string]: rowCount }}
+          style={{
+            ["--pos-rows" as string]: rowCount,
+            ["--pos-row-h" as string]: `${scrollRowH}px`,
+          }}
         >
           {filteredPositions.map((pos, posIdx) => (
             <PositionTile
@@ -199,7 +234,7 @@ export function PositionsCard({
               animKey={`${data.key}-${effectiveEnvelope}-${pos.id}`}
               weight={positionWeightsById.get(pos.id) ?? 0}
               isWide={hasWideFirst && posIdx === 0}
-              isCompact={isSixMode || isScrollMode}
+              snap={isScrollMode}
               onSelect={onSelectPosition}
             />
           ))}
@@ -233,7 +268,8 @@ interface PositionTileProps {
   animKey: string;
   weight: number;
   isWide: boolean;
-  isCompact: boolean;
+  /** Aligne la tuile sur le défilement rangée par rangée. */
+  snap?: boolean;
   onSelect?: (position: PositionItem) => void;
 }
 
@@ -241,7 +277,7 @@ interface PositionTileProps {
  * Tuile d'une position : valeur, variation sur la période et courbe qu'on parcourt au survol
  * (valeur et variation suivent le curseur, la suite de la courbe passe en gris).
  */
-function PositionTile({ pos, series, range, animKey, weight, isWide, isCompact, onSelect }: PositionTileProps) {
+function PositionTile({ pos, series, range, animKey, weight, isWide, snap = false, onSelect }: PositionTileProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 240, height: 56 });
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -321,7 +357,7 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, isCompact, 
       }
       className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
         isWide ? "sm:col-span-2" : ""
-      } ${isCompact ? "gap-2 p-3" : "gap-2.5 p-4"} ${
+      } gap-2.5 p-4 ${snap ? "snap-start" : ""} ${
         onSelect ? "cursor-pointer active:scale-[0.99]" : ""
       }`}
     >
@@ -355,7 +391,7 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, isCompact, 
       <div className="flex shrink-0 items-baseline justify-between gap-2">
         <p
           className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-            isCompact ? "text-[19px]" : "text-[22px] sm:text-[24px]"
+            "text-[22px] sm:text-[24px]"
           }`}
         >
           {formatEuro(shownValue)}
@@ -372,7 +408,7 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, isCompact, 
       {/* Courbe : occupe la hauteur restante, se parcourt au survol */}
       <div
         ref={chartRef}
-        className={`relative w-full flex-1 ${isCompact ? "min-h-[28px]" : "min-h-[44px]"}`}
+        className={`relative w-full flex-1 min-h-[44px]`}
       >
         <motion.div key={animKey} {...CHART_SWEEP_CLIP} className="absolute inset-0">
           <svg

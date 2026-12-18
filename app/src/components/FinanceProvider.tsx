@@ -46,7 +46,7 @@ import {
 } from "@/lib/types";
 import { usePeriod } from "./PeriodProvider";
 import { useSettings } from "./SettingsProvider";
-import { useMarketData } from "./finance/useMarketData";
+import { useMarketData, type IntradayMarketData } from "./finance/useMarketData";
 import { usePortfolioNews } from "./finance/usePortfolioNews";
 import { useBankActions } from "./finance/useBankActions";
 import { DEFAULT_USER_ID } from "./finance/constants";
@@ -87,6 +87,8 @@ interface FinanceContextValue {
   investments: InvestmentsData;
   marketQuotes: Record<string, MarketQuote>;
   marketHistories: Record<string, MarketHistoryPoint[]>;
+  /** Séance du jour (5 min), mise à jour en silence avec les cours. */
+  intraday: IntradayMarketData | null;
   isLoadingMarket: boolean;
   marketError: string | null;
   portfolioNews: PortfolioNewsItem[];
@@ -431,7 +433,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return maxDate || `${currentMonthKey}-14`;
   }, [isDemoMode, transactions, currentMonthKey]);
 
-  const { marketQuotes, marketHistories, isLoadingMarket, marketError, refreshMarketData } =
+  const { marketQuotes, marketHistories, intraday, isLoadingMarket, marketError, refreshMarketData } =
     useMarketData({ orders: investments.orders, isDemoMode, isInitialLoading });
 
   const persistInvestments = useCallback((nextInvestments: InvestmentsData) => {
@@ -748,6 +750,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         investments,
         marketQuotes,
         marketHistories,
+        intraday,
         isLoadingMarket,
         marketError,
         portfolioNews,
