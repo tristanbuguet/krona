@@ -424,13 +424,14 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
         )}
       </article>
 
-      {/* 3. Investissement : la carte entière mène au portefeuille (sauf le sélecteur de période) */}
+      {/* 3. Investissement : la carte entière mène au portefeuille (sauf le sélecteur de période).
+          Masquée sur téléphone : l'onglet Investissements est à un pouce, en bas d'écran. */}
       <article
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("button, a")) return;
           router.push("/investments");
         }}
-        className="flex cursor-pointer flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 ease-out hover:bg-surface-raised"
+        className="hidden cursor-pointer md:flex flex-col gap-4 rounded-[18px] border border-line bg-surface p-5 sm:p-6 transition-colors duration-200 ease-out hover:bg-surface-raised"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">

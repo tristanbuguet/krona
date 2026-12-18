@@ -37,6 +37,14 @@ const recoleta = localFont({
 export const metadata: Metadata = {
   title: "krona | Vue d'ensemble",
   description: "Gestion patrimoniale, cashflow, dépenses et investissements.",
+  applicationName: "Krona",
+  // Ajout à l'écran d'accueil de l'iPhone : plein écran, barre d'état sur fond sombre.
+  appleWebApp: {
+    capable: true,
+    title: "Krona",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

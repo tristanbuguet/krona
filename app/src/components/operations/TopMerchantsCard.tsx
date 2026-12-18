@@ -153,7 +153,9 @@ export function TopMerchantsCard({
             "Filtre actif"
           ) : (
             <>
-              Top 6<span className="hidden sm:inline"> · Cliquer pour filtrer</span>
+              {/* Téléphone : les 3 premiers suffisent, la recherche couvre le reste */}
+              <span className="sm:hidden">Top 3</span>
+              <span className="hidden sm:inline">Top 6 · Cliquer pour filtrer</span>
             </>
           )}
         </span>
@@ -174,7 +176,7 @@ export function TopMerchantsCard({
           }}
           className="grid grid-cols-1 gap-x-7 gap-y-0.5 sm:grid-cols-2 sm:grid-flow-col sm:grid-rows-[repeat(var(--merchant-rows),minmax(0,1fr))]"
         >
-          {topMerchants.map((item) => {
+          {topMerchants.map((item, idx) => {
             const catMeta = CATEGORIES[item.categoryKey];
             const isActive =
               normalizedFilter.length > 0 &&
@@ -221,7 +223,7 @@ export function TopMerchantsCard({
                 onClick={() =>
                   onSelectMerchant(isActive ? "" : item.merchant)
                 }
-                className={`py-2 ${
+                className={`py-2 ${idx >= 3 && !isActive ? "max-sm:hidden" : ""} ${
                   isActive
                     ? "bg-control hover:bg-control"
                     : isDimmed

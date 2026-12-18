@@ -140,3 +140,29 @@ input[type="number"] {
     font-size: 16px !important;
   }
 }
+
+/* Entrée de page : léger glissé du bas. `backwards` ne garde aucune
+   transformation à la fin, pour que les modales fixes restent calées sur l'écran. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes page-enter-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .page-enter {
+    animation: page-enter-fade 0.2s ease-out backwards;
+  }
+}

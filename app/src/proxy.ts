@@ -26,6 +26,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tout sauf les fichiers statiques de Next et les icônes.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|woff2?)$).*)"],
+  // Tout sauf les fichiers statiques de Next, les icônes et le manifeste
+  // (l'iPhone les lit sans session au moment d'ajouter l'app à l'écran d'accueil).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|webmanifest|woff2?)$).*)"],
 };

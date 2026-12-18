@@ -101,7 +101,7 @@ export function TopNavbar() {
 
   return (
     <>
-      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background">
+      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
           <div className="flex items-center gap-6 sm:gap-9">
