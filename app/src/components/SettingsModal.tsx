@@ -20,6 +20,7 @@ import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
+  MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { DataRow } from "@/components/ui/DataRow";
@@ -29,8 +30,8 @@ import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { formatEuro } from "@/lib/format";
 import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
-import { Slider } from "@/components/ui/Slider";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
+import { PALETTE } from "@/lib/palette";
 
 export type SettingsTabKey = "budget" | "bank";
 
@@ -45,11 +46,10 @@ const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
   { key: "bank", label: "Banque" },
 ];
 
-const SUBCARD_CLASS =
-  "rounded-[14px] border border-line bg-[#17171a] overflow-hidden";
+const SUBCARD_CLASS = MODAL_SECTION_CLASS;
 
 const INPUT_BASE_CLASS =
-  "rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-[#4b4b52] focus:outline-none";
+  "rounded-[8px] border border-transparent bg-control px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-line-strong focus:outline-none";
 
 function stopInputKeyPropagation(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key !== "Escape") {
@@ -60,10 +60,10 @@ function stopInputKeyPropagation(e: KeyboardEvent<HTMLInputElement>) {
 function getFixedChargeVisual(label: string) {
   const normalized = label.toLowerCase();
   if (normalized.includes("loyer") || normalized.includes("maison") || normalized.includes("appart")) {
-    return { Icon: Home, color: "#ff6908" };
+    return { Icon: Home, color: PALETTE.negative };
   }
   if (normalized.includes("assurance") || normalized.includes("mutuelle")) {
-    return { Icon: ShieldCheck, color: "#4566ff" };
+    return { Icon: ShieldCheck, color: PALETTE.brandBlue };
   }
   if (
     normalized.includes("emprunt") ||
@@ -74,7 +74,7 @@ function getFixedChargeVisual(label: string) {
   ) {
     return { Icon: Landmark, color: "#a163f0" };
   }
-  return { Icon: Repeat, color: "#02d05c" };
+  return { Icon: Repeat, color: PALETTE.positive };
 }
 
 export function SettingsModal({
@@ -111,9 +111,6 @@ export function SettingsModal({
   const [ceilingAmountDraft, setCeilingAmountDraft] = useState(
     String(settings.spendingCeilingAmount)
   );
-  const [alertThresholdDraft, setAlertThresholdDraft] = useState(
-    String(settings.categoryAlertThreshold)
-  );
   const [dcaGoalDraft, setDcaGoalDraft] = useState(
     String(settings.monthlyDcaGoal)
   );
@@ -132,7 +129,6 @@ export function SettingsModal({
       setActiveTab(initialTab);
       setCeilingPctDraft(String(settings.spendingCeilingPercent));
       setCeilingAmountDraft(String(settings.spendingCeilingAmount));
-      setAlertThresholdDraft(String(settings.categoryAlertThreshold));
       setDcaGoalDraft(String(settings.monthlyDcaGoal));
       setRecatFeedback(null);
     }
@@ -142,7 +138,6 @@ export function SettingsModal({
     initialTab,
     settings.spendingCeilingPercent,
     settings.spendingCeilingAmount,
-    settings.categoryAlertThreshold,
     settings.monthlyDcaGoal,
   ]);
 
@@ -203,27 +198,6 @@ export function SettingsModal({
         : settings.spendingCeilingAmount;
     updateSettings({ spendingCeilingAmount: clamped });
     setCeilingAmountDraft(String(clamped));
-  }
-
-  function handleAlertThresholdChange(raw: string) {
-    if (raw !== "" && !/^\d*$/.test(raw)) return;
-    setAlertThresholdDraft(raw);
-    const parsed = parsePositiveIntInput(raw);
-    if (parsed !== null && parsed >= 5) {
-      updateSettings({
-        categoryAlertThreshold: Math.min(100, Math.max(5, parsed)),
-      });
-    }
-  }
-
-  function commitAlertThreshold() {
-    const parsed = parsePositiveIntInput(alertThresholdDraft);
-    const clamped =
-      parsed !== null
-        ? Math.min(100, Math.max(5, parsed))
-        : settings.categoryAlertThreshold;
-    updateSettings({ categoryAlertThreshold: clamped });
-    setAlertThresholdDraft(String(clamped));
   }
 
   function handleDcaGoalChange(raw: string) {
@@ -438,7 +412,7 @@ export function SettingsModal({
                         }
                         className={`${INPUT_BASE_CLASS} w-full pr-8 tabular-nums`}
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-subtle">
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-subtle">
                         {settings.spendingCeilingMode === "percent" ? "%" : "€"}
                       </span>
                     </div>
@@ -448,50 +422,6 @@ export function SettingsModal({
                         ? `≈ ${formatEuro(ceilingEquivalentEuro)}`
                         : `≈ ${ceilingEquivalentPercent} % des revenus`}
                     </span>
-                  </div>
-                </div>
-
-                {/* Seuil d'alerte catégories */}
-                <div className="space-y-2 p-3.5">
-                  <label
-                    htmlFor="settings-alert-threshold"
-                    className="block text-[13px] font-medium text-foreground"
-                  >
-                    Seuil d&apos;alerte catégories
-                  </label>
-
-                  <div className="flex items-center gap-3">
-                    <Slider
-                      min={5}
-                      max={100}
-                      value={settings.categoryAlertThreshold}
-                      ariaLabel="Ajuster le seuil d'alerte catégories"
-                      onChange={(val) => {
-                        setAlertThresholdDraft(String(val));
-                        updateSettings({ categoryAlertThreshold: val });
-                      }}
-                      onKeyDown={stopInputKeyPropagation}
-                      className="flex-1"
-                    />
-                    <div className="relative w-20 shrink-0">
-                      <input
-                        id="settings-alert-threshold"
-                        type="text"
-                        inputMode="numeric"
-                        value={alertThresholdDraft}
-                        onChange={(e) =>
-                          handleAlertThresholdChange(e.target.value)
-                        }
-                        onBlur={commitAlertThreshold}
-                        onKeyDown={(e) =>
-                          handleNumericInputKeyDown(e, commitAlertThreshold)
-                        }
-                        className={`${INPUT_BASE_CLASS} w-full pr-6 tabular-nums`}
-                      />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-subtle">
-                        %
-                      </span>
-                    </div>
                   </div>
                 </div>
 
@@ -564,7 +494,7 @@ export function SettingsModal({
                               type="button"
                               onClick={() => handleRemoveFixedCharge(charge.id)}
                               aria-label={`Supprimer ${charge.label}`}
-                              className="relative flex h-6 w-6 items-center justify-center rounded-[6px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer after:absolute after:-inset-2 after:content-['']"
+                              className="relative flex h-6 w-6 items-center justify-center rounded-[5px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer after:absolute after:-inset-2 after:content-['']"
                             >
                               <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                             </button>
@@ -575,7 +505,7 @@ export function SettingsModal({
                     })}
                   </div>
                 ) : (
-                  <p className="flex flex-1 items-center justify-center px-3.5 py-6 text-center text-[12px] text-[#858589]">
+                  <p className="flex flex-1 items-center justify-center px-3.5 py-6 text-center text-[12px] text-subtle">
                     Aucune charge fixe
                   </p>
                 )}
@@ -641,10 +571,10 @@ export function SettingsModal({
                       !settings.bankConnected
                         ? "#71717a"
                         : bankSyncError
-                          ? "#ff6908"
+                          ? PALETTE.negative
                           : bankSyncWarnings.length > 0
                             ? "#f59e0b"
-                            : "#02d05c"
+                            : PALETTE.positive
                     }
                     title={bankSession?.aspspName || "BoursoBank"}
                     subtitle={
@@ -665,7 +595,7 @@ export function SettingsModal({
                           (settings.bankConnected &&
                             refreshQuota.remaining <= 0)
                         }
-                        className={`${MODAL_BUTTON_PRIMARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
+                        className={`${MODAL_BUTTON_PRIMARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12px]`}
                       >
                         <RefreshCw
                           className={`h-3.5 w-3.5 stroke-[1.75] text-background ${
@@ -686,7 +616,7 @@ export function SettingsModal({
                 </div>
 
                 {settings.bankConnected && (
-                  <div className="mt-2 flex items-center gap-1.5 px-2.5 text-[11.5px] text-subtle tabular-nums">
+                  <div className="mt-2 flex items-center gap-1.5 px-2.5 text-[12px] text-subtle tabular-nums">
                     <Clock
                       className={`h-3 w-3 shrink-0 stroke-[2] ${
                         refreshQuota.remaining <= 0
@@ -705,7 +635,7 @@ export function SettingsModal({
                 {bankSyncError && (
                   <div
                     role="alert"
-                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-[#ffb085]"
+                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[12px] leading-relaxed text-negative-soft"
                   >
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
                     <span>{bankSyncError}</span>
@@ -715,7 +645,7 @@ export function SettingsModal({
                 {bankSyncWarnings.length > 0 && (
                   <div
                     role="status"
-                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-amber-200"
+                    className="mt-2.5 flex items-start gap-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[12px] leading-relaxed text-amber-200"
                   >
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                     <div className="space-y-0.5">
@@ -754,7 +684,7 @@ export function SettingsModal({
                         });
                       });
                     }}
-                    className={`${MODAL_BUTTON_SECONDARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12.5px]`}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} flex shrink-0 items-center gap-1.5 !px-3 !py-1.5 !text-[12px]`}
                   >
                     <Sparkles
                       className={`h-3.5 w-3.5 stroke-[1.75] text-muted-foreground ${
@@ -770,10 +700,10 @@ export function SettingsModal({
                 {recatFeedback && (
                   <div
                     role={recatFeedback.ok ? "status" : "alert"}
-                    className={`mt-2.5 flex items-start gap-2 rounded-[8px] border px-2.5 py-2 text-[11.5px] leading-relaxed ${
+                    className={`mt-2.5 flex items-start gap-2 rounded-[8px] border px-2.5 py-2 text-[12px] leading-relaxed ${
                       recatFeedback.ok
-                        ? "border-positive/30 bg-positive/10 text-[#b7f5cf]"
-                        : "border-negative/30 bg-negative/10 text-[#ffb085]"
+                        ? "border-positive/30 bg-positive/10 text-positive-soft"
+                        : "border-negative/30 bg-negative/10 text-negative-soft"
                     }`}
                   >
                     {recatFeedback.ok ? (
@@ -801,7 +731,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => updateSettings({ demoMode: !isDemoMode })}
-                      className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12.5px]`}
+                      className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12px]`}
                     >
                       {isDemoMode ? "Désactiver" : "Activer"}
                     </button>
@@ -826,7 +756,7 @@ export function SettingsModal({
                       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                       window.location.href = "/login";
                     }}
-                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12.5px]`}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 !px-3 !py-1.5 !text-[12px]`}
                   >
                     Se déconnecter
                   </button>
@@ -851,14 +781,14 @@ export function SettingsModal({
                       {settings.ownerNames.map((name) => (
                         <span
                           key={name}
-                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-control px-2.5 py-1 text-[12px] text-[#e4e4e7]"
+                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[12px] text-text-soft"
                         >
                           <span>{name}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveOwnerName(name)}
                             aria-label={`Supprimer le nom ${name}`}
-                            className="relative flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
+                            className="relative flex h-4 w-4 items-center justify-center rounded-[5px] text-subtle transition-colors hover:bg-active hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>
@@ -866,7 +796,7 @@ export function SettingsModal({
                       ))}
                     </div>
                   ) : (
-                    <p className="py-2 text-center text-[12px] text-[#858589]">
+                    <p className="py-2 text-center text-[12px] text-subtle">
                       Aucun nom renseigné
                     </p>
                   )}
@@ -908,14 +838,14 @@ export function SettingsModal({
                       {settings.exclusionRules.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center gap-1.5 rounded-[6px] bg-control px-2.5 py-1 text-[12px] text-[#e4e4e7]"
+                          className="inline-flex items-center gap-1.5 rounded-[5px] bg-control px-2.5 py-1 text-[12px] text-text-soft"
                         >
                           <span>{tag}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveExclusionRule(tag)}
                             aria-label={`Supprimer la règle ${tag}`}
-                            className="relative flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
+                            className="relative flex h-4 w-4 items-center justify-center rounded-[5px] text-subtle transition-colors hover:bg-active hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>
@@ -923,7 +853,7 @@ export function SettingsModal({
                       ))}
                     </div>
                   ) : (
-                    <p className="py-2 text-center text-[12px] text-[#858589]">
+                    <p className="py-2 text-center text-[12px] text-subtle">
                       Aucune règle active
                     </p>
                   )}

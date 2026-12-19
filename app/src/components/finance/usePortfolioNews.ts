@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PortfolioNewsItem, PositionItem } from "@/lib/financeTypes";
 import { computePortfolioSummary } from "@/lib/investmentCalculations";
 import type { InvestmentsData } from "@/lib/types";
+import { PALETTE } from "@/lib/palette";
 
 /** Actualités des 6 premières positions, rechargées quand la composition du portefeuille change. */
 export function usePortfolioNews({
@@ -28,7 +29,7 @@ export function usePortfolioNews({
   const newsQueryAssets = useMemo(() => {
     if (isDemoMode) return [];
     const colorByTicker = new Map(
-      positions.map((p) => [p.ticker, p.accentColor || "#4566ff"])
+      positions.map((p) => [p.ticker, p.accentColor || PALETTE.brandBlue])
     );
     const summary = computePortfolioSummary(investments);
     return summary.positions.slice(0, 6).map((pos) => {
@@ -37,7 +38,7 @@ export function usePortfolioNews({
         symbol: pos.symbol,
         name: pos.name,
         ticker: shortTicker,
-        accentColor: colorByTicker.get(shortTicker) || "#4566ff",
+        accentColor: colorByTicker.get(shortTicker) || PALETTE.brandBlue,
       };
     });
   }, [isDemoMode, investments, positions]);

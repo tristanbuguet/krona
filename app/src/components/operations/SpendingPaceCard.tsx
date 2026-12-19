@@ -18,6 +18,7 @@ import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { usePeriod } from "@/components/PeriodProvider";
+import { PALETTE } from "@/lib/palette";
 
 interface SpendingPaceCardProps {
   meta: OperationsComputedMeta;
@@ -29,8 +30,8 @@ const PAD_RIGHT = 14;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 28;
 
-const SPEND_COLOR = "#ff6908";
-const PREVIOUS_COLOR = "#858589";
+const SPEND_COLOR = PALETTE.negative;
+const PREVIOUS_COLOR = PALETTE.subtle;
 
 function monthName(monthKey: string): string {
   const [y, m] = monthKey.split("-").map(Number);
@@ -135,7 +136,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
       {/* Chiffre du jour mis en avant, mis à jour au survol sans décalage */}
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-          <p className="shrink-0 font-serif text-[38px] font-semibold leading-none tracking-tight text-foreground tabular-nums sm:text-[42px]">
+          <p className="shrink-0 font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums sm:text-[40px]">
             {formatEuro(headlineValue)}
           </p>
           {gap !== null && previous.length > 0 && (
@@ -161,7 +162,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
             </span>
           )}
           {focusPrevious !== null && focusCurrent !== null && ceiling !== null && (
-            <span className="text-[#3a3a3d]">·</span>
+            <span className="text-track">·</span>
           )}
           {ceiling !== null && (
             <span>
@@ -251,7 +252,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 cy={previousCoords[focusDay - 1].y}
                 r="3.25"
                 fill={PREVIOUS_COLOR}
-                stroke="#121214"
+                stroke={PALETTE.surface}
                 strokeWidth="1.5"
               />
             )}
@@ -273,7 +274,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 x={xOf(day)}
                 y={CHART_H - 6}
                 textAnchor="middle"
-                fill={isHovered ? "#f5f5f5" : CHART_LABEL_COLOR}
+                fill={isHovered ? PALETTE.foreground : CHART_LABEL_COLOR}
                 fontSize="11"
                 fontWeight={isHovered ? "500" : "400"}
                 className="tabular-nums"
@@ -306,7 +307,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
         </div>
         {previous.length > 0 && (
           <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#858589]" />
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-subtle" />
             <span>{previousLabel}</span>
           </div>
         )}

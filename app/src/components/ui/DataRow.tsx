@@ -54,7 +54,7 @@ export function DataRow({
         {iconVariant === "boxed" ? (
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-control"
           >
             {icon}
           </div>
@@ -93,7 +93,7 @@ export function DataRow({
                   )}
                   {rightSecondary && (
                     <span
-                      className={`text-[11px] ${rightSecondaryClassName ?? "text-[#858589]"}`}
+                      className={`text-[11px] ${rightSecondaryClassName ?? "text-subtle"}`}
                     >
                       {rightSecondary}
                     </span>

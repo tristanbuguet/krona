@@ -49,10 +49,10 @@ export function LoginForm() {
       className={`${MODAL_SURFACE_CLASS} w-full max-w-[360px] space-y-5 p-6`}
     >
       <div className="space-y-1.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#1b1b1e]">
+        <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-control">
           <Lock className="h-4 w-4 text-muted-foreground stroke-[1.75]" />
         </div>
-        <h1 className="pt-2 font-serif text-[26px] font-semibold leading-tight text-foreground">
+        <h1 className="pt-2 font-serif text-[28px] font-semibold leading-tight text-foreground">
           krona
         </h1>
         <p className="text-[13px] text-subtle">Entre ton mot de passe pour accéder à tes comptes.</p>
@@ -67,10 +67,10 @@ export function LoginForm() {
           autoComplete="current-password"
           placeholder="Mot de passe"
           aria-label="Mot de passe"
-          className="w-full rounded-[8px] border border-line bg-surface px-3 py-2.5 text-[14px] text-foreground placeholder:text-faint focus:border-[#4b4b52] focus:outline-none"
+          className="w-full rounded-[8px] border border-transparent bg-control px-3 py-2.5 text-[14px] text-foreground placeholder:text-faint focus:border-line-strong focus:outline-none"
         />
         {error ? (
-          <p role="alert" className="text-[12.5px] text-negative">
+          <p role="alert" className="text-[12px] text-negative">
             {error}
           </p>
         ) : null}

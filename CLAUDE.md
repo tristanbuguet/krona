@@ -87,17 +87,24 @@ app/src/
 
 Krona utilise un **dark mode natif sans bordures** où la hiérarchie passe par le contraste de surfaces :
 
-- **Surfaces** :
-  - Fond global : `#101010`
-  - Cartes principales : `#121214` / `#131315` (`--card`)
-  - Surfaces internes / contrôles : `#1b1b1e`
-  - État actif : `#2e2e34`
-  - **Sans bordures** : éviter d'ajouter des bordures sur les contrôles et sous-blocs internes (`SegmentedControl`, `DataRow`, sous-cartes).
+- **Surfaces** (tokens de `app/globals.css`, jamais d'hexadécimal en dur dans les classes) :
+  - Fond global : `bg-background` (`#101010`)
+  - Cartes principales : `bg-surface` (`#121214`) ; fenêtres et popovers : `bg-surface-raised`
+  - Contrôles et sous-blocs : `bg-control` (`#1c1c1e`), survol `bg-control-hover`
+  - État actif : `bg-active` (`#2e2e34`), survol `bg-active-hover`
+  - Sous-cartes des fenêtres : `bg-field` ; pistes, poignées, axes : `track`
+  - Textes : `foreground`, `text-soft`, `muted-foreground`, `subtle`, `faint`, `dim` ; sens : `positive`, `negative` (+ `-soft` sur fond teinté)
+  - Côté JavaScript (SVG, Framer Motion) : `PALETTE` de `lib/palette.ts`, mêmes valeurs que les tokens.
+  - **Bordures** : sur les cartes principales, fenêtres, menus flottants, bandeaux d'alerte, états vides (pointillés) et **sections des fenêtres**. Jamais sur les contrôles, champs ni tuiles d'icône. Un champ a `border border-transparent` et `focus:border-line-strong`.
+  - **Sections des fenêtres** : dans une fenêtre ou un popover, chaque sujet est un bloc `MODAL_SECTION_CLASS` (fin contour, `bg-field`, 12 px), lignes séparées par `MODAL_SECTION_DIVIDER_CLASS`, titre de la section dans le bloc (comme « Charges fixes mensuelles » dans les paramètres).
+- **Rayons** : 18 px carte / fenêtre, 12 px sous-bloc / menu, 8 px contrôle / tuile d'icône, 5 px petit élément interne, 2 px fines barres, `rounded-full` pastilles.
 - **Typographie** :
   - Titres display : `RecoletaAlt` (`font-serif`)
   - Tout le reste : `Space Grotesk` (`font-sans`)
+  - Tailles : 11 / 12 / 13 / 14 / 15 / 17 / 21 px pour le texte et les titres ; 28 / 36 / 40 px pour les chiffres display.
   - Chiffres, montants, dates, pourcentages : toujours `tabular-nums`.
   - **Jamais de `font-mono`**.
+- **Menus déroulants** : toujours `ui/Dropdown` (période, comptes, filtres, formulaires).
 - **Iconographie** :
   - **Zéro emoji** dans l'UI (y compris dans les alertes, statuts ou textes générés).
   - Icônes vectorielles sobres via **Lucide React** uniquement.

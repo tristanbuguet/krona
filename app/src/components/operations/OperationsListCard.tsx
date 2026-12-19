@@ -146,7 +146,7 @@ export function OperationsListCard({
           data-operations-controls="true"
           className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
         >
-          <div className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[8px] border border-line bg-[#161618] px-3 py-2 transition-colors duration-150 focus-within:border-[#424247]">
+          <div className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[8px] border border-transparent bg-control px-3 py-2 transition-colors duration-150 focus-within:border-line-strong">
             <Search
               className="h-4 w-4 shrink-0 text-subtle stroke-[1.75]"
               aria-hidden="true"
@@ -158,14 +158,14 @@ export function OperationsListCard({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Rechercher..."
               aria-label="Rechercher une opération"
-              className="w-full bg-transparent text-[13px] text-foreground placeholder:text-[#71717a] focus:outline-none"
+              className="w-full bg-transparent text-[13px] text-foreground placeholder:text-faint focus:outline-none"
             />
             {searchQuery.length > 0 && (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Effacer la recherche"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-control hover:text-foreground cursor-pointer"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-control-hover hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5 stroke-[1.75]" />
               </button>
@@ -208,7 +208,7 @@ export function OperationsListCard({
               <>
                 <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#262629] bg-[#1b1b1e] text-foreground"
+                  className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-control text-foreground"
                 >
                   <BoursoBankLogo className="h-4 w-4" />
                 </span>
@@ -216,11 +216,11 @@ export function OperationsListCard({
                   <p className="text-[14px] font-medium text-foreground">
                     Aucun compte bancaire connecté
                   </p>
-                  <p className="text-[12.5px] text-subtle">
+                  <p className="text-[12px] text-subtle">
                     Connectez BoursoBank pour importer et catégoriser vos opérations.
                   </p>
                   {bankSyncError && (
-                    <p role="alert" className="text-[12px] text-[#ffb085]">
+                    <p role="alert" className="text-[12px] text-negative-soft">
                       {bankSyncError}
                     </p>
                   )}
@@ -323,7 +323,7 @@ export function OperationsListCard({
             <button
               type="button"
               onClick={onResetAllFilters}
-              className="text-[12px] font-medium text-subtle underline decoration-[#52525b] underline-offset-2 transition-colors hover:text-foreground cursor-pointer"
+              className="text-[12px] font-medium text-subtle underline decoration-dim underline-offset-2 transition-colors hover:text-foreground cursor-pointer"
             >
               Réinitialiser
             </button>

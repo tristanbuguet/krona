@@ -7,6 +7,7 @@ import type { InvestmentsComputedData } from "@/lib/financeTypes";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
+import { PALETTE } from "@/lib/palette";
 
 interface DcaMonthlyCardProps {
   data: InvestmentsComputedData;
@@ -58,7 +59,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           <span>{hasGoal ? `${progressPct} % réalisé` : "Sans objectif"}</span>
           <MiniProgressRing
             percentage={progressPct}
-            color={!hasGoal ? "#525259" : isComplete ? "#02d05c" : "#4566ff"}
+            color={!hasGoal ? PALETTE.dim : isComplete ? PALETTE.positive : PALETTE.brandBlue}
             size={13}
           />
         </span>
@@ -69,7 +70,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         {/* Headline & inline hover subtitle */}
       <div className="space-y-2">
         <div className="flex items-baseline gap-2">
-          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+          <p className="font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(hoveredMonth ? hoveredMonth.invested : dca.invested)}
           </p>
           <span className="text-[14px] text-muted-foreground tabular-nums">
@@ -129,11 +130,11 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Progression du DCA mensuel"
-          className="relative flex h-[16px] w-full items-center overflow-hidden rounded-[6px]"
+          className="relative flex h-[16px] w-full items-center overflow-hidden rounded-[5px]"
         >
           <div
             aria-hidden="true"
-            className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
+            className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[5px]"
           />
           {hasGoal && progressPct > 0 && (
             <motion.div
@@ -142,7 +143,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
               animate={{ scaleX: 1 }}
               transition={CHART_TRANSITION}
               style={{ width: `${progressPct}%` }}
-              className={`relative z-10 h-full origin-left rounded-[6px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`relative z-10 h-full origin-left rounded-[5px] transition-[width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isComplete ? "bg-positive" : "bg-brand-blue"
               }`}
             />
@@ -175,7 +176,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
 
       {/* Compact 5-month DCA history */}
       <div className="space-y-2 pt-1">
-        <div className="flex items-center justify-between text-[12px] text-[#858589]">
+        <div className="flex items-center justify-between text-[12px] text-subtle">
           <span>Historique des derniers mois</span>
           <span className="tabular-nums">
             {hasGoal ? `Cible ${formatEuro(plannedTarget)}` : "Cible non définie"}
@@ -183,7 +184,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
         </div>
 
         {historyItems.length === 0 ? (
-          <div className="flex h-12 items-center justify-center rounded-[8px] border border-dashed border-line text-[12px] text-[#858589]">
+          <div className="flex h-12 items-center justify-center rounded-[8px] border border-dashed border-line text-[12px] text-subtle">
             Aucun historique DCA disponible.
           </div>
         ) : (
@@ -212,10 +213,10 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                 onMouseEnter={() => setHoveredMonthIdx(idx)}
                 className="flex cursor-pointer flex-col items-center gap-1.5"
               >
-                <div className="relative flex h-12 w-full items-end overflow-hidden rounded-[6px]">
+                <div className="relative flex h-12 w-full items-end overflow-hidden rounded-[5px]">
                   <div
                     aria-hidden="true"
-                    className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[6px]"
+                    className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[5px]"
                   />
                   {barHeightPct > 0 && (
                     <motion.div
@@ -245,7 +246,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                   className={`text-[11px] tabular-nums transition-colors duration-150 ${
                     isHovered || isCurrent
                       ? "font-medium text-foreground"
-                      : "text-[#858589]"
+                      : "text-subtle"
                   }`}
                 >
                   {item.month}

@@ -12,6 +12,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { CHART_DIM_COLOR, ChartCursorDot, SplitPath, useChartWidth } from "@/components/ui/ChartScrub";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useFinance } from "@/components/FinanceProvider";
+import { PALETTE } from "@/lib/palette";
 
 /** Barres des mois après le curseur : plus sombres que la courbe grisée, qui reste lisible. */
 const DIM_BAR_COLOR = "#26262a";
@@ -116,7 +117,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
       {/* Headline net metric (updated inline on hover without layout shift) */}
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
-          <p className="inline-flex shrink-0 items-baseline gap-2 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+          <p className="inline-flex shrink-0 items-baseline gap-2 font-serif text-[36px] sm:text-[40px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={displayNet >= 0 ? "up" : "down"}
               className={`h-3 w-3 self-center ${
@@ -137,7 +138,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
               {formatEuro(displayRevenus)}
             </strong>
           </span>
-          <span className="text-[#3a3a3d]">·</span>
+          <span className="text-track">·</span>
           <span>
             Dépenses{" "}
             <strong className="font-medium text-foreground">
@@ -185,7 +186,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   y1={y}
                   x2={chartW - padRight}
                   y2={y}
-                  stroke={tick === 0 && minVal < 0 ? "#3a3a3f" : "#2a2a2e"}
+                  stroke={tick === 0 && minVal < 0 ? PALETTE.track : "#2a2a2e"}
                   strokeDasharray={tick === 0 && minVal < 0 ? undefined : "0.1 6"}
                   strokeLinecap="round"
                   strokeWidth="1.5"
@@ -194,7 +195,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  fill="#858589"
+                  fill={PALETTE.subtle}
                   fontSize="10.5"
                   className="tabular-nums"
                 >
@@ -291,9 +292,9 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={depX}
                   width={barWidth}
                   rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
-                  initial={{ y: zeroY, height: 0, fill: "#ff6908" }}
+                  initial={{ y: zeroY, height: 0, fill: PALETTE.negative }}
                   animate={{
-                    fill: dimmed ? DIM_BAR_COLOR : "#ff6908",
+                    fill: dimmed ? DIM_BAR_COLOR : PALETTE.negative,
                     y: zeroY - depH,
                     height: depH,
                   }}
@@ -312,7 +313,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={centerX}
                   y={chartH - 6}
                   textAnchor="middle"
-                  fill={isHovered ? "#f5f5f5" : "#858589"}
+                  fill={isHovered ? PALETTE.foreground : PALETTE.subtle}
                   fontSize="11"
                   fontWeight={isHovered ? "500" : "400"}
                 >
@@ -330,14 +331,14 @@ export function CashflowCard({ data }: CashflowCardProps) {
               cursorX={hoveredIdx !== null ? netLinePoints[hoveredIdx]?.x ?? null : null}
               width={chartW}
               height={chartH}
-              stroke="#02d05c"
+              stroke={PALETTE.positive}
             />
 
             {netLinePoints.map((pt, idx) => {
               const isHovered = hoveredIdx === idx;
               const isAfter = hoveredIdx !== null && idx > hoveredIdx;
               if (isHovered) {
-                return <ChartCursorDot key={idx} x={pt.x} y={pt.y} color="#02d05c" />;
+                return <ChartCursorDot key={idx} x={pt.x} y={pt.y} color={PALETTE.positive} />;
               }
               return (
                 <circle
@@ -345,8 +346,8 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   cx={pt.x}
                   cy={pt.y}
                   r="2.5"
-                  fill={isAfter ? CHART_DIM_COLOR : "#02d05c"}
-                  stroke="#121214"
+                  fill={isAfter ? CHART_DIM_COLOR : PALETTE.positive}
+                  stroke={PALETTE.surface}
                   strokeWidth="1.5"
                 />
               );

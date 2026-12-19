@@ -505,6 +505,8 @@ export function computeHomeData({
     })),
   ];
 
+  // Catégories comparées « à date » : même nombre de jours écoulés des deux côtés.
+  const cutoffDay = previousMonthCutoffDay(selectedMonth, currentMonthKey, referenceDateIso);
   const categoriesByAccount: Record<AccountFilterKey, CategoryUtilizationItem[]> = {};
   for (const opt of accountOptions) {
     const curAccSummary = computeMonthSummary(
@@ -515,8 +517,9 @@ export function computeHomeData({
       referenceDateIso,
       opt.key
     );
+    // Mois précédent coupé au même jour (comparaison « à date »).
     const prevAccSummary = computeMonthSummary(
-      transactions,
+      cutMonthToDay(transactions, prevKey, cutoffDay),
       prevKey,
       settings,
       currentMonthKey,
@@ -533,32 +536,17 @@ export function computeHomeData({
       0
     );
 
-    // Trouver la catégorie du Top 4 avec la plus forte hausse M-1 significative pour afficher le badge discret
-    const top4 = allCatsSorted.slice(0, 4);
-    let topGrowingKey: CategoryKey | null = null;
-    let topGrowthPct = 4; // seuil minimum +5% pour éviter le bruit
-    for (const [key, spent] of top4) {
-      const prevSpent = prevAccSummary.categoryTotals.get(key) ?? 0;
-      if (prevSpent > 0) {
-        const growth = Math.round(((spent - prevSpent) / prevSpent) * 100);
-        if (growth > topGrowthPct) {
-          topGrowthPct = growth;
-          topGrowingKey = key;
-        }
-      }
-    }
-
-    categoriesByAccount[opt.key] = top4.map(([key, spent], idx) => {
+    categoriesByAccount[opt.key] = allCatsSorted.map(([key, spent], idx) => {
       const meta = CATEGORIES[key];
+      const prevSpent = prevAccSummary.categoryTotals.get(key) ?? 0;
       return {
         id: key,
         label: meta.label,
         percentage: roundedShares[idx] ?? 0,
         spent,
+        prevSpent,
         color: meta.color,
         textColor: meta.textColor,
-        trendDelta:
-          key === topGrowingKey && topGrowthPct > 0 ? `${topGrowthPct} %` : undefined,
       };
     });
   }
@@ -818,6 +806,7 @@ export function computeHomeData({
     },
     accountOptions,
     categoriesByAccount,
+    categoriesComparisonDay: cutoffDay,
     abonnements: {
       totalMonthly: subTotal,
       daysInMonth: current.daysInMonth,

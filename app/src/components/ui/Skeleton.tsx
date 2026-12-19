@@ -19,7 +19,7 @@ export const CARD_MIN_H = {
 const CARD = "rounded-[18px] border border-line bg-surface";
 
 export function SkeletonBlock({ className = "", style }: { className?: string; style?: CSSProperties }) {
-  return <div style={style} className={`rounded-[6px] bg-control ${className}`} />;
+  return <div style={style} className={`rounded-[5px] bg-control ${className}`} />;
 }
 
 export function SkeletonCard({ className = "", children }: { className?: string; children: ReactNode }) {
@@ -66,7 +66,7 @@ export function SkeletonBarsCard({ bars = 6 }: { bars?: number }) {
         {Array.from({ length: bars }).map((_, idx) => (
           <SkeletonBlock
             key={idx}
-            className="w-8 rounded-[6px] bg-control/70"
+            className="w-8 rounded-[5px] bg-control/70"
             style={{ height: `${heights[idx % heights.length]}%` }}
           />
         ))}
@@ -103,7 +103,7 @@ export function SkeletonTilesCard({ tiles = 3 }: { tiles?: number }) {
       <SkeletonHeader control="w-20" />
       <div className="grid flex-1 grid-cols-2 gap-3">
         {Array.from({ length: tiles }).map((_, idx) => (
-          <SkeletonBlock key={idx} className="min-h-[120px] rounded-[14px] bg-control/60" />
+          <SkeletonBlock key={idx} className="min-h-[120px] rounded-[12px] bg-control/60" />
         ))}
       </div>
     </SkeletonCard>
@@ -128,7 +128,7 @@ export function SkeletonListCard({
       <div className={`grid flex-1 content-start gap-x-6 gap-y-3 pt-1 ${columns === 2 ? "sm:grid-cols-2" : ""}`}>
         {Array.from({ length: rows }).map((_, idx) => (
           <div key={idx} className="flex items-center gap-3">
-            <SkeletonBlock className="h-9 w-9 shrink-0 rounded-[10px] bg-control/80" />
+            <SkeletonBlock className="h-9 w-9 shrink-0 rounded-[8px] bg-control/80" />
             <div className="flex-1 space-y-1.5">
               <SkeletonBlock className="h-3.5 w-3/5" />
               <SkeletonBlock className="h-3 w-2/5 bg-control/60" />

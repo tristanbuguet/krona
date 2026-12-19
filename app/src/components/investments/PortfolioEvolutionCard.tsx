@@ -22,6 +22,7 @@ import type {
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { PALETTE } from "@/lib/palette";
 
 interface PortfolioEvolutionCardProps {
   data: InvestmentsComputedData;
@@ -50,7 +51,7 @@ function formatAxisEuro(val: number): string {
 }
 
 export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
-  const [range, setRange] = useState<PortfolioRangeKey>("1a");
+  const [range, setRange] = useState<PortfolioRangeKey>("1m");
   const [chartSize, setChartSize] = useState({ width: 620, height: 290 });
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
@@ -183,7 +184,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       {/* Headline inline valuation (updated on hover without layout shift) */}
       <div className="flex shrink-0 items-baseline justify-between gap-3">
         <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
-          <p className="shrink-0 font-serif text-[38px] sm:text-[42px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+          <p className="shrink-0 font-serif text-[36px] sm:text-[40px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(displayPoint.value)}
           </p>
           <span
@@ -206,7 +207,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
               {formatEuro(displayPoint.invested)}
             </strong>
           </span>
-          <span className="text-[#3a3a3d]">·</span>
+          <span className="text-track">·</span>
           <span>
             {displayGain >= 0 ? "Plus-value" : "Moins-value"}{" "}
             <strong
@@ -251,8 +252,8 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
               />
             </clipPath>
             <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4566ff" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#4566ff" stopOpacity="0.01" />
+              <stop offset="0%" stopColor={PALETTE.brandBlue} stopOpacity="0.28" />
+              <stop offset="100%" stopColor={PALETTE.brandBlue} stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -299,7 +300,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
               cursorX={cursorX}
               width={chartW}
               height={chartH}
-              stroke="#4566ff"
+              stroke={PALETTE.brandBlue}
               morph
             />
 
@@ -309,7 +310,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
                 cy={invCoords[hoveredIdx].y}
                 r="3.25"
                 fill="#a163f0"
-                stroke="#121214"
+                stroke={PALETTE.surface}
                 strokeWidth="1.5"
               />
             )}
@@ -317,7 +318,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
               <ChartCursorDot
                 x={valCoords[focusIdx].x}
                 y={valCoords[focusIdx].y}
-                color="#4566ff"
+                color={PALETTE.brandBlue}
               />
             )}
           </g>
@@ -336,7 +337,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
                 x={getX(idx)}
                 y={chartH - 6}
                 textAnchor="middle"
-                fill={isHovered ? "#f5f5f5" : CHART_LABEL_COLOR}
+                fill={isHovered ? PALETTE.foreground : CHART_LABEL_COLOR}
                 fontSize="11"
                 fontWeight={isHovered ? "500" : "400"}
                 className="tabular-nums"

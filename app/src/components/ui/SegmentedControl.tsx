@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
                 layoutId={`segmented-thumb-${instanceId}`}
                 transition={{ duration: 0.22, ease: CHART_EASE }}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-[5px] bg-[#2e2e34]"
+                className="absolute inset-0 rounded-[5px] bg-active"
               />
             )}
 

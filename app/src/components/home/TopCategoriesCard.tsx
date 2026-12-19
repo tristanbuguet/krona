@@ -1,37 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { formatEuro } from "@/lib/format";
-import type { AccountFilterKey, HomeComputedData } from "@/lib/financeTypes";
+import type { AccountFilterKey, CategoryUtilizationItem, HomeComputedData } from "@/lib/financeTypes";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useSettings } from "@/components/SettingsProvider";
 import { buildOperationsHref } from "@/lib/operationsLink";
+import { groupMosaicCategories, mosaicDeltaPct, squarify } from "@/lib/categoryMosaic";
 
 interface TopCategoriesCardProps {
   data: HomeComputedData;
+}
+
+const OTHERS_ID = "__others__";
+/** Espace entre deux tuiles, en px. */
+const TILE_GAP = 6;
+
+type TileSize = "lg" | "md" | "sm" | "xs";
+
+function tileSize(width: number, height: number): TileSize {
+  if (width >= 120 && height >= 96) return "lg";
+  if (width >= 62 && height >= 56) return "md";
+  if (width >= 52 && height >= 30) return "sm";
+  return "xs";
+}
+
+function formatList(labels: string[]): string {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} et ${labels[labels.length - 1]}`;
+}
+
+/** Taille d'un élément qui peut apparaître après le premier rendu (ref de rappel). */
+function useElementSize<T extends HTMLElement>() {
+  const [el, setEl] = useState<T | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    if (!el) return;
+    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return [setEl, size] as const;
 }
 
 export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   const { settings } = useSettings();
   const [account, setAccount] = useState<AccountFilterKey>("all");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  const alertThreshold = settings.categoryAlertThreshold;
-  const alertLineBottom = Math.min(95, Math.max(8, alertThreshold));
+  const [mosaicRef, mosaicSize] = useElementSize<HTMLDivElement>();
 
   const accountOptions = data.accountOptions;
   const effectiveAccount = data.categoriesByAccount[account] ? account : "all";
-  const categories = data.categoriesByAccount[effectiveAccount] ?? [];
-  const totalScopeSpent = categories.reduce((sum, c) => sum + c.spent, 0);
-  const animKey = `${data.key}-${effectiveAccount}`;
-  const hoveredCat =
-    hoveredId !== null
-      ? categories.find((cat) => cat.id === hoveredId) ?? null
-      : null;
+  const categories = useMemo(
+    () => data.categoriesByAccount[effectiveAccount] ?? [],
+    [data.categoriesByAccount, effectiveAccount]
+  );
+  const totalSpent = categories.reduce((sum, c) => sum + c.spent, 0);
+
+  const group = useMemo(() => groupMosaicCategories(categories), [categories]);
+  const rects = useMemo(() => {
+    const items = group.tiles.map((c) => ({ id: c.id as string, value: c.spent }));
+    if (group.othersSpent > 0) items.push({ id: OTHERS_ID, value: group.othersSpent });
+    // Disposition calculée sur la zone agrandie d'un écart, puis chaque tuile est réduite d'un écart :
+    // les tuiles du bord touchent exactement le bord de la zone.
+    return squarify(items, mosaicSize.width + TILE_GAP, mosaicSize.height + TILE_GAP);
+  }, [group, mosaicSize.width, mosaicSize.height]);
+
+  const byId = new Map<string, CategoryUtilizationItem>(group.tiles.map((c) => [c.id, c]));
+  const othersLabels = group.others.map((c) => c.label);
+  const hoveredCat = hoveredId && hoveredId !== OTHERS_ID ? byId.get(hoveredId) ?? null : null;
+  const hoveredDelta = hoveredCat ? mosaicDeltaPct(hoveredCat.spent, hoveredCat.prevSpent) : null;
+
+  const comparisonLabel =
+    data.categoriesComparisonDay !== null
+      ? `Comparé au ${data.categoriesComparisonDay} du mois dernier`
+      : "Comparé au mois précédent";
 
   return (
     <section
@@ -46,39 +96,37 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
           </h2>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
-              {hoveredCat ? (
-                <motion.div
-                  key={hoveredCat.id}
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -5 }}
-                  transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="flex h-5 items-center gap-2 text-[14px] leading-5 whitespace-nowrap tabular-nums"
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: hoveredCat.color }}
-                    className="h-2 w-2 shrink-0 rounded-full"
-                  />
-                  <span className="truncate text-muted-foreground">
-                    <strong className="font-medium text-foreground">
-                      {hoveredCat.label}
-                    </strong>{" "}
-                    · {formatEuro(hoveredCat.spent)} ({hoveredCat.percentage} % des dépenses)
+              <motion.p
+                key={hoveredId ?? "default-subtitle"}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="flex h-5 items-center gap-2 text-[14px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
+              >
+                {hoveredCat ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: hoveredCat.color }}
+                      className="h-2 w-2 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">
+                      <strong className="font-medium text-foreground">{hoveredCat.label}</strong>
+                      {" · "}
+                      {hoveredCat.percentage} % des dépenses
+                      {hoveredDelta !== null &&
+                        ` · ${hoveredDelta > 0 ? "+" : ""}${hoveredDelta} % sur un mois`}
+                    </span>
+                  </>
+                ) : hoveredId === OTHERS_ID ? (
+                  <span className="truncate">
+                    <strong className="font-medium text-foreground">{formatList(othersLabels)}</strong>
                   </span>
-                </motion.div>
-              ) : (
-                <motion.p
-                  key="default-subtitle"
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -5 }}
-                  transition={{ duration: 0.16, ease: "easeOut" }}
-                  className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
-                >
-                  Part dans les dépenses du mois
-                </motion.p>
-              )}
+                ) : (
+                  <span className="truncate">Dépenses du mois, par catégorie</span>
+                )}
+              </motion.p>
             </AnimatePresence>
           </div>
         </div>
@@ -92,7 +140,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
         />
       </div>
 
-      {/* Category Share Columns (stretches to fill all available height) */}
+      {/* Mosaïque : surface de chaque tuile proportionnelle au montant */}
       {categories.length === 0 ? (
         <div className="flex flex-1 min-h-[245px] items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
           {settings.bankConnected
@@ -100,129 +148,99 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
             : "Connectez votre banque pour suivre vos dépenses par catégorie."}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col justify-end gap-3">
-          <div className="relative flex-1 min-h-[245px] w-full">
-            {/* Horizontal round-dotted threshold line */}
-            <div
-              aria-hidden="true"
-              style={{ bottom: `${alertLineBottom}%` }}
-              className="pointer-events-none absolute inset-x-0 z-10 h-[2px] translate-y-1/2 bg-[radial-gradient(circle,#5c5c64_1px,transparent_1px)] bg-[length:6px_2px] bg-repeat-x transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            />
+        <div ref={mosaicRef} className="relative flex-1 min-h-[245px] w-full">
+          {rects.map((rect) => {
+            const isOthers = rect.id === OTHERS_ID;
+            const cat = isOthers ? null : byId.get(rect.id);
+            if (!isOthers && !cat) return null;
 
-            {/* Threshold label pill */}
-            <div
-              style={{ bottom: `calc(${alertLineBottom}% - 13px)` }}
-              className="pointer-events-none absolute right-2 z-20 rounded-[5px] bg-control px-2 py-1 text-[11px] font-normal text-[#d2d2d4] tabular-nums transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            >
-              Alerte à {alertThreshold} %
-            </div>
+            const width = Math.max(0, rect.width - TILE_GAP);
+            const height = Math.max(0, rect.height - TILE_GAP);
+            const size = tileSize(width, height);
+            const spent = isOthers ? group.othersSpent : cat!.spent;
+            const label = isOthers
+              ? `${group.others.length} autres`
+              : cat!.label;
+            const delta = cat ? mosaicDeltaPct(cat.spent, cat.prevSpent) : null;
+            const isHovered = hoveredId === rect.id;
+            const isDimmed = hoveredId !== null && !isHovered;
+            const href = isOthers
+              ? buildOperationsHref({ filter: "expenses" })
+              : buildOperationsHref({ category: cat!.id });
+            const ariaLabel = isOthers
+              ? `Voir les dépenses : ${formatList(othersLabels)}, ${formatEuro(spent)}`
+              : `Voir les opérations ${cat!.label} : ${formatEuro(spent)}, ${cat!.percentage} % des dépenses`;
 
-            {/* Columns */}
-            <div
-              className="grid h-full gap-3 sm:gap-4"
-              style={{
-                gridTemplateColumns: `repeat(${Math.max(categories.length, 1)}, minmax(0, 1fr))`,
-              }}
-            >
-              {categories.map((cat) => {
-                const isHovered = hoveredId === cat.id;
-                const isDimmed = hoveredId !== null && !isHovered;
-                return (
-                  <Link
-                    key={cat.id}
-                    href={buildOperationsHref({ category: cat.id })}
-                    aria-label={`Voir les opérations ${cat.label} (${cat.percentage} % des dépenses)`}
-                    onMouseEnter={() => setHoveredId(cat.id)}
-                    onMouseLeave={() => setHoveredId(null)}
-                    onFocus={() => setHoveredId(cat.id)}
-                    onBlur={() => setHoveredId(null)}
-                    className="relative flex h-full flex-col justify-end overflow-visible rounded-[10px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
-                  >
-                    {/* Diagonal hatched lines filling the track behind the bar */}
-                    <div
-                      aria-hidden="true"
-                      className="bg-diagonal-hatch pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]"
-                    />
-
-                    {/* Floating trend badge (highest M-1 progression) */}
-                    {cat.trendDelta && (
-                      <motion.div
-                        key={`${animKey}-badge-${cat.id}`}
-                        initial={{ bottom: "0%", opacity: 0 }}
-                        animate={{
-                          bottom: `calc(${Math.min(Math.max(cat.percentage, 14), 95)}% - 13px)`,
-                          opacity: 1,
-                        }}
-                        transition={CHART_TRANSITION}
-                        className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181b] shadow-md whitespace-nowrap tabular-nums"
-                      >
-                        <TrendTriangle
-                          direction="up"
-                          className="h-2 w-2 text-[#18181b]"
-                        />
-                        <span>{cat.trendDelta.replace(/^[+-]/, "")}</span>
-                      </motion.div>
-                    )}
-
-                    {/* Filled vertical bar */}
-                    <motion.div
-                      key={`${animKey}-bar-${cat.id}`}
-                      initial={{ height: "0%" }}
-                      animate={{
-                        height: `${Math.min(100, Math.max(14, cat.percentage))}%`,
-                      }}
-                      transition={CHART_TRANSITION}
-                      style={{
-                        backgroundColor: cat.color,
-                      }}
-                      className={`relative z-10 flex w-full items-end overflow-hidden rounded-[10px] px-3 pb-3.5 transition-[filter,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isHovered ? "brightness-110" : isDimmed ? "opacity-75" : ""
-                      }`}
-                    >
-                      <span
-                        style={{ color: cat.textColor }}
-                        className="text-[16px] sm:text-[18px] font-semibold leading-none tabular-nums"
-                      >
-                        {cat.percentage} %
-                      </span>
-                    </motion.div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Category labels */}
-          <div
-            className="grid gap-3 sm:gap-4 text-center"
-            style={{
-              gridTemplateColumns: `repeat(${Math.max(categories.length, 1)}, minmax(0, 1fr))`,
-            }}
-          >
-            {categories.map((cat) => (
-              <span
-                key={cat.id}
-                className={`truncate text-[13px] transition-colors duration-150 ${
-                  hoveredId === cat.id ? "text-foreground" : "text-muted-foreground"
-                }`}
+            return (
+              <motion.div
+                key={rect.id}
+                initial={{ opacity: 0, scale: 0.96, left: rect.x, top: rect.y, width, height }}
+                animate={{ opacity: 1, scale: 1, left: rect.x, top: rect.y, width, height }}
+                transition={CHART_TRANSITION}
+                className="absolute"
               >
-                {cat.label}
-              </span>
-            ))}
-          </div>
+                <Link
+                  href={href}
+                  aria-label={ariaLabel}
+                  onMouseEnter={() => setHoveredId(rect.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onFocus={() => setHoveredId(rect.id)}
+                  onBlur={() => setHoveredId(null)}
+                  style={
+                    isOthers ? undefined : { backgroundColor: cat!.color, color: cat!.textColor }
+                  }
+                  className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[12px] tabular-nums transition-[filter,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                    size === "lg" ? "p-3.5" : "p-2.5"
+                  } ${isOthers ? "bg-control text-muted-foreground" : ""} ${
+                    isHovered ? "brightness-110" : isDimmed ? "opacity-60" : ""
+                  }`}
+                >
+                  {isOthers && (
+                    <span
+                      aria-hidden="true"
+                      className="bg-diagonal-hatch pointer-events-none absolute inset-0"
+                    />
+                  )}
+
+                  {size !== "xs" && (
+                    <span
+                      className={`relative truncate leading-tight ${
+                        size === "lg" ? "text-[13px]" : size === "md" ? "text-[12px]" : "text-[11px]"
+                      } ${isOthers ? "" : "opacity-90"}`}
+                    >
+                      {label}
+                    </span>
+                  )}
+
+                  {(size === "lg" || size === "md") && (
+                    <span className="relative flex flex-col gap-0.5">
+                      <span
+                        className={`font-semibold leading-none tracking-tight ${
+                          size === "lg" ? "text-[17px]" : "text-[14px]"
+                        } ${isOthers ? "text-foreground" : ""}`}
+                      >
+                        {formatEuro(spent)}
+                      </span>
+                      {delta !== null && (size === "lg" || height >= 76) && (
+                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium leading-none opacity-90">
+                          <TrendTriangle direction={delta > 0 ? "up" : "down"} className="h-[7px] w-[7px]" />
+                          {Math.abs(delta)} %
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </Link>
+              </motion.div>
+            );
+          })}
         </div>
       )}
 
       {/* Context footer */}
       <div className="flex items-center justify-between gap-2 pt-1 text-[12px] text-muted-foreground tabular-nums">
-        <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#68686d]" />
-          <span>Seuil d&apos;alerte à {alertThreshold} % des dépenses</span>
-        </div>
-        {totalScopeSpent > 0 && (
-          <span className="text-subtle">
-            Top {categories.length} : {formatEuro(totalScopeSpent)}
-          </span>
+        <span className="truncate">{comparisonLabel}</span>
+        {totalSpent > 0 && (
+          <span className="shrink-0 text-subtle">Total {formatEuro(totalSpent)}</span>
         )}
       </div>
     </section>

@@ -16,15 +16,23 @@
   --surface-raised: #141416; /* modales, popovers */
   --control: #1c1c1e; /* contrôles et sous-blocs internes */
   --control-hover: #242428;
-  /* Bordures existantes (conservées telles quelles) */
+  --active: #2e2e34; /* état actif (segment, jour sélectionné) */
+  --active-hover: #3f3f45;
+  --field: #17171a; /* champs, sous-cartes des fenêtres, popovers */
+  --track: #3a3a3d; /* pistes, poignées, axes discrets */
+  /* Bordures : cartes principales seulement */
   --line: #2b2b2d;
+  --line-strong: #4b4b52; /* bordure de champ au focus */
   /* Textes secondaires */
   --text-soft: #d4d4d8;
   --subtle: #8e8e92;
   --faint: #6f6f75;
+  --dim: #55555c;
   /* Couleurs de sens */
   --positive: #02d05c;
   --negative: #ff6908;
+  --positive-soft: #b7f5cf; /* textes positifs sur fond teinté */
+  --negative-soft: #ffb085; /* textes d'alerte sur fond teinté */
   --brand-blue: #4566ff;
 }
 
@@ -40,12 +48,20 @@
   --color-surface-raised: var(--surface-raised);
   --color-control: var(--control);
   --color-control-hover: var(--control-hover);
+  --color-active: var(--active);
+  --color-active-hover: var(--active-hover);
+  --color-field: var(--field);
+  --color-track: var(--track);
+  --color-line-strong: var(--line-strong);
+  --color-dim: var(--dim);
   --color-line: var(--line);
   --color-text-soft: var(--text-soft);
   --color-subtle: var(--subtle);
   --color-faint: var(--faint);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative-soft: var(--negative-soft);
   --color-brand-blue: var(--brand-blue);
   --font-sans: var(--font-space-grotesk);
   --font-serif: var(--font-recoleta), Georgia, serif;

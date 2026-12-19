@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { motion } from "framer-motion";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, MODAL_SECTION_CLASS, MODAL_SECTION_DIVIDER_CLASS } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { formatEuro } from "@/lib/format";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
@@ -56,7 +56,12 @@ export function LiquidityDetailModal({ open, onClose, liquidity, monthLabel }: L
             const meta = LIQUIDITY_TIER_META[tier.tier];
             const lines = liquidity.lines.filter((l) => l.tier === tier.tier);
             return (
-              <section key={tier.tier} aria-label={meta.label} className="flex flex-col gap-2">
+              <section
+                key={tier.tier}
+                aria-label={meta.label}
+                className={`${MODAL_SECTION_CLASS} ${MODAL_SECTION_DIVIDER_CLASS}`}
+              >
+                <div className="px-3.5 py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <span
@@ -68,22 +73,23 @@ export function LiquidityDetailModal({ open, onClose, liquidity, monthLabel }: L
                   </div>
                   <p className="shrink-0 text-[14px] font-medium text-foreground tabular-nums">
                     {formatEuro(tier.amount)}
-                    <span className="ml-1.5 text-[12.5px] font-normal text-subtle">{tier.sharePct} %</span>
+                    <span className="ml-1.5 text-[12px] font-normal text-subtle">{tier.sharePct} %</span>
                   </p>
                 </div>
-                <p className="-mt-1 text-[12.5px] text-subtle">{meta.hint}</p>
-                <ul className="flex flex-col gap-0.5 rounded-[12px] bg-control p-1.5">
+                <p className="mt-0.5 text-[12px] text-subtle">{meta.hint}</p>
+                </div>
+                <ul className="flex flex-col gap-0.5 p-1.5">
                   {lines.map((line) => (
                     <li
                       key={line.id}
                       className="flex items-center justify-between gap-3 rounded-[8px] px-2.5 py-2"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-[13.5px] text-foreground">{line.label}</p>
+                        <p className="truncate text-[14px] text-foreground">{line.label}</p>
                         <p className="truncate text-[12px] text-subtle">{line.note}</p>
                       </div>
                       <p
-                        className={`shrink-0 text-[13.5px] tabular-nums ${
+                        className={`shrink-0 text-[14px] tabular-nums ${
                           line.amount < 0 ? "text-negative" : "text-text-soft"
                         }`}
                       >
@@ -96,7 +102,7 @@ export function LiquidityDetailModal({ open, onClose, liquidity, monthLabel }: L
             );
           })}
           {visibleTiers.length === 0 && (
-            <p className="rounded-[12px] bg-control px-4 py-6 text-center text-[13px] text-subtle">
+            <p className={`${MODAL_SECTION_CLASS} px-4 py-6 text-center text-[13px] text-subtle`}>
               Aucun compte ni placement pour l&apos;instant.
             </p>
           )}

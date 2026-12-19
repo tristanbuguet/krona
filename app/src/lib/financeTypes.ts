@@ -51,7 +51,8 @@ export interface CategoryUtilizationItem {
   spent: number;
   color: string;
   textColor: string;
-  trendDelta?: string;
+  /** Dépense du mois précédent sur la même catégorie, coupée au même jour pour le mois en cours. */
+  prevSpent: number;
 }
 
 export interface SubscriptionItem {
@@ -226,6 +227,8 @@ export interface HomeComputedData {
   cashflowSeries: Record<CashflowRangeKey, CashflowPoint[]>;
   accountOptions: AccountFilterOption[];
   categoriesByAccount: Record<AccountFilterKey, CategoryUtilizationItem[]>;
+  /** Jour auquel le mois précédent est coupé pour comparer les catégories (null : mois entier). */
+  categoriesComparisonDay: number | null;
   abonnements: {
     totalMonthly: number;
     daysInMonth: number;

@@ -25,6 +25,7 @@ import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
+  MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
 import { CHART_DURATION, CHART_EASE, POPOVER_TRANSITION } from "@/lib/chartMotion";
@@ -227,7 +228,7 @@ export function OperationEditPopover({
       <div className="flex items-center justify-between gap-2">
         <h2
           id="operation-edit-title"
-          className="text-[13.5px] font-semibold tracking-tight text-foreground"
+          className="text-[14px] font-semibold tracking-tight text-foreground"
         >
           Modifier l&apos;opération
         </h2>
@@ -244,14 +245,14 @@ export function OperationEditPopover({
           autoFocus={canAutoFocus}
           aria-label="Nom de l'opération"
           placeholder="Nom de l'opération"
-          className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
+          className="w-full rounded-[8px] border border-transparent bg-control px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-line-strong focus:outline-none"
         />
 
         {operation.refundSuggestion ? (
-          <div className="flex flex-col gap-2 rounded-[10px] bg-control p-2.5">
+          <div className={`${MODAL_SECTION_CLASS} flex flex-col gap-2 p-2.5`}>
             <div className="flex items-start gap-2">
               <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted-foreground" />
-              <p className="text-[11.5px] leading-snug text-text-soft">
+              <p className="text-[12px] leading-snug text-text-soft">
                 Remboursement probable.{" "}
                 <span className="text-muted-foreground">
                   {describeRefundSuggestion(operation.refundSuggestion)}
@@ -304,7 +305,7 @@ export function OperationEditPopover({
                       }
                     : undefined
                 }
-                className={`flex aspect-square items-center justify-center rounded-lg transition-all duration-150 active:scale-[0.95] cursor-pointer ${
+                className={`flex aspect-square items-center justify-center rounded-[8px] transition-all duration-150 active:scale-[0.95] cursor-pointer ${
                   isSelected
                     ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                     : "bg-control hover:bg-control-hover"
@@ -339,14 +340,14 @@ export function OperationEditPopover({
           <button
             type="button"
             onClick={onClose}
-            className={`${MODAL_BUTTON_SECONDARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+            className={`${MODAL_BUTTON_SECONDARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12px]`}
           >
             Annuler
           </button>
           <button
             type="submit"
             disabled={merchant.trim().length === 0}
-            className={`${MODAL_BUTTON_PRIMARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+            className={`${MODAL_BUTTON_PRIMARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12px]`}
           >
             Enregistrer
           </button>
@@ -410,7 +411,7 @@ export function OperationEditPopover({
             transformOrigin:
               coords?.placement === "top" ? "bottom center" : "top center",
           }}
-          className="fixed z-50 rounded-[16px] border border-[#323236] bg-[#161618]/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
+          className="fixed z-50 rounded-[18px] border border-track bg-field/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
         >
           {content}
         </motion.div>

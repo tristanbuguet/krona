@@ -26,6 +26,7 @@ import type {
 } from "@/lib/financeTypes";
 import { CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
+import { PALETTE } from "@/lib/palette";
 
 interface OperationsKpiGridProps {
   monthKey: MonthKey;
@@ -33,7 +34,7 @@ interface OperationsKpiGridProps {
   meta: OperationsComputedMeta;
 }
 
-const INCOME_COLORS = ["#02d05c", "#139e42", "#38bdf8", "#a163f0"];
+const INCOME_COLORS = [PALETTE.positive, "#139e42", "#38bdf8", "#a163f0"];
 
 export function OperationsKpiGrid({
   monthKey,
@@ -173,7 +174,7 @@ export function OperationsKpiGrid({
     : 50;
 
   const cashflowPositive = netCashflow >= 0;
-  const cashflowAccent = cashflowPositive ? "#02d05c" : "#ff6908";
+  const cashflowAccent = cashflowPositive ? PALETTE.positive : PALETTE.negative;
 
   return (
     <section
@@ -402,10 +403,10 @@ export function OperationsKpiGrid({
                         initial={{ height: "0%" }}
                         animate={{ height: `${fillPct}%` }}
                         transition={CHART_TRANSITION}
-                        className={`relative z-10 w-full rounded-[4px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        className={`relative z-10 w-full rounded-[5px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isHovered || isPeak
                             ? "bg-negative"
-                            : "bg-[#343438] group-hover:bg-[#44444a]"
+                            : "bg-active group-hover:bg-active-hover"
                         }`}
                       />
                     )}
@@ -533,10 +534,10 @@ export function OperationsKpiGrid({
                           isHovered
                             ? "bg-[#6b8aff]"
                             : isAfter
-                              ? "bg-[#232326]"
+                              ? "bg-control-hover"
                               : aboveAvg
                               ? "bg-[#3567ff]"
-                              : "bg-[#303033] group-hover:bg-[#3f3f45]"
+                              : "bg-active group-hover:bg-active-hover"
                         }`}
                       />
                     </div>

@@ -11,6 +11,7 @@ import {
 import { motion } from "framer-motion";
 import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { nearestIndex } from "@/lib/chartScrub";
+import { PALETTE } from "@/lib/palette";
 
 /**
  * Briques communes des courbes de Krona, sur le modèle de Trade Republic : un curseur qu'on
@@ -19,8 +20,8 @@ import { nearestIndex } from "@/lib/chartScrub";
  */
 
 /** Gris de la partie de courbe située après le curseur. */
-export const CHART_DIM_COLOR = "#3a3a3f";
-export const CHART_LABEL_COLOR = "#858589";
+export const CHART_DIM_COLOR = PALETTE.track;
+export const CHART_LABEL_COLOR = PALETTE.subtle;
 export const CHART_GRID_COLOR = "#2a2a2e";
 
 /**
@@ -161,7 +162,7 @@ export function SplitPath({
           <rect x={splitX} y={-20} width={Math.max(width + 20 - splitX, 0)} height={height + 40} />
         </clipPath>
       </defs>
-      <g clipPath={`url(#${id}-before)`}>{renderPath((isArea ? fill : stroke) ?? "#f5f5f5", strokeOpacity)}</g>
+      <g clipPath={`url(#${id}-before)`}>{renderPath((isArea ? fill : stroke) ?? PALETTE.foreground, strokeOpacity)}</g>
       {dimColor !== "transparent" && (
         <g clipPath={`url(#${id}-after)`}>{renderPath(dimColor, 1)}</g>
       )}
@@ -186,7 +187,7 @@ export function ChartCursorDot({
   return (
     <g pointerEvents="none">
       <circle cx={x} cy={y} r={halo} fill={color} fillOpacity={0.28} />
-      <circle cx={x} cy={y} r={core} fill="#f5f5f5" stroke="#121214" strokeWidth={1.5} />
+      <circle cx={x} cy={y} r={core} fill={PALETTE.foreground} stroke={PALETTE.surface} strokeWidth={1.5} />
     </g>
   );
 }

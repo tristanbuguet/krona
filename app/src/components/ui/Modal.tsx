@@ -13,7 +13,14 @@ export const MODAL_SURFACE_CLASS =
 
 /** Feuille du bas (téléphone) : bord supérieur arrondi, même matière que les fenêtres. */
 export const SHEET_SURFACE_CLASS =
-  "rounded-t-[22px] border-t border-line bg-surface-raised shadow-[0_-24px_48px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-t-[18px] border-t border-line bg-surface-raised shadow-[0_-24px_48px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.05)]";
+
+/**
+ * Section encadrée d'une fenêtre (paramètres, ordre, détails) : un bloc par sujet, fin contour,
+ * lignes séparées par MODAL_SECTION_DIVIDER_CLASS. C'est la seule sous-carte qui garde une bordure.
+ */
+export const MODAL_SECTION_CLASS = "rounded-[12px] border border-line bg-field overflow-hidden";
+export const MODAL_SECTION_DIVIDER_CLASS = "divide-y divide-white/[0.06]";
 
 export const MODAL_BUTTON_SECONDARY_CLASS =
   "rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-control-hover active:scale-[0.98] disabled:opacity-40 cursor-pointer";
@@ -102,7 +109,7 @@ export function Modal({
                 onPointerDown={(e) => dragControls.start(e)}
                 className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-3"
               >
-                <span aria-hidden="true" className="h-1 w-9 rounded-full bg-[#3a3a3f]" />
+                <span aria-hidden="true" className="h-1 w-9 rounded-full bg-track" />
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(calc(env(safe-area-inset-bottom)-var(--app-bottom-gap,0px)),20px)] no-scrollbar">
                 {children}

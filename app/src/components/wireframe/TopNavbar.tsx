@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Calendar, Landmark, Settings } from "lucide-react";
+import { Calendar, Landmark, Settings } from "lucide-react";
 import { NAV_ITEMS, getPageTitle, isNavItemActive } from "./navItems";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useSettings } from "@/components/SettingsProvider";
@@ -13,7 +12,7 @@ import { useSettingsModal } from "@/components/SettingsModalProvider";
 import type { SettingsTabKey } from "@/components/SettingsModal";
 import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
-import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { Dropdown } from "@/components/ui/Dropdown";
 
 function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
   return (
@@ -65,30 +64,6 @@ export function TopNavbar() {
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [bankMenuOpen, setBankMenuOpen] = useState(false);
   const { openSettings: openSettingsModal } = useSettingsModal();
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setMonthMenuOpen(false);
-      }
-    }
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setMonthMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, []);
-
   const currentOption =
     availableMonths.find((opt) => opt.key === selectedMonth) ??
     availableMonths[0];
@@ -100,7 +75,7 @@ export function TopNavbar() {
   }
 
   return (
-      <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background pt-[env(safe-area-inset-top)]">
+      <header className="relative z-30 shrink-0 w-full border-b border-line bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
           <div className="flex min-w-0 items-center gap-6 sm:gap-9">
@@ -139,10 +114,10 @@ export function TopNavbar() {
                     href={item.href}
                     aria-label={item.label}
                     title={item.label}
-                    className={`flex items-center gap-2 rounded-[8px] px-3 py-2.5 text-sm font-medium lg:px-3.5 transition-colors duration-200 ${
+                    className={`flex items-center gap-2 rounded-[8px] px-3 py-2.5 text-[14px] font-medium lg:px-3.5 transition-colors duration-200 ${
                       isActive
                         ? "bg-control text-foreground"
-                        : "text-[#a2a2a4] hover:bg-control hover:text-foreground"
+                        : "text-muted-foreground hover:bg-control hover:text-foreground"
                     }`}
                   >
                     <Icon className="h-4 w-4 stroke-[1.75]" />
@@ -157,60 +132,22 @@ export function TopNavbar() {
           {/* Right group: Period Selector + Bank sync pill */}
           <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
             {/* Period Selector */}
-            <div className="relative" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setBankMenuOpen(false);
-                  setMonthMenuOpen((prev) => !prev);
-                }}
-                aria-expanded={monthMenuOpen}
-                className="flex items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
-              >
-                {/* Téléphone : sans icône, pour laisser la place au titre de la page */}
-                <Calendar className="hidden h-3.5 w-3.5 text-muted-foreground stroke-[1.75] sm:block" />
-                <span>{currentOption?.pill ?? "Ce mois-ci"}</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${
-                    monthMenuOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              <AnimatePresence>
-                {monthMenuOpen && (
-                  <motion.div
-                    {...POPOVER_MOTION}
-                    style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-30 mt-2 max-h-72 w-48 overflow-y-auto no-scrollbar rounded-[10px] border border-[#363639] bg-surface-raised p-1 shadow-xl"
-                  >
-                    {availableMonths.map((opt) => {
-                      const isSelected = opt.key === selectedMonth;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => {
-                            setSelectedMonth(opt.key);
-                            setMonthMenuOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-left text-[13px] transition-colors duration-150 cursor-pointer ${
-                            isSelected
-                              ? "bg-control font-medium text-foreground"
-                              : "text-muted-foreground hover:bg-control hover:text-foreground"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isSelected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-positive" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <Dropdown
+              ariaLabel="Choisir la période"
+              options={availableMonths.map((opt) => ({ value: opt.key, label: opt.label }))}
+              value={selectedMonth}
+              onChange={(key) => setSelectedMonth(key)}
+              isOpen={monthMenuOpen}
+              onOpenChange={(open) => {
+                if (open) setBankMenuOpen(false);
+                setMonthMenuOpen(open);
+              }}
+              triggerLabel={currentOption?.pill ?? "Ce mois-ci"}
+              icon={
+                // Téléphone : sans icône, pour laisser la place au titre de la page
+                <Calendar className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground stroke-[1.75] sm:block" />
+              }
+            />
 
             {/* Bank Sync Pill + Anchored Pop-in */}
             <div className="relative">
@@ -240,7 +177,7 @@ export function TopNavbar() {
                   aria-hidden="true"
                   className={`absolute right-[6px] top-[6px] h-[7px] w-[7px] rounded-full ring-2 ring-control ${
                     !settings.bankConnected
-                      ? "bg-[#5a5a60]"
+                      ? "bg-dim"
                       : bankSyncError
                         ? "bg-negative"
                         : bankSyncWarnings.length > 0

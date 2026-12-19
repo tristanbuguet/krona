@@ -24,6 +24,7 @@ import {
 import { CATEGORIES, CategoryKey } from "@/lib/categories";
 import { buildBrandLogoApiUrl } from "@/lib/brandLogos";
 import type { SubscriptionBrandKey } from "@/lib/financeTypes";
+import { PALETTE } from "@/lib/palette";
 
 export function BoursoBankLogo({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -49,7 +50,7 @@ export function CategoryBadgeIcon({
   categoryKey: CategoryKey;
   color?: string;
 }) {
-  const resolvedColor = color ?? CATEGORIES[categoryKey]?.color ?? "#a0a0a2";
+  const resolvedColor = color ?? CATEGORIES[categoryKey]?.color ?? PALETTE.mutedForeground;
   const props = { size: 16, strokeWidth: 1.75, style: { color: resolvedColor } };
 
   switch (categoryKey) {
@@ -104,7 +105,7 @@ function BrandFallbackSvg({
           <circle cx="12" cy="12" r="10" fill={color} />
           <path
             d="M7.2 9.4c3.3-1 6.9-.8 9.9.7M7.9 12.6c2.7-.8 5.6-.6 8 .6M8.7 15.6c2-.6 4.2-.4 6 .5"
-            stroke="#101010"
+            stroke={PALETTE.background}
             strokeWidth="1.9"
             strokeLinecap="round"
           />
@@ -124,7 +125,7 @@ function BrandFallbackSvg({
           <rect x="2" y="2" width="20" height="20" rx="5" fill="#FE7000" />
           <path
             d="M8.5 7.2h4.2c1.6 0 2.6.8 2.6 2.1 0 .9-.5 1.6-1.3 1.9 1.1.3 1.7 1.1 1.7 2.2 0 1.5-1.1 2.4-2.9 2.4H8.5V7.2Zm2.1 3.3h1.8c.6 0 1-.3 1-.9s-.4-.9-1-.9h-1.8v1.8Zm0 3.7h2c.7 0 1.1-.4 1.1-1s-.4-1-1.1-1h-2v2Z"
-            fill="#101010"
+            fill={PALETTE.background}
           />
         </svg>
       );
@@ -161,7 +162,7 @@ function BrandFallbackSvg({
           <rect x="2" y="2" width="20" height="20" rx="5" fill="#18181B" stroke="#2e2e34" />
           <path
             d="M7.5 7.5v5.1c0 2.1 1.4 3.4 3.5 3.4s3.5-1.3 3.5-3.4V7.5h-1.8v5c0 1.2-.7 1.9-1.7 1.9s-1.7-.7-1.7-1.9v-5H7.5Zm8.3 2.7v5.6h1.7v-3.1c0-.9.5-1.4 1.3-1.4h.4V9.9h-.4c-.6 0-1 .3-1.3.8v-.5h-1.7Z"
-            fill="#f5f5f5"
+            fill={PALETTE.foreground}
           />
         </svg>
       );

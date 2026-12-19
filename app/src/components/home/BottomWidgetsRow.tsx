@@ -21,6 +21,7 @@ import {
   CategoryBadgeIcon,
   SubscriptionBrandIcon,
 } from "@/components/home/BrandAndCategoryIcons";
+import { PALETTE } from "@/lib/palette";
 
 type SubscriptionViewMode = "list" | "calendar";
 
@@ -38,7 +39,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
   const router = useRouter();
   const [subView, setSubView] = useState<SubscriptionViewMode>("list");
   const [hoveredSubDay, setHoveredSubDay] = useState<number | null>(null);
-  const [invRange, setInvRange] = useState<InvestmentRangeKey>("1a");
+  const [invRange, setInvRange] = useState<InvestmentRangeKey>("5j");
   const [hoveredInvIdx, setHoveredInvIdx] = useState<number | null>(null);
 
   const { abonnements, dernieresOperations, investissement } = data;
@@ -145,7 +146,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.14, ease: "easeOut" }}
-                    className="flex h-5 items-center gap-1.5 text-[12.5px] leading-5 whitespace-nowrap tabular-nums"
+                    className="flex h-5 items-center gap-1.5 text-[12px] leading-5 whitespace-nowrap tabular-nums"
                   >
                     <span
                       aria-hidden="true"
@@ -285,14 +286,14 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         <div
                           key={`day-${dayNum}`}
                           aria-current={isToday ? "date" : undefined}
-                          className="relative flex items-center justify-center rounded-[7px] text-[11px] tabular-nums select-none"
+                          className="relative flex items-center justify-center rounded-[8px] text-[11px] tabular-nums select-none"
                         >
                           <span
                             className={
                               isToday
                                 ? "inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-foreground font-semibold leading-none text-surface"
                                 : isPast
-                                  ? "leading-none text-[#525259]"
+                                  ? "leading-none text-dim"
                                   : "leading-none text-subtle"
                             }
                           >
@@ -325,18 +326,18 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         onMouseEnter={() => setHoveredSubDay(dayNum)}
                         onFocus={() => setHoveredSubDay(dayNum)}
                         onBlur={() => setHoveredSubDay(null)}
-                        className={`group/day relative flex items-center justify-between gap-1 rounded-[7px] px-1.5 sm:px-2 transition-colors duration-150 cursor-default ${
+                        className={`group/day relative flex items-center justify-between gap-1 rounded-[8px] px-1.5 sm:px-2 transition-colors duration-150 cursor-default ${
                           isToday
                             ? isHovered
-                              ? "bg-[#2a2a33]"
-                              : "bg-[#23232b]"
+                              ? "bg-active"
+                              : "bg-control-hover"
                             : isSettledPaid
                               ? isHovered
-                                ? "bg-[#1e1e23]"
-                                : "bg-[#161619]"
+                                ? "bg-control"
+                                : "bg-field"
                               : isHovered
-                                ? "border border-dashed border-white/[0.18] bg-[#2e2e38]"
-                                : "border border-dashed border-white/[0.12] bg-[#23232c]"
+                                ? "border border-dashed border-white/[0.18] bg-active"
+                                : "border border-dashed border-white/[0.12] bg-control-hover"
                         }`}
                       >
                         <span
@@ -344,7 +345,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                             isToday
                               ? "inline-flex h-[20px] w-[20px] items-center justify-center rounded-full bg-foreground font-semibold text-surface"
                               : isSettledPaid
-                                ? "text-[#5f5f67]"
+                                ? "text-dim"
                                 : "font-semibold text-foreground"
                           }`}
                         >
@@ -369,7 +370,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                                 zIndex: MAX_STACKED_LOGOS - idx,
                                 boxShadow: idx > 0 ? `0 0 0 2px ${cellBg}` : undefined,
                               }}
-                              className={`relative flex shrink-0 rounded-[6px] transition-[margin] duration-200 ease-out ${
+                              className={`relative flex shrink-0 rounded-[5px] transition-[margin] duration-200 ease-out ${
                                 idx === 0 ? "" : isHovered ? "ml-[3px]" : "-ml-[8px]"
                               }`}
                             >
@@ -460,7 +461,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
             <Link
               href="/investments"
-              className="rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
+              className="rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
             >
               Investissement
             </Link>
@@ -484,7 +485,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
 
         {/* Portfolio valuation (updated inline on hover without layout shift) */}
         <div className="flex h-8 items-baseline gap-3">
-          <p className="font-serif text-[32px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+          <p className="font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(displayInvValue)}
           </p>
           <div className="relative h-5 flex-1 min-w-0 overflow-hidden">
@@ -592,8 +593,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
               >
                 <defs>
                   <linearGradient id="portfolioAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4566ff" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#4566ff" stopOpacity="0.01" />
+                    <stop offset="0%" stopColor={PALETTE.brandBlue} stopOpacity="0.28" />
+                    <stop offset="100%" stopColor={PALETTE.brandBlue} stopOpacity="0.01" />
                   </linearGradient>
                 </defs>
 
@@ -609,7 +610,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 <path
                   d={invPath}
                   fill="none"
-                  stroke="#4566ff"
+                  stroke={PALETTE.brandBlue}
                   strokeWidth="2.25"
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
@@ -648,7 +649,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-[#858589] tabular-nums">
+          <div className="flex items-center justify-between text-[11px] text-subtle tabular-nums">
             {activeInvSeries.labels.map((lbl, idx) => (
               <span
                 key={`${lbl}-${idx}`}

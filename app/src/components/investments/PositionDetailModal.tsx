@@ -6,6 +6,7 @@ import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
+  MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -19,6 +20,7 @@ import { PositionBrandIcon } from "./PositionBrandIcon";
 import { POSITION_RANGE_OPTIONS, PositionTile } from "./PositionsCard";
 import { usePositionCharts } from "./usePositionCharts";
 import { formatEnvelopeShort, formatOrderDateLabel } from "./orderForm";
+import { PALETTE } from "@/lib/palette";
 
 interface PositionDetailModalProps {
   position: PositionItem | null;
@@ -38,7 +40,7 @@ function Stat({ label, value, valueClassName = "text-foreground" }: {
   valueClassName?: string;
 }) {
   return (
-    <div className="rounded-[12px] bg-control px-3.5 py-3">
+    <div className="px-3.5 py-3">
       <p className="text-[12px] text-subtle">{label}</p>
       <p className={`mt-1 text-[15px] font-medium tabular-nums ${valueClassName}`}>{value}</p>
     </div>
@@ -56,7 +58,7 @@ export function PositionDetailModal({
   const titleId = useId();
   const { settings } = useSettings();
   const open = Boolean(position && detail);
-  const [chartRange, setChartRange] = useState<PositionChartRange>("1m");
+  const [chartRange, setChartRange] = useState<PositionChartRange>("1d");
   const chartPositions = useMemo(() => (position ? [position] : []), [position]);
   const seriesById = usePositionCharts(chartPositions, chartRange);
 
@@ -71,13 +73,13 @@ export function PositionDetailModal({
                 ticker={position.ticker}
                 symbol={detail.symbol}
                 name={position.name}
-                accentColor={position.accentColor || "#4566ff"}
+                accentColor={position.accentColor || PALETTE.brandBlue}
               />
               <div className="min-w-0">
                 <h2 id={titleId} className="truncate text-[17px] font-semibold tracking-tight text-foreground">
                   {position.name}
                 </h2>
-                <p className="truncate text-[12.5px] text-subtle tabular-nums">
+                <p className="truncate text-[12px] text-subtle tabular-nums">
                   {position.ticker} · {formatEnvelopeShort(detail.envelope)}
                 </p>
               </div>
@@ -105,7 +107,7 @@ export function PositionDetailModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`${MODAL_SECTION_CLASS} grid grid-cols-2 [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t [&>*]:border-white/[0.06]`}>
             <Stat label="Valorisation" value={formatEuro(detail.currentValueEur, { decimals: 2 })} />
             <Stat
               label={detail.unrealizedPnlEur < 0 ? "Moins-value latente" : "Plus-value latente"}
@@ -125,7 +127,7 @@ export function PositionDetailModal({
             <h3 className="text-[13px] font-medium text-muted-foreground">
               Ordres ({detail.orders.length})
             </h3>
-            <div className="flex max-h-[220px] flex-col gap-0.5 overflow-y-auto rounded-[12px] bg-control p-1.5 no-scrollbar">
+            <div className={`${MODAL_SECTION_CLASS} flex max-h-[220px] flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar`}>
               {detail.orders.map((ord) => {
                 const total =
                   ord.type === "dividend"
@@ -140,10 +142,10 @@ export function PositionDetailModal({
                         ? "Achat programmé"
                         : "Achat ponctuel";
                 return (
-                  <div key={ord.id} className="flex items-center justify-between gap-3 rounded-[9px] px-2.5 py-2">
+                  <div key={ord.id} className="flex items-center justify-between gap-3 rounded-[8px] px-2.5 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-medium text-foreground">{typeLabel}</p>
-                      <p className="truncate text-[11.5px] text-subtle tabular-nums">
+                      <p className="truncate text-[12px] text-subtle tabular-nums">
                         {formatOrderDateLabel(ord.date)}
                         {ord.type !== "dividend" &&
                           ` · ${formatQuantity(ord.quantity)} × ${formatEuro(ord.unitPriceEur, { decimals: 2 })}`}

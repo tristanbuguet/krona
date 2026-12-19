@@ -195,7 +195,7 @@ export function CategoryBreakdownCard({
               >
                 <div
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-control"
                 >
                   <CategoryBadgeIcon categoryKey={cat.key} color={cat.color} />
                 </div>
@@ -218,7 +218,7 @@ export function CategoryBreakdownCard({
                     />
                   </div>
 
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[12px] tabular-nums">
                     <span className="truncate text-subtle">
                       {cat.count} {cat.count > 1 ? "opérations" : "opération"} · {cat.sharePct} %
                     </span>

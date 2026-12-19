@@ -93,7 +93,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                 className="-mx-2.5 flex h-[59px] shrink-0 items-center justify-between gap-3 rounded-[12px] px-2.5"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="h-6 w-6 shrink-0 rounded-md bg-control" />
+                  <div className="h-6 w-6 shrink-0 rounded-[5px] bg-control" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="h-3.5 w-4/5 rounded bg-control" />
                     <div className="h-2.5 w-1/2 rounded bg-control/70" />
@@ -105,7 +105,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
           </div>
         ) : newsError && activeNews.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center">
-            <p className="text-[13px] text-[#ffb085]">{newsError}</p>
+            <p className="text-[13px] text-negative-soft">{newsError}</p>
           </div>
         ) : activeNews.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-[12px] border border-dashed border-line px-4 text-center">

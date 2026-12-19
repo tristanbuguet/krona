@@ -29,6 +29,7 @@ import { CHART_SWEEP_CLIP } from "@/lib/chartMotion";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
+import { PALETTE } from "@/lib/palette";
 
 export const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[] = [
   { key: "1d", label: "1 jour" },
@@ -200,14 +201,14 @@ export function PositionsCard({
         }`}
       >
         {filteredPositions.length === 0 ? (
-          <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
+          <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-line px-4 text-center text-[13px] text-subtle">
             <p>
               {data.positions.length === 0
                 ? "Aucune position en portefeuille."
                 : "Aucune position sur cette enveloppe."}
             </p>
             {marketError && (
-              <p className="text-[12px] text-[#ffb085]">{marketError}</p>
+              <p className="text-[12px] text-negative-soft">{marketError}</p>
             )}
             {data.positions.length === 0 && onManagePositions && (
               <button
@@ -348,8 +349,8 @@ export function PositionTile({
   const shownValue = activeIdx !== null ? points[activeIdx]?.value ?? lastValue : pos.value;
   const changePct = baseline > 0 ? ((activeIdx !== null ? shownValue : lastValue) / baseline - 1) * 100 : 0;
   const isPositive = changePct >= 0;
-  const perfColor = isPositive ? "#02d05c" : "#ff6908";
-  const accentColor = pos.accentColor || "#4566ff";
+  const perfColor = isPositive ? PALETTE.positive : PALETTE.negative;
+  const accentColor = pos.accentColor || PALETTE.brandBlue;
   const cursorX = activeIdx !== null ? coords[activeIdx]?.x ?? null : null;
   const focus = coords[activeIdx ?? coords.length - 1];
   const caption =
@@ -383,7 +384,7 @@ export function PositionTile({
             }
           : undefined
       }
-      className={`group flex rounded-[14px] bg-[#17171a] overflow-hidden ${
+      className={`group flex rounded-[12px] bg-field overflow-hidden ${
         isWide ? "sm:col-span-2" : ""
       } ${
         isDetail
@@ -431,7 +432,7 @@ export function PositionTile({
       >
         <p
           className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-            isDetail ? "text-[28px]" : "text-[17px] sm:text-[24px]"
+            isDetail ? "text-[28px]" : "text-[17px] sm:text-[28px]"
           }`}
         >
           {formatEuro(shownValue)}

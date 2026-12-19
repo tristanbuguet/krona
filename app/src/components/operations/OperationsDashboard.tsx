@@ -61,7 +61,7 @@ function OperationsSkeleton() {
         <div className="flex-1 space-y-4 pt-2">
           {Array.from({ length: 9 }).map((_, idx) => (
             <div key={idx} className="flex items-center gap-3">
-              <SkeletonBlock className="h-9 w-9 shrink-0 rounded-[10px] bg-control/80" />
+              <SkeletonBlock className="h-9 w-9 shrink-0 rounded-[8px] bg-control/80" />
               <div className="flex-1 space-y-1.5">
                 <SkeletonBlock className="h-3.5 w-2/5" />
                 <SkeletonBlock className="h-3 w-1/4 bg-control/60" />

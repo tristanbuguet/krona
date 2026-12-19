@@ -195,7 +195,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                             }}
                             className={`h-[3.5px] w-[3.5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                               tier === null
-                                ? "bg-[#303033]"
+                                ? "bg-active"
                                 : isActive
                                   ? hoveredTier === tier
                                     ? "scale-125 opacity-100"
@@ -278,10 +278,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                         height: `${scaledHeight}px`,
                         transitionDelay: `${idx * 6}ms`,
                       }}
-                      className={`w-[2.5px] origin-bottom rounded-[1px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
+                      className={`w-[2.5px] origin-bottom rounded-[2px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
                         isHighlighted
                           ? "bg-brand-blue group-hover:brightness-115"
-                          : "bg-[#303033] group-hover:bg-[#3f3f45]"
+                          : "bg-active group-hover:bg-active-hover"
                       }`}
                     />
                   );

@@ -11,6 +11,7 @@ import type { InvestmentsComputedData } from "@/lib/financeTypes";
 import { CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
+import { PALETTE } from "@/lib/palette";
 
 interface InvestmentsKpiRowProps {
   data: InvestmentsComputedData;
@@ -82,7 +83,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
     ? (displayPerfPoint.y / sparkHeight) * 100
     : 50;
   const perfPositive = performance30j.percent >= 0;
-  const perfAccent = perfPositive ? "#02d05c" : "#ff6908";
+  const perfAccent = perfPositive ? PALETTE.positive : PALETTE.negative;
 
   return (
     <section
@@ -327,7 +328,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                       }}
                       className={`w-full origin-bottom rounded-[2px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-[1.12] ${
                         isAfter
-                          ? "bg-[#232326]"
+                          ? "bg-control-hover"
                           : isNegative
                           ? isHovered
                             ? "bg-[#ff8533]"
@@ -336,7 +337,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                             ? "bg-[#34e57d]"
                             : isRecent
                               ? "bg-positive"
-                              : "bg-[#303033] group-hover:bg-[#3f3f45]"
+                              : "bg-active group-hover:bg-active-hover"
                       }`}
                     />
                   </div>
@@ -401,7 +402,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                         className={`h-[3.5px] w-[3.5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isHighlighted
                             ? "bg-[#a163f0] group-hover:scale-125 group-hover:brightness-125"
-                            : "bg-[#303033] group-hover:bg-[#3e3e44]"
+                            : "bg-active group-hover:bg-active-hover"
                         }`}
                       />
                     ))}

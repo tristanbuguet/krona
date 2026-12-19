@@ -119,7 +119,7 @@ export function KronaDatePicker({
 
   return (
     <div className="space-y-1">
-      <span className="block text-[11.5px] text-subtle">Date</span>
+      <span className="block text-[12px] text-subtle">Date</span>
       <button
         ref={triggerRef}
         type="button"
@@ -127,7 +127,7 @@ export function KronaDatePicker({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label="Date de l'opération"
-        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 text-[13px] font-medium text-foreground tabular-nums transition-colors duration-150 hover:border-[#3c3c42] focus:border-[#4b4b52] focus:outline-none active:scale-[0.98] cursor-pointer"
+        className="flex h-[36px] w-full items-center justify-between gap-2 rounded-[8px] border border-transparent bg-control px-3 text-[13px] font-medium text-foreground tabular-nums transition-colors duration-150 hover:bg-control-hover focus:border-line-strong focus:outline-none active:scale-[0.98] cursor-pointer"
       >
         <span className="truncate">{formatOrderDateLabel(value)}</span>
         <Calendar className="h-3.5 w-3.5 shrink-0 text-text-soft stroke-[1.75]" />
@@ -147,7 +147,7 @@ export function KronaDatePicker({
               width: coords.width,
               transformOrigin: coords.placement === "top" ? "bottom right" : "top right",
             }}
-            className="z-[70] rounded-[14px] border border-line bg-surface-raised p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
+            className="z-[70] rounded-[12px] border border-line bg-surface-raised p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
           >
             {/* Month header */}
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -159,7 +159,7 @@ export function KronaDatePicker({
                   type="button"
                   onClick={() => shiftMonth(-1)}
                   aria-label="Mois précédent"
-                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-muted-foreground transition-colors duration-150 hover:bg-[#2b2b31] hover:text-foreground active:scale-95 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-control-hover text-muted-foreground transition-colors duration-150 hover:bg-active hover:text-foreground active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 stroke-[1.75]" />
                 </button>
@@ -167,7 +167,7 @@ export function KronaDatePicker({
                   type="button"
                   onClick={() => shiftMonth(1)}
                   aria-label="Mois suivant"
-                  className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#222226] text-muted-foreground transition-colors duration-150 hover:bg-[#2b2b31] hover:text-foreground active:scale-95 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-control-hover text-muted-foreground transition-colors duration-150 hover:bg-active hover:text-foreground active:scale-95 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5 stroke-[1.75]" />
                 </button>
@@ -202,15 +202,15 @@ export function KronaDatePicker({
                     }}
                     aria-pressed={isSelected}
                     aria-current={isToday ? "date" : undefined}
-                    className="flex h-8 w-full items-center justify-center rounded-[7px] text-[12px] tabular-nums transition-colors duration-150 cursor-pointer"
+                    className="flex h-8 w-full items-center justify-center rounded-[8px] text-[12px] tabular-nums transition-colors duration-150 cursor-pointer"
                   >
                     <span
                       className={`inline-flex h-7 w-7 items-center justify-center rounded-full leading-none transition-colors duration-150 ${
                         isSelected
                           ? "bg-foreground font-semibold text-surface"
                           : isToday
-                            ? "bg-[#26262c] font-medium text-foreground hover:bg-[#2f2f37]"
-                            : "text-text-soft hover:bg-[#242429] hover:text-foreground"
+                            ? "bg-control-hover font-medium text-foreground hover:bg-active"
+                            : "text-text-soft hover:bg-control-hover hover:text-foreground"
                       }`}
                     >
                       {dayNum}

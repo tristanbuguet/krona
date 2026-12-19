@@ -23,6 +23,7 @@ import {
   MODAL_BUTTON_SECONDARY_CLASS,
 } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
+import { PALETTE } from "@/lib/palette";
 
 interface TargetAllocationCardProps {
   data: InvestmentsComputedData;
@@ -139,7 +140,7 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
             />
           )}
 
-          <div className="mt-auto rounded-[12px] bg-control px-3.5 py-3 text-[12.5px] leading-snug text-muted-foreground tabular-nums">
+          <div className="mt-auto rounded-[12px] bg-control px-3.5 py-3 text-[12px] leading-snug text-muted-foreground tabular-nums">
             {!hasTargets ? (
               <>Avec une cible, Krona te dit où placer chaque versement pour la rejoindre sans vendre.</>
             ) : settings.monthlyDcaGoal <= 0 ? (
@@ -217,9 +218,9 @@ function AllocationDonutView({
             )
             .join(" ; ")}
         >
-          <circle cx={c} cy={c} r={OUTER_RADIUS} fill="none" stroke="#1c1c1e" strokeWidth={OUTER_STROKE} />
+          <circle cx={c} cy={c} r={OUTER_RADIUS} fill="none" stroke={PALETTE.control} strokeWidth={OUTER_STROKE} />
           {hasTargets && (
-            <circle cx={c} cy={c} r={INNER_RADIUS} fill="none" stroke="#1c1c1e" strokeWidth={INNER_STROKE} />
+            <circle cx={c} cy={c} r={INNER_RADIUS} fill="none" stroke={PALETTE.control} strokeWidth={INNER_STROKE} />
           )}
           {rows.map((r, idx) => {
             const arc = realArcs[idx];
@@ -263,7 +264,7 @@ function AllocationDonutView({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
           {hovered ? (
             <>
-              <span className="max-w-full truncate text-[11.5px] text-muted-foreground">{hovered.label}</span>
+              <span className="max-w-full truncate text-[12px] text-muted-foreground">{hovered.label}</span>
               <span className="text-[17px] font-semibold leading-tight text-foreground tabular-nums">
                 {hovered.realPct} %
               </span>
@@ -338,7 +339,7 @@ function PositionBarsView({
       {positions.map((pos, idx) => {
         const real = realShares[idx] ?? 0;
         const target = hasTargets ? ((targets[pos.id] ?? 0) / targetSum) * 100 : null;
-        const color = pos.accentColor || "#4566ff";
+        const color = pos.accentColor || PALETTE.brandBlue;
         const isDimmed = hoveredId !== null && hoveredId !== pos.id;
         const diff = target !== null ? real - target : 0;
         return (
@@ -454,8 +455,8 @@ function AllocationTargetsModal({
               className="flex items-center justify-between gap-3 rounded-[12px] bg-control px-3.5 py-2.5"
             >
               <span className="min-w-0">
-                <span className="block truncate text-[13.5px] font-medium text-foreground">{pos.label}</span>
-                <span className="block truncate text-[11.5px] text-subtle tabular-nums">
+                <span className="block truncate text-[14px] font-medium text-foreground">{pos.label}</span>
+                <span className="block truncate text-[12px] text-subtle tabular-nums">
                   Actuel {pos.realPct} %
                 </span>
               </span>

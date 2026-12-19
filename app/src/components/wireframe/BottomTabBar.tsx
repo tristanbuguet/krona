@@ -7,7 +7,7 @@ import { useSettingsModal } from "@/components/SettingsModalProvider";
 import { NAV_ITEMS, isNavItemActive } from "./navItems";
 
 const TAB_CLASS =
-  "flex flex-col items-center justify-center gap-[5px] text-[10.5px] font-medium leading-none transition-colors duration-200 ease-out active:scale-[0.96]";
+  "flex flex-col items-center justify-center gap-[5px] text-[11px] font-medium leading-none transition-colors duration-200 ease-out active:scale-[0.96]";
 
 /**
  * Navigation du téléphone : barre d'onglets en bas d'écran, à portée de pouce, comme une app
@@ -24,7 +24,7 @@ export function BottomTabBar() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="shrink-0 border-t border-[#262629] bg-background pb-[max(calc(env(safe-area-inset-bottom)-12px-var(--app-bottom-gap,0px)),6px)] md:hidden"
+      className="shrink-0 border-t border-line bg-background pb-[max(calc(env(safe-area-inset-bottom)-12px-var(--app-bottom-gap,0px)),6px)] md:hidden"
     >
       <div className="mx-auto grid h-[56px] max-w-md grid-cols-4 px-2">
         {NAV_ITEMS.map((item) => {
@@ -36,7 +36,7 @@ export function BottomTabBar() {
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={`${TAB_CLASS} ${
-                isActive ? "text-foreground" : "text-[#7a7a7f]"
+                isActive ? "text-foreground" : "text-faint"
               }`}
             >
               <Icon className={`h-[22px] w-[22px] ${isActive ? "stroke-[2]" : "stroke-[1.75]"}`} />
@@ -50,7 +50,7 @@ export function BottomTabBar() {
           aria-haspopup="dialog"
           aria-expanded={isSettingsOpen}
           className={`${TAB_CLASS} cursor-pointer ${
-            isSettingsOpen ? "text-foreground" : "text-[#7a7a7f]"
+            isSettingsOpen ? "text-foreground" : "text-faint"
           }`}
         >
           <Settings className={`h-[22px] w-[22px] ${isSettingsOpen ? "stroke-[2]" : "stroke-[1.75]"}`} />

@@ -12,6 +12,8 @@ import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
+  MODAL_SECTION_CLASS,
+  MODAL_SECTION_DIVIDER_CLASS,
 } from "@/components/ui/Modal";
 
 interface BankMenuPopoverProps {
@@ -93,56 +95,17 @@ export function BankMenuPopover({
   const content = (
     <>
       {/* Header */}
-      <div className="flex items-start justify-between gap-2.5 px-0.5">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#262629] bg-[#1b1b1e] text-foreground"
-            >
-              <BoursoBankLogo className="h-4 w-4" />
-            </span>
-            <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">
-              <span id={titleId}>{bankName}</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 pt-0.5 text-[12px] text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                syncError
-                  ? "bg-negative"
-                  : syncWarnings.length > 0
-                    ? "bg-amber-400"
-                    : "bg-positive"
-              }`}
-            />
-            <span className="truncate tabular-nums">
-              {syncError
-                ? `Erreur de synchro · ${lastSyncTime}`
-                : syncWarnings.length > 0
-                  ? `Synchro partielle · ${lastSyncTime}`
-                  : `Liaison active · synchro ${lastSyncTime}`}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11.5px] text-subtle tabular-nums">
-            <Clock
-              className={`h-3 w-3 shrink-0 stroke-[2] ${
-                isQuotaReached ? "text-amber-400" : "text-subtle"
-              }`}
-            />
-            <span className="truncate">
-              {formatRemainingRefreshLabel(remainingRefreshes)}
-            </span>
-          </div>
-
-          <p className="truncate text-[11px] text-[#75757a] tabular-nums">
-            {consentDaysLeft !== null && consentDaysLeft > 0
-              ? `Accès valide ${consentDaysLeft} j · ${accountSummary}`
-              : accountSummary}
-          </p>
+      <div className="flex items-center justify-between gap-2.5 px-0.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-control text-foreground"
+          >
+            <BoursoBankLogo className="h-4 w-4" />
+          </span>
+          <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">
+            <span id={titleId}>{bankName}</span>
+          </span>
         </div>
 
         <CloseButton
@@ -151,10 +114,50 @@ export function BankMenuPopover({
         />
       </div>
 
+      {/* État de la liaison : synchro, actualisations restantes, accès */}
+      <div className={`${MODAL_SECTION_CLASS} ${MODAL_SECTION_DIVIDER_CLASS}`}>
+        <div className="flex items-center gap-2 px-3 py-2.5 text-[12px] text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              syncError
+                ? "bg-negative"
+                : syncWarnings.length > 0
+                  ? "bg-amber-400"
+                  : "bg-positive"
+            }`}
+          />
+          <span className="truncate tabular-nums">
+            {syncError
+              ? `Erreur de synchro · ${lastSyncTime}`
+              : syncWarnings.length > 0
+                ? `Synchro partielle · ${lastSyncTime}`
+                : `Liaison active · synchro ${lastSyncTime}`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 px-3 py-2.5 text-[12px] text-subtle tabular-nums">
+          <Clock
+            className={`h-3 w-3 shrink-0 stroke-[2] ${
+              isQuotaReached ? "text-amber-400" : "text-subtle"
+            }`}
+          />
+          <span className="truncate">
+            {formatRemainingRefreshLabel(remainingRefreshes)}
+          </span>
+        </div>
+
+        <p className="truncate px-3 py-2.5 text-[12px] text-faint tabular-nums">
+          {consentDaysLeft !== null && consentDaysLeft > 0
+            ? `Accès valide ${consentDaysLeft} j · ${accountSummary}`
+            : accountSummary}
+        </p>
+      </div>
+
       {syncError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11px] leading-relaxed text-[#ffb085]"
+          className="flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11px] leading-relaxed text-negative-soft"
         >
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
           <span>{syncError}</span>
@@ -199,7 +202,7 @@ export function BankMenuPopover({
         {isQuotaReached && (
           <p
             role="status"
-            className="rounded-[8px] border border-line bg-surface px-2.5 py-2 text-[11px] leading-relaxed text-subtle"
+            className="rounded-[8px] bg-control px-2.5 py-2 text-[11px] leading-relaxed text-subtle"
           >
             Limite de <span className="tabular-nums text-text-soft">{refreshLimit}</span> actualisations
             sur 24 h atteinte.
@@ -254,7 +257,7 @@ export function BankMenuPopover({
           aria-label={`Options du compte ${bankName}`}
           {...POPOVER_MOTION}
           style={{ transformOrigin: "top right" }}
-          className="absolute right-0 top-full z-50 mt-2 flex w-72 sm:w-[310px] flex-col gap-3 overflow-hidden rounded-[16px] border border-[#323236] bg-[#161618]/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] select-none"
+          className="absolute right-0 top-full z-50 mt-2 flex w-72 sm:w-[310px] flex-col gap-3 overflow-hidden rounded-[18px] border border-track bg-field/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] select-none"
         >
           {content}
         </motion.div>

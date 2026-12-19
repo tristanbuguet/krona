@@ -68,10 +68,9 @@ export const MONTHS_LONG_FR = [
 ] as const;
 
 export const INPUT_CLASS =
-  "h-[36px] w-full rounded-[8px] border border-line bg-surface px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint transition-colors duration-150 focus:border-[#4b4b52] focus:outline-none";
+  "h-[36px] w-full rounded-[8px] border border-transparent bg-control px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint transition-colors duration-150 focus:border-line-strong focus:outline-none";
 
-export const SUBCARD_CLASS =
-  "rounded-[14px] border border-line bg-[#17171a] overflow-hidden";
+export { MODAL_SECTION_CLASS as SUBCARD_CLASS } from "@/components/ui/Modal";
 
 export function isBoursoMarketsEtf(
   asset: Pick<SearchOption, "symbol" | "name" | "assetClass"> | null,

@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { Modal, MODAL_BUTTON_PRIMARY_CLASS, MODAL_BUTTON_SECONDARY_CLASS } from "@/components/ui/Modal";
+import { Modal, MODAL_BUTTON_PRIMARY_CLASS, MODAL_BUTTON_SECONDARY_CLASS, MODAL_SECTION_CLASS } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatEuro } from "@/lib/format";
@@ -450,7 +450,7 @@ export function InvestmentOrderModal({
                     <p className="truncate text-[13px] font-medium text-foreground">
                       {selectedAsset.name}
                     </p>
-                    <p className="text-[11.5px] text-subtle tabular-nums">
+                    <p className="text-[12px] text-subtle tabular-nums">
                       {selectedAsset.symbol} · {selectedAsset.exchange}
                     </p>
                   </div>
@@ -460,7 +460,7 @@ export function InvestmentOrderModal({
                       setSelectedAsset(null);
                       setReferencePriceEur(null);
                     }}
-                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 border border-line bg-surface !px-2.5 !py-1 !text-[11.5px] hover:bg-[#1f1f24]`}
+                    className={`${MODAL_BUTTON_SECONDARY_CLASS} shrink-0 bg-control !px-2.5 !py-1 !text-[12px] hover:bg-control-hover`}
                   >
                     Changer
                   </button>
@@ -472,17 +472,17 @@ export function InvestmentOrderModal({
                       key={item.symbol}
                       type="button"
                       onClick={() => handleSelectAsset(item)}
-                      className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[#1f1f24] cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-control cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-medium text-foreground">
+                        <p className="truncate text-[12px] font-medium text-foreground">
                           {item.name}
                         </p>
                         <p className="truncate text-[11px] text-subtle">
                           {item.symbol} · {item.exchange}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-[5px] border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-text-soft">
+                      <span className="shrink-0 rounded-[5px] bg-control px-2 py-0.5 text-[11px] font-medium text-text-soft">
                         {item.assetClass}
                       </span>
                     </button>
@@ -608,7 +608,7 @@ export function InvestmentOrderModal({
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {orderType === "dividend" || inputMode === "amount" ? (
                     <label className="space-y-1">
-                      <span className="block text-[11.5px] text-subtle">
+                      <span className="block text-[12px] text-subtle">
                         {orderType === "dividend" ? "Montant reçu (€)" : "Montant investi (€)"}
                       </span>
                       <input
@@ -623,7 +623,7 @@ export function InvestmentOrderModal({
                     </label>
                   ) : (
                     <label className="space-y-1">
-                      <span className="block text-[11.5px] text-subtle">
+                      <span className="block text-[12px] text-subtle">
                         Quantité
                       </span>
                       <input
@@ -642,7 +642,7 @@ export function InvestmentOrderModal({
                     <>
                       <label className="space-y-1">
                         <div className="flex items-baseline justify-between gap-1.5">
-                          <span className="shrink-0 text-[11.5px] text-subtle">
+                          <span className="shrink-0 text-[12px] text-subtle">
                             Prix / part (€)
                           </span>
                           {(isFetchingDatePrice || referencePriceEur !== null) && (
@@ -666,7 +666,7 @@ export function InvestmentOrderModal({
 
                       <label className="space-y-1">
                         <div className="flex items-baseline justify-between gap-1.5">
-                          <span className="shrink-0 text-[11.5px] text-subtle">
+                          <span className="shrink-0 text-[12px] text-subtle">
                             Frais (€)
                           </span>
                           {feeRuleHint && (
@@ -697,7 +697,7 @@ export function InvestmentOrderModal({
             {formError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-3 py-2 text-[12px] text-[#ffb085]"
+                className="flex items-center gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-3 py-2 text-[12px] text-negative-soft"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0 text-negative" />
                 <span>{formError}</span>
@@ -732,11 +732,11 @@ export function InvestmentOrderModal({
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {orders.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center rounded-[14px] bg-[#17171a] px-4 text-center text-[13px] text-subtle">
+              <div className={`${MODAL_SECTION_CLASS} flex flex-1 items-center justify-center px-4 text-center text-[13px] text-subtle`}>
                 Aucun ordre enregistré pour le moment.
               </div>
             ) : (
-              <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto rounded-[14px] bg-[#17171a] p-1.5 no-scrollbar">
+              <div className={`${MODAL_SECTION_CLASS} flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar`}>
                 {orders.map((ord) => {
                   const total =
                     ord.type === "dividend"
@@ -747,13 +747,13 @@ export function InvestmentOrderModal({
                   return (
                     <div
                       key={ord.id}
-                      className="flex items-center justify-between gap-3 rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[#1e1e23]"
+                      className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 transition-colors hover:bg-control"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">
                           {ord.name}
                         </p>
-                        <p className="truncate text-[11.5px] text-subtle tabular-nums">
+                        <p className="truncate text-[12px] text-subtle tabular-nums">
                           {typeLabel} · {ord.symbol} · {formatEnvelopeShort(ord.envelope)} ·{" "}
                           {formatOrderDateLabel(ord.date)}
                         </p>
@@ -766,7 +766,7 @@ export function InvestmentOrderModal({
                           type="button"
                           onClick={() => handleStartEditOrder(ord)}
                           aria-label={`Modifier l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-subtle transition-colors hover:bg-[#26262c] hover:text-foreground cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-control-hover hover:text-foreground cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5 stroke-[1.75]" />
                         </button>
@@ -774,7 +774,7 @@ export function InvestmentOrderModal({
                           type="button"
                           onClick={() => onDeleteOrder(ord.id)}
                           aria-label={`Supprimer l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[7px] text-subtle transition-colors hover:bg-[#26262c] hover:text-negative cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-control-hover hover:text-negative cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                         </button>
