@@ -104,7 +104,7 @@ export function Modal({
               >
                 <span aria-hidden="true" className="h-1 w-9 rounded-full bg-[#3a3a3f]" />
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),20px)] no-scrollbar">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(calc(env(safe-area-inset-bottom)-var(--app-bottom-gap,0px)),20px)] no-scrollbar">
                 {children}
               </div>
             </motion.div>

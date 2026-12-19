@@ -29,7 +29,6 @@ import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
 import { formatEuro } from "@/lib/format";
 import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
-import { Slider } from "@/components/ui/Slider";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 
 export type SettingsTabKey = "budget" | "bank";
@@ -111,9 +110,6 @@ export function SettingsModal({
   const [ceilingAmountDraft, setCeilingAmountDraft] = useState(
     String(settings.spendingCeilingAmount)
   );
-  const [alertThresholdDraft, setAlertThresholdDraft] = useState(
-    String(settings.categoryAlertThreshold)
-  );
   const [dcaGoalDraft, setDcaGoalDraft] = useState(
     String(settings.monthlyDcaGoal)
   );
@@ -132,7 +128,6 @@ export function SettingsModal({
       setActiveTab(initialTab);
       setCeilingPctDraft(String(settings.spendingCeilingPercent));
       setCeilingAmountDraft(String(settings.spendingCeilingAmount));
-      setAlertThresholdDraft(String(settings.categoryAlertThreshold));
       setDcaGoalDraft(String(settings.monthlyDcaGoal));
       setRecatFeedback(null);
     }
@@ -142,7 +137,6 @@ export function SettingsModal({
     initialTab,
     settings.spendingCeilingPercent,
     settings.spendingCeilingAmount,
-    settings.categoryAlertThreshold,
     settings.monthlyDcaGoal,
   ]);
 
@@ -203,27 +197,6 @@ export function SettingsModal({
         : settings.spendingCeilingAmount;
     updateSettings({ spendingCeilingAmount: clamped });
     setCeilingAmountDraft(String(clamped));
-  }
-
-  function handleAlertThresholdChange(raw: string) {
-    if (raw !== "" && !/^\d*$/.test(raw)) return;
-    setAlertThresholdDraft(raw);
-    const parsed = parsePositiveIntInput(raw);
-    if (parsed !== null && parsed >= 5) {
-      updateSettings({
-        categoryAlertThreshold: Math.min(100, Math.max(5, parsed)),
-      });
-    }
-  }
-
-  function commitAlertThreshold() {
-    const parsed = parsePositiveIntInput(alertThresholdDraft);
-    const clamped =
-      parsed !== null
-        ? Math.min(100, Math.max(5, parsed))
-        : settings.categoryAlertThreshold;
-    updateSettings({ categoryAlertThreshold: clamped });
-    setAlertThresholdDraft(String(clamped));
   }
 
   function handleDcaGoalChange(raw: string) {
@@ -448,50 +421,6 @@ export function SettingsModal({
                         ? `≈ ${formatEuro(ceilingEquivalentEuro)}`
                         : `≈ ${ceilingEquivalentPercent} % des revenus`}
                     </span>
-                  </div>
-                </div>
-
-                {/* Seuil d'alerte catégories */}
-                <div className="space-y-2 p-3.5">
-                  <label
-                    htmlFor="settings-alert-threshold"
-                    className="block text-[13px] font-medium text-foreground"
-                  >
-                    Seuil d&apos;alerte catégories
-                  </label>
-
-                  <div className="flex items-center gap-3">
-                    <Slider
-                      min={5}
-                      max={100}
-                      value={settings.categoryAlertThreshold}
-                      ariaLabel="Ajuster le seuil d'alerte catégories"
-                      onChange={(val) => {
-                        setAlertThresholdDraft(String(val));
-                        updateSettings({ categoryAlertThreshold: val });
-                      }}
-                      onKeyDown={stopInputKeyPropagation}
-                      className="flex-1"
-                    />
-                    <div className="relative w-20 shrink-0">
-                      <input
-                        id="settings-alert-threshold"
-                        type="text"
-                        inputMode="numeric"
-                        value={alertThresholdDraft}
-                        onChange={(e) =>
-                          handleAlertThresholdChange(e.target.value)
-                        }
-                        onBlur={commitAlertThreshold}
-                        onKeyDown={(e) =>
-                          handleNumericInputKeyDown(e, commitAlertThreshold)
-                        }
-                        className={`${INPUT_BASE_CLASS} w-full pr-6 tabular-nums`}
-                      />
-                      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[12.5px] text-subtle">
-                        %
-                      </span>
-                    </div>
                   </div>
                 </div>
 

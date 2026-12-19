@@ -17,8 +17,8 @@ export default function AppShellLayout({
       <SettingsProvider>
         <FinanceProvider>
           <SettingsModalProvider>
-          {/* Hauteur réelle de l'écran en app iPhone (--app-height, voir app/layout.tsx) :
-              sans elle, iOS laisse une bande vide de la hauteur de la barre d'état en bas. */}
+          {/* Hauteur visible en app iPhone (--app-height, voir app/layout.tsx) : iOS ne dessine
+              rien sous sa fenêtre, plus courte que l'écran de la hauteur de la barre d'état. */}
           <div className="fixed inset-x-0 top-0 flex h-[var(--app-height,100dvh)] flex-col overflow-hidden">
             <TopNavbar />
             <ScrollContainer>

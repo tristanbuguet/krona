@@ -13,7 +13,8 @@ const TAB_CLASS =
  * Navigation du téléphone : barre d'onglets en bas d'écran, à portée de pouce, comme une app
  * iOS. Même fond et même filet que la barre du haut, icône + libellé centrés dans une rangée
  * de 56 px. Sous la rangée, la zone de la barre d'accueil de l'iPhone, un peu réduite pour que
- * les onglets ne paraissent pas collés au filet. Masquée à partir de la tablette, où les
+ * les onglets ne paraissent pas collés au filet (et retirée quand iOS laisse déjà un écart sous
+ * la fenêtre de l'app, --app-bottom-gap). Masquée à partir de la tablette, où les
  * onglets restent dans la barre du haut. Le dernier onglet ouvre les paramètres en feuille.
  */
 export function BottomTabBar() {
@@ -23,7 +24,7 @@ export function BottomTabBar() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="shrink-0 border-t border-[#262629] bg-background pb-[max(calc(env(safe-area-inset-bottom)-12px),6px)] md:hidden"
+      className="shrink-0 border-t border-[#262629] bg-background pb-[max(calc(env(safe-area-inset-bottom)-12px-var(--app-bottom-gap,0px)),6px)] md:hidden"
     >
       <div className="mx-auto grid h-[56px] max-w-md grid-cols-4 px-2">
         {NAV_ITEMS.map((item) => {

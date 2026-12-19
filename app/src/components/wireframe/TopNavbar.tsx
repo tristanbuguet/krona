@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Calendar, Landmark, Settings } from "lucide-react";
-import { NAV_ITEMS, isNavItemActive } from "./navItems";
+import { NAV_ITEMS, getPageTitle, isNavItemActive } from "./navItems";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
@@ -47,6 +47,7 @@ function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
 
 export function TopNavbar() {
   const pathname = usePathname();
+  const pageTitle = getPageTitle(pathname);
   const { selectedMonth, setSelectedMonth } = usePeriod();
   const { settings } = useSettings();
   const { availableMonths, accounts, bankSession, isLoading } = useFinance();
@@ -102,13 +103,23 @@ export function TopNavbar() {
       <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
-          <div className="flex items-center gap-6 sm:gap-9">
+          <div className="flex min-w-0 items-center gap-6 sm:gap-9">
             <Link
               href="/"
-              className="flex items-center gap-2 text-foreground shrink-0"
+              className="flex min-w-0 items-center gap-2 text-foreground"
             >
-              <KronaLogo className="h-[22px] w-[22px] text-foreground" />
-              <span className="font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-foreground">
+              <KronaLogo className="h-[22px] w-[22px] shrink-0 text-foreground" />
+              {/* Téléphone : titre de la page à la place du nom (les onglets sont en bas d'écran) */}
+              {pageTitle && (
+                <h1 className="truncate font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-foreground md:hidden">
+                  {pageTitle}
+                </h1>
+              )}
+              <span
+                className={`font-serif text-[21px] font-normal leading-none tracking-[-0.01em] text-foreground ${
+                  pageTitle ? "hidden md:inline" : ""
+                }`}
+              >
                 krona
               </span>
             </Link>
@@ -156,7 +167,8 @@ export function TopNavbar() {
                 aria-expanded={monthMenuOpen}
                 className="flex items-center gap-2 rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-200 hover:bg-control-hover active:scale-[0.98] cursor-pointer"
               >
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground stroke-[1.75]" />
+                {/* Téléphone : sans icône, pour laisser la place au titre de la page */}
+                <Calendar className="hidden h-3.5 w-3.5 text-muted-foreground stroke-[1.75] sm:block" />
                 <span>{currentOption?.pill ?? "Ce mois-ci"}</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 text-muted-foreground stroke-[1.75] transition-transform duration-200 ${

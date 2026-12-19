@@ -55,20 +55,28 @@ export const viewport: Viewport = {
 };
 
 /**
- * App iPhone (écran d'accueil, barre d'état translucide) : iOS donne une fenêtre
- * plus courte que l'écran, de la hauteur de la barre d'état, et laisse une bande
- * vide en bas. On prend alors la vraie hauteur de l'écran (--app-height), lue
- * avant le premier affichage puis à chaque rotation.
+ * App iPhone (écran d'accueil, barre d'état translucide) : iOS donne à la page une fenêtre
+ * plus courte que l'écran, de la hauteur de la barre d'état, et ne dessine rien en dessous
+ * (la barre d'onglets y était coupée). Le cadre de l'app se cale donc sur la hauteur visible
+ * (--app-height) ; l'écart avec le bas de l'écran (--app-bottom-gap) couvre déjà la barre
+ * d'accueil, la barre d'onglets n'ajoute alors pas de marge pour elle.
+ * Le clavier réduit la fenêtre : on garde la plus grande hauteur vue dans chaque orientation.
  */
 const APP_HEIGHT_SCRIPT = `(function(){
   var standalone = navigator.standalone === true ||
     (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
   if (!standalone) return;
+  var maxSeen = { portrait: 0, landscape: 0 };
   function apply(){
     var portrait = window.innerHeight >= window.innerWidth;
+    var key = portrait ? "portrait" : "landscape";
+    if (window.innerHeight > maxSeen[key]) maxSeen[key] = window.innerHeight;
+    var h = maxSeen[key];
     var screenH = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    var h = Math.max(window.innerHeight, screenH);
-    document.documentElement.style.setProperty("--app-height", h + "px");
+    var gap = Math.max(0, screenH - h);
+    var root = document.documentElement.style;
+    root.setProperty("--app-height", h + "px");
+    root.setProperty("--app-bottom-gap", gap + "px");
   }
   apply();
   window.addEventListener("resize", apply);

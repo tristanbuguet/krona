@@ -13,7 +13,6 @@ export interface KronaSettings {
   spendingCeilingMode: SpendingCeilingMode;
   spendingCeilingPercent: number;
   spendingCeilingAmount: number;
-  categoryAlertThreshold: number;
   fixedCharges: FixedChargeItem[];
   monthlyDcaGoal: number;
   /** Allocation cible du portefeuille : part visée (en %) par position (`symbole::enveloppe`). */
@@ -33,7 +32,6 @@ export const DEFAULT_SETTINGS: KronaSettings = {
   spendingCeilingMode: "percent",
   spendingCeilingPercent: 70,
   spendingCeilingAmount: 4500,
-  categoryAlertThreshold: 70,
   fixedCharges: [],
   monthlyDcaGoal: 0,
   allocationTargets: {},
@@ -111,9 +109,6 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
     ),
     spendingCeilingAmount: Math.round(
       clampNumber(obj.spendingCeilingAmount, 0, 1000000, DEFAULT_SETTINGS.spendingCeilingAmount)
-    ),
-    categoryAlertThreshold: Math.round(
-      clampNumber(obj.categoryAlertThreshold, 5, 100, DEFAULT_SETTINGS.categoryAlertThreshold)
     ),
     fixedCharges,
     monthlyDcaGoal: Math.round(
