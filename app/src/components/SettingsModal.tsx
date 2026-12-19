@@ -351,7 +351,7 @@ export function SettingsModal({
       ariaLabelledBy="krona-settings-title"
       maxWidthClassName="max-w-[480px]"
     >
-      <div className="flex h-[640px] max-h-[calc(100dvh-4.5rem)] flex-col gap-3.5">
+      <div className="flex h-[640px] max-h-[calc(100dvh-4.5rem)] flex-col gap-3.5 max-sm:max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-5.5rem)]">
         {/* Compact Header */}
         <div className="flex shrink-0 items-center justify-between gap-3">
           <h2
@@ -564,7 +564,7 @@ export function SettingsModal({
                               type="button"
                               onClick={() => handleRemoveFixedCharge(charge.id)}
                               aria-label={`Supprimer ${charge.label}`}
-                              className="flex h-6 w-6 items-center justify-center rounded-[6px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                              className="relative flex h-6 w-6 items-center justify-center rounded-[6px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer after:absolute after:-inset-2 after:content-['']"
                             >
                               <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
                             </button>
@@ -858,7 +858,7 @@ export function SettingsModal({
                             type="button"
                             onClick={() => handleRemoveOwnerName(name)}
                             aria-label={`Supprimer le nom ${name}`}
-                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer"
+                            className="relative flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>
@@ -915,7 +915,7 @@ export function SettingsModal({
                             type="button"
                             onClick={() => handleRemoveExclusionRule(tag)}
                             aria-label={`Supprimer la règle ${tag}`}
-                            className="flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer"
+                            className="relative flex h-4 w-4 items-center justify-center rounded-[4px] text-subtle transition-colors hover:bg-[#2c2c30] hover:text-foreground cursor-pointer after:absolute after:-inset-2.5 after:content-['']"
                           >
                             <X className="h-3 w-3 stroke-[2]" />
                           </button>

@@ -30,7 +30,7 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 
-const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[] = [
+export const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[] = [
   { key: "1d", label: "1 jour" },
   { key: "1m", label: "1 mois" },
   { key: "1y", label: "1 an" },
@@ -133,9 +133,10 @@ export function PositionsCard({
   // Hauteur d'une rangée quand la carte défile : la moitié de la zone visible.
   const scrollRowH = viewportH > 0 ? Math.max(120, (viewportH - GRID_GAP) / 2) : 150;
 
+  // Téléphone : une position par ligne (nom, mini-courbe, valeur), la carte s'allonge avec elles.
   const gridLayoutClass = isScrollMode
-    ? "grid grid-cols-2 gap-2.5 auto-rows-[164px] sm:gap-3 sm:auto-rows-[148px] lg:auto-rows-[var(--pos-row-h)]"
-    : "grid grid-cols-2 gap-2.5 auto-rows-[164px] sm:gap-3 sm:auto-rows-[148px] lg:h-full lg:auto-rows-auto lg:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))]";
+    ? "grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 sm:auto-rows-[148px] lg:auto-rows-[var(--pos-row-h)]"
+    : "grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 sm:auto-rows-[148px] lg:h-full lg:auto-rows-auto lg:grid-rows-[repeat(var(--pos-rows),minmax(0,1fr))]";
 
   return (
     <section
@@ -156,8 +157,9 @@ export function PositionsCard({
         </div>
 
         {/* Période des courbes, filtre d'enveloppe et ajout d'ordre */}
-        <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
           <SegmentedControl
+            className="max-sm:mr-auto"
             options={POSITION_RANGE_OPTIONS}
             value={chartRange}
             onChange={setChartRange}
@@ -271,13 +273,26 @@ interface PositionTileProps {
   /** Aligne la tuile sur le défilement rangée par rangée. */
   snap?: boolean;
   onSelect?: (position: PositionItem) => void;
+  /** « detail » : grande courbe seule, dans la fiche d'une position (sans logo ni nom). */
+  variant?: "tile" | "detail";
 }
 
 /**
  * Tuile d'une position : valeur, variation sur la période et courbe qu'on parcourt au survol
  * (valeur et variation suivent le curseur, la suite de la courbe passe en gris).
  */
-function PositionTile({ pos, series, range, animKey, weight, isWide, snap = false, onSelect }: PositionTileProps) {
+export function PositionTile({
+  pos,
+  series,
+  range,
+  animKey,
+  weight,
+  isWide,
+  snap = false,
+  onSelect,
+  variant = "tile",
+}: PositionTileProps) {
+  const isDetail = variant === "detail";
   const chartRef = useRef<HTMLDivElement>(null);
   const pressXRef = useRef<number | null>(null);
   const [size, setSize] = useState({ width: 240, height: 56 });
@@ -368,14 +383,19 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
             }
           : undefined
       }
-      className={`group flex flex-col rounded-[14px] bg-[#17171a] overflow-hidden ${
-        isWide ? "col-span-2" : ""
-      } gap-2 p-3 sm:gap-2.5 sm:p-4 ${snap ? "snap-start" : ""} ${
+      className={`group flex rounded-[14px] bg-[#17171a] overflow-hidden ${
+        isWide ? "sm:col-span-2" : ""
+      } ${
+        isDetail
+          ? "flex-col gap-3 p-4"
+          : "flex-row items-center gap-2.5 px-3 py-3 sm:flex-col sm:items-stretch sm:gap-2.5 sm:p-4"
+      } ${snap ? "snap-start" : ""} ${
         onSelect ? "cursor-pointer active:scale-[0.99]" : ""
       }`}
     >
       {/* Logo, nom, ticker et enveloppe ; poids dans le portefeuille à droite */}
-      <div className="flex shrink-0 items-start justify-between gap-2.5 min-w-0">
+      {!isDetail && (
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-2.5 sm:flex-none sm:shrink-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center">
             <PositionBrandIcon
@@ -399,12 +419,19 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
           <MiniProgressRing percentage={weight} color={accentColor} size={13} />
         </span>
       </div>
+      )}
 
       {/* Valeur et variation sur la période, mises à jour au survol */}
-      <div className="flex shrink-0 flex-col items-start gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+      <div
+        className={
+          isDetail
+            ? "flex shrink-0 items-baseline justify-between gap-2"
+            : "order-2 flex shrink-0 flex-col items-end gap-1 sm:order-none sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"
+        }
+      >
         <p
           className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-            "text-[19px] sm:text-[24px]"
+            isDetail ? "text-[28px]" : "text-[17px] sm:text-[24px]"
           }`}
         >
           {formatEuro(shownValue)}
@@ -414,14 +441,22 @@ function PositionTile({ pos, series, range, animKey, weight, isWide, snap = fals
             <TrendTriangle direction={isPositive ? "up" : "down"} className="h-[7px] w-[7px]" />
             <span>{formatPercent(Math.abs(changePct), 1)}</span>
           </span>
-          <span className="truncate font-normal text-subtle">· {caption}</span>
+          <span
+            className={`truncate font-normal text-subtle ${isDetail ? "inline" : "hidden sm:inline"}`}
+          >
+            · {caption}
+          </span>
         </span>
       </div>
 
       {/* Courbe : occupe la hauteur restante, se parcourt au survol */}
       <div
         ref={chartRef}
-        className={`relative w-full flex-1 min-h-[44px]`}
+        className={
+          isDetail
+            ? "relative h-[170px] w-full shrink-0"
+            : "relative order-1 h-[30px] w-[56px] shrink-0 sm:order-none sm:h-auto sm:w-full sm:flex-1 sm:min-h-[44px]"
+        }
       >
         <motion.div key={animKey} {...CHART_SWEEP_CLIP} className="absolute inset-0">
           <svg

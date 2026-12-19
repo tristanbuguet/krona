@@ -132,6 +132,13 @@ input[type="number"] {
   box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.1);
 }
 
+/* Champs de recherche : on garde notre propre bouton d'effacement. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 /* Écrans tactiles : iOS zoome sur un champ dont le texte fait moins de 16 px. */
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),

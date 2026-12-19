@@ -162,8 +162,26 @@ export function OperationsDashboard() {
     return Math.max(0, matched.length - 1);
   }, [editingOperation, transactions]);
 
+  // Téléphone et tablette : la liste est sous les cartes d'analyse. Choisir un commerçant ou
+  // une catégorie y descend directement, pour voir les opérations filtrées.
+  function revealListOnSmallScreens() {
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    requestAnimationFrame(() => {
+      document
+        .getElementById("operations-list")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   function handleToggleCategory(category: CategoryKey) {
-    setSelectedCategory((prev) => (prev === category ? null : category));
+    const isSelecting = selectedCategory !== category;
+    setSelectedCategory(isSelecting ? category : null);
+    if (isSelecting) revealListOnSmallScreens();
+  }
+
+  function handleSelectMerchant(merchant: string) {
+    setSearchQuery(merchant);
+    if (merchant) revealListOnSmallScreens();
   }
 
   function handleSelectOperation(op: OperationItem, anchorEl: HTMLElement) {
@@ -191,7 +209,7 @@ export function OperationsDashboard() {
             operations={operations}
             previousOperations={previousOperations}
             activeMerchantFilter={searchQuery}
-            onSelectMerchant={setSearchQuery}
+            onSelectMerchant={handleSelectMerchant}
           />
 
           <CategoryBreakdownCard

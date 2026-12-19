@@ -49,12 +49,13 @@ app/src/
 │   ├── FinanceProvider.tsx     # État financier global, transactions, comptes, sync
 │   ├── PeriodProvider.tsx      # Période active (mois/fenêtre sélectionnée)
 │   ├── SettingsProvider.tsx    # Préférences utilisateur (budgets, paramètres)
-│   ├── SettingsModal.tsx       # Modale de paramétrage
+│   ├── SettingsModal.tsx       # Paramètres (fenêtre, feuille du bas sur téléphone)
+│   ├── SettingsModalProvider.tsx # Ouverture des paramètres (barre du haut, onglet du bas)
 │   ├── wireframe/              # Shell : TopNavbar, BankMenuPopover, ScrollContainer
 │   ├── home/                   # Widgets Vue d'ensemble (KPIs, Cashflow, Top catégories, abonnements...)
 │   ├── operations/             # Vue Opérations (liste, filtres, édition, top marchands, répartition)
 │   ├── investments/            # Vue Investissements (KPIs, évolution, positions, DCA, ordres, news)
-│   └── ui/                     # Primitives partagées : Modal, DataRow, SegmentedControl, CloseButton, MiniProgressRing, TrendTriangle
+│   └── ui/                     # Primitives partagées : Modal (feuille du bas sur téléphone), DataRow, SegmentedControl, CloseButton, MiniProgressRing, TrendTriangle
 ├── lib/
 │   ├── financialEngine.ts      # Moteur de calcul (cashflow, reste à vivre, projections, agrégats)
 │   ├── financeTypes.ts / types.ts
@@ -102,4 +103,5 @@ Krona utilise un **dark mode natif sans bordures** où la hiérarchie passe par 
   - Icônes vectorielles sobres via **Lucide React** uniquement.
 - **Modales & animations** :
   - Réutiliser `src/components/ui/Modal.tsx` et envelopper les overlays dans `<AnimatePresence>` (Framer Motion).
+  - Sur téléphone (< 640 px), `Modal` s'ouvre automatiquement en **feuille du bas** (poignée, glisser pour fermer) : toute nouvelle fenêtre ou fiche de détail passe par elle.
   - Micro-interactions douces (`duration-200 ease-out`, retour tactile discret).

@@ -9,7 +9,8 @@ import { NAV_ITEMS, isNavItemActive } from "./navItems";
 import { usePeriod } from "@/components/PeriodProvider";
 import { useSettings } from "@/components/SettingsProvider";
 import { useBankSync, useFinance } from "@/components/FinanceProvider";
-import { SettingsModal, SettingsTabKey } from "@/components/SettingsModal";
+import { useSettingsModal } from "@/components/SettingsModalProvider";
+import type { SettingsTabKey } from "@/components/SettingsModal";
 import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
@@ -62,8 +63,7 @@ export function TopNavbar() {
 
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [bankMenuOpen, setBankMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTabKey>("budget");
+  const { openSettings: openSettingsModal } = useSettingsModal();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,12 +95,10 @@ export function TopNavbar() {
   function openSettings(tab: SettingsTabKey) {
     setMonthMenuOpen(false);
     setBankMenuOpen(false);
-    setSettingsTab(tab);
-    setSettingsOpen(true);
+    openSettingsModal(tab);
   }
 
   return (
-    <>
       <header className="relative z-30 shrink-0 w-full border-b border-[#262629] bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
@@ -306,25 +304,18 @@ export function TopNavbar() {
               />
             </div>
 
-            {/* Discrete Settings Gear Button */}
+            {/* Roue crantée à partir de la tablette (onglet Paramètres de la barre du bas sur téléphone) */}
             <button
               type="button"
               onClick={() => openSettings("budget")}
               aria-label="Ouvrir les paramètres"
               title="Paramètres"
-              className="flex h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer"
+              className="hidden h-[36px] w-[36px] items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer md:flex"
             >
               <Settings className="h-4 w-4 stroke-[1.75]" />
             </button>
           </div>
         </div>
       </header>
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        initialTab={settingsTab}
-      />
-    </>
   );
 }

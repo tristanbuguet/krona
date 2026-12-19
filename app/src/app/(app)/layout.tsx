@@ -4,6 +4,7 @@ import { BottomTabBar } from "@/components/wireframe/BottomTabBar";
 import { PeriodProvider } from "@/components/PeriodProvider";
 import { SettingsProvider } from "@/components/SettingsProvider";
 import { FinanceProvider } from "@/components/FinanceProvider";
+import { SettingsModalProvider } from "@/components/SettingsModalProvider";
 
 /** Shell de l'application (pages protégées par la connexion). */
 export default function AppShellLayout({
@@ -15,6 +16,7 @@ export default function AppShellLayout({
     <PeriodProvider>
       <SettingsProvider>
         <FinanceProvider>
+          <SettingsModalProvider>
           {/* Hauteur réelle de l'écran en app iPhone (--app-height, voir app/layout.tsx) :
               sans elle, iOS laisse une bande vide de la hauteur de la barre d'état en bas. */}
           <div className="fixed inset-x-0 top-0 flex h-[var(--app-height,100dvh)] flex-col overflow-hidden">
@@ -26,6 +28,7 @@ export default function AppShellLayout({
             </ScrollContainer>
             <BottomTabBar />
           </div>
+          </SettingsModalProvider>
         </FinanceProvider>
       </SettingsProvider>
     </PeriodProvider>

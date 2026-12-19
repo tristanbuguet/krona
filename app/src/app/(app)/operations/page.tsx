@@ -1,10 +1,14 @@
 import { Suspense } from "react";
 import { OperationsDashboard } from "@/components/operations/OperationsDashboard";
+import { PageHeader } from "@/components/wireframe/PageHeader";
 
 export default function OperationsPage() {
   return (
-    <Suspense>
-      <OperationsDashboard />
-    </Suspense>
+    <>
+      <PageHeader title="Opérations" />
+      <Suspense>
+        <OperationsDashboard />
+      </Suspense>
+    </>
   );
 }

@@ -130,11 +130,13 @@ export function OperationsListCard({
 
   return (
     <section
+      id="operations-list"
       aria-label="Liste des opérations"
-      className="flex flex-col overflow-hidden rounded-[18px] border border-line bg-surface min-h-[460px] lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)]"
+      className="flex flex-col rounded-[18px] border border-line bg-surface min-h-[460px] lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)] lg:overflow-hidden"
     >
-      {/* Header */}
-      <div className="shrink-0 border-b border-white/[0.06] p-5 sm:p-6 pb-4">
+      {/* En-tête : sur téléphone et tablette, la liste défile avec la page ; titre, recherche
+          et filtres restent alors épinglés en haut de l'écran, le total en bas. */}
+      <div className="sticky top-0 z-10 shrink-0 rounded-t-[18px] border-b border-white/[0.06] bg-surface p-5 sm:p-6 pb-4 lg:static">
         <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Opérations
         </h2>
@@ -150,7 +152,8 @@ export function OperationsListCard({
               aria-hidden="true"
             />
             <input
-              type="text"
+              type="search"
+              enterKeyHint="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Rechercher..."
@@ -197,7 +200,7 @@ export function OperationsListCard({
       {/* Scrollable operations grouped by date */}
       <div
         onScroll={() => onListScroll?.()}
-        className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-5 pt-4 no-scrollbar"
+        className="flex-1 px-5 sm:px-6 pb-5 pt-4 lg:min-h-0 lg:overflow-y-auto no-scrollbar"
       >
         {groupedByDate.length === 0 ? (
           <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 px-4 text-center">
@@ -310,7 +313,7 @@ export function OperationsListCard({
       </div>
 
       {/* Fixed discreet footer summary bar */}
-      <div className="shrink-0 flex items-center justify-between gap-3 border-t border-white/[0.06] bg-surface px-5 sm:px-6 py-3.5">
+      <div className="sticky bottom-0 z-10 shrink-0 flex items-center justify-between gap-3 rounded-b-[18px] border-t border-white/[0.06] bg-surface px-5 sm:px-6 py-3.5 lg:static">
         <div className="flex items-center gap-3 min-w-0">
           <span className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {filteredOperations.length}{" "}

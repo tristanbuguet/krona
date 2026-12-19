@@ -20,7 +20,9 @@ import { Link2 } from "lucide-react";
 import { formatDayShort, formatEuro } from "@/lib/format";
 import type { OperationItem } from "@/lib/financeTypes";
 import { CloseButton } from "@/components/ui/CloseButton";
+import { useIsPhone } from "@/components/ui/useIsPhone";
 import {
+  Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
 } from "@/components/ui/Modal";
@@ -71,6 +73,7 @@ export function OperationEditPopover({
   const [merchant, setMerchant] = useState("");
   const [categoryKey, setCategoryKey] = useState<CategoryKey>("courses");
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const isSheet = useIsPhone();
   const popoverRef = useRef<HTMLDivElement>(null);
   const hasOpenedRef = useRef(false);
 
@@ -218,6 +221,153 @@ export function OperationEditPopover({
     onClose();
   }
 
+  const content = operation ? (
+    <>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
+        <h2
+          id="operation-edit-title"
+          className="text-[13.5px] font-semibold tracking-tight text-foreground"
+        >
+          Modifier l&apos;opération
+        </h2>
+        <CloseButton onClick={onClose} />
+      </div>
+
+      <form onSubmit={handleSubmit} className="mt-2.5 flex flex-col gap-2.5">
+        {/* Merchant name input (no label) */}
+        <input
+          type="text"
+          value={merchant}
+          onChange={(e) => setMerchant(e.target.value)}
+          // Focus direct à la souris ; au doigt, il ferait monter le clavier par-dessus.
+          autoFocus={canAutoFocus}
+          aria-label="Nom de l'opération"
+          placeholder="Nom de l'opération"
+          className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
+        />
+
+        {operation.refundSuggestion ? (
+          <div className="flex flex-col gap-2 rounded-[10px] bg-control p-2.5">
+            <div className="flex items-start gap-2">
+              <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted-foreground" />
+              <p className="text-[11.5px] leading-snug text-text-soft">
+                Remboursement probable.{" "}
+                <span className="text-muted-foreground">
+                  {describeRefundSuggestion(operation.refundSuggestion)}
+                  {" · "}
+                  <span className="tabular-nums">
+                    {formatEuro(operation.refundSuggestion.expenseAmount, { decimals: 2 })}
+                  </span>
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAttachSuggestion}
+              className={`${MODAL_BUTTON_SECONDARY_CLASS} !px-2.5 !py-1.5 !text-[12px]`}
+            >
+              Rattacher à {CATEGORIES[operation.refundSuggestion.categoryKey].label}
+            </button>
+          </div>
+        ) : operation.needsReview ? (
+          <p className="text-[11px] leading-snug text-subtle">
+            Non compté dans tes totaux tant qu&apos;il n&apos;est pas classé.
+          </p>
+        ) : null}
+
+        {/* Compact 5-col category grid (9 expenses / 10 total) */}
+        <div
+          role="radiogroup"
+          aria-label="Catégorie"
+          className={`grid gap-1.5 ${isSheet ? "grid-cols-6" : "grid-cols-5"}`}
+        >
+          {((operation.isCredit || operation.amount > 0)
+            ? ALL_CATEGORY_KEYS
+            : EXPENSE_CATEGORY_KEYS
+          ).map((key) => {
+            const meta = CATEGORIES[key];
+            const isSelected = categoryKey === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                aria-label={meta.label}
+                title={meta.label}
+                onClick={() => setCategoryKey(key)}
+                style={
+                  isSelected
+                    ? {
+                        backgroundColor: `${meta.color}24`,
+                      }
+                    : undefined
+                }
+                className={`flex aspect-square items-center justify-center rounded-lg transition-all duration-150 active:scale-[0.95] cursor-pointer ${
+                  isSelected
+                    ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                    : "bg-control hover:bg-control-hover"
+                }`}
+              >
+                <CategoryBadgeIcon
+                  categoryKey={key}
+                  color={meta.color}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Nom de la catégorie choisie : au toucher, il n'y a pas d'infobulle */}
+        <p className="-mt-0.5 text-[12px] text-muted-foreground">
+          Catégorie ·{" "}
+          <span className="font-medium text-foreground">{CATEGORIES[categoryKey].label}</span>
+        </p>
+
+        {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
+          <p className="text-[11px] leading-snug text-subtle">
+            S&apos;appliquera aussi à{" "}
+            <span className="tabular-nums text-text-soft">{similarCount}</span>{" "}
+            autre{similarCount > 1 ? "s" : ""} opération
+            {similarCount > 1 ? "s" : ""} de ce marchand.
+          </p>
+        )}
+
+        {/* Actions */}
+        <div className="mt-0.5 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${MODAL_BUTTON_SECONDARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            disabled={merchant.trim().length === 0}
+            className={`${MODAL_BUTTON_PRIMARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
+          >
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </>
+  ) : null;
+
+  // Téléphone : même feuille du bas que les autres fenêtres de Krona.
+  if (isSheet) {
+    return (
+      <Modal
+        open={Boolean(operation && anchorEl)}
+        onClose={onClose}
+        ariaLabelledBy="operation-edit-title"
+      >
+        {content}
+      </Modal>
+    );
+  }
+
   return (
     <AnimatePresence>
       {operation && anchorEl && (
@@ -262,135 +412,7 @@ export function OperationEditPopover({
           }}
           className="fixed z-50 rounded-[16px] border border-[#323236] bg-[#161618]/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id="operation-edit-title"
-              className="text-[13.5px] font-semibold tracking-tight text-foreground"
-            >
-              Modifier l&apos;opération
-            </h2>
-            <CloseButton onClick={onClose} />
-          </div>
-
-          <form onSubmit={handleSubmit} className="mt-2.5 flex flex-col gap-2.5">
-            {/* Merchant name input (no label) */}
-            <input
-              type="text"
-              value={merchant}
-              onChange={(e) => setMerchant(e.target.value)}
-              // Focus direct à la souris ; au doigt, il ferait monter le clavier par-dessus.
-              autoFocus={canAutoFocus}
-              aria-label="Nom de l'opération"
-              placeholder="Nom de l'opération"
-              className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 text-[13px] text-foreground placeholder:text-[#71717a] focus:border-[#4b4b52] focus:outline-none"
-            />
-
-            {operation.refundSuggestion ? (
-              <div className="flex flex-col gap-2 rounded-[10px] bg-control p-2.5">
-                <div className="flex items-start gap-2">
-                  <Link2 size={14} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted-foreground" />
-                  <p className="text-[11.5px] leading-snug text-text-soft">
-                    Remboursement probable.{" "}
-                    <span className="text-muted-foreground">
-                      {describeRefundSuggestion(operation.refundSuggestion)}
-                      {" · "}
-                      <span className="tabular-nums">
-                        {formatEuro(operation.refundSuggestion.expenseAmount, { decimals: 2 })}
-                      </span>
-                    </span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAttachSuggestion}
-                  className={`${MODAL_BUTTON_SECONDARY_CLASS} !px-2.5 !py-1.5 !text-[12px]`}
-                >
-                  Rattacher à {CATEGORIES[operation.refundSuggestion.categoryKey].label}
-                </button>
-              </div>
-            ) : operation.needsReview ? (
-              <p className="text-[11px] leading-snug text-subtle">
-                Non compté dans tes totaux tant qu&apos;il n&apos;est pas classé.
-              </p>
-            ) : null}
-
-            {/* Compact 5-col category grid (9 expenses / 10 total) */}
-            <div
-              role="radiogroup"
-              aria-label="Catégorie"
-              className="grid grid-cols-5 gap-1.5"
-            >
-              {((operation.isCredit || operation.amount > 0)
-                ? ALL_CATEGORY_KEYS
-                : EXPENSE_CATEGORY_KEYS
-              ).map((key) => {
-                const meta = CATEGORIES[key];
-                const isSelected = categoryKey === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    aria-label={meta.label}
-                    title={meta.label}
-                    onClick={() => setCategoryKey(key)}
-                    style={
-                      isSelected
-                        ? {
-                            backgroundColor: `${meta.color}24`,
-                          }
-                        : undefined
-                    }
-                    className={`flex aspect-square items-center justify-center rounded-lg transition-all duration-150 active:scale-[0.95] cursor-pointer ${
-                      isSelected
-                        ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                        : "bg-control hover:bg-control-hover"
-                    }`}
-                  >
-                    <CategoryBadgeIcon
-                      categoryKey={key}
-                      color={meta.color}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Nom de la catégorie choisie : au toucher, il n'y a pas d'infobulle */}
-            <p className="-mt-0.5 text-[12px] text-muted-foreground">
-              Catégorie ·{" "}
-              <span className="font-medium text-foreground">{CATEGORIES[categoryKey].label}</span>
-            </p>
-
-            {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
-              <p className="text-[11px] leading-snug text-subtle">
-                S&apos;appliquera aussi à{" "}
-                <span className="tabular-nums text-text-soft">{similarCount}</span>{" "}
-                autre{similarCount > 1 ? "s" : ""} opération
-                {similarCount > 1 ? "s" : ""} de ce marchand.
-              </p>
-            )}
-
-            {/* Actions */}
-            <div className="mt-0.5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className={`${MODAL_BUTTON_SECONDARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
-              >
-                Annuler
-              </button>
-              <button
-                type="submit"
-                disabled={merchant.trim().length === 0}
-                className={`${MODAL_BUTTON_PRIMARY_CLASS} flex-1 !px-2.5 !py-1.5 !text-[12.5px]`}
-              >
-                Enregistrer
-              </button>
-            </div>
-          </form>
+          {content}
         </motion.div>
       )}
     </AnimatePresence>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import {
   Modal,
@@ -8,12 +8,16 @@ import {
   MODAL_BUTTON_SECONDARY_CLASS,
 } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import type { PositionChartRange } from "@/lib/chartScrub";
 import { formatEuro, formatPercent } from "@/lib/format";
 import type { PositionItem } from "@/lib/financeTypes";
 import type { ComputedPosition } from "@/lib/investmentCalculations";
 import { isDcaContribution } from "@/lib/types";
 import { useSettings } from "@/components/SettingsProvider";
 import { PositionBrandIcon } from "./PositionBrandIcon";
+import { POSITION_RANGE_OPTIONS, PositionTile } from "./PositionsCard";
+import { usePositionCharts } from "./usePositionCharts";
 import { formatEnvelopeShort, formatOrderDateLabel } from "./orderForm";
 
 interface PositionDetailModalProps {
@@ -52,6 +56,9 @@ export function PositionDetailModal({
   const titleId = useId();
   const { settings } = useSettings();
   const open = Boolean(position && detail);
+  const [chartRange, setChartRange] = useState<PositionChartRange>("1m");
+  const chartPositions = useMemo(() => (position ? [position] : []), [position]);
+  const seriesById = usePositionCharts(chartPositions, chartRange);
 
   return (
     <Modal open={open} onClose={onClose} ariaLabelledBy={titleId} maxWidthClassName="max-w-md">
@@ -76,6 +83,26 @@ export function PositionDetailModal({
               </div>
             </div>
             <CloseButton onClick={onClose} />
+          </div>
+
+          {/* Cours sur la période choisie, à parcourir du doigt ou à la souris */}
+          <div className="flex flex-col gap-2.5">
+            <SegmentedControl
+              options={POSITION_RANGE_OPTIONS}
+              value={chartRange}
+              onChange={setChartRange}
+              ariaLabel="Période de la courbe"
+              fullWidth
+            />
+            <PositionTile
+              pos={position}
+              series={seriesById.get(position.id) ?? null}
+              range={chartRange}
+              animKey={`detail-${position.id}-${chartRange}`}
+              weight={0}
+              isWide={false}
+              variant="detail"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">

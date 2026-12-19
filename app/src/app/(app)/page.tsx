@@ -1,5 +1,11 @@
 import { HomeDashboard } from "@/components/home/HomeDashboard";
+import { PageHeader } from "@/components/wireframe/PageHeader";
 
 export default function HomePage() {
-  return <HomeDashboard />;
+  return (
+    <>
+      <PageHeader title="Vue d'ensemble" />
+      <HomeDashboard />
+    </>
+  );
 }
