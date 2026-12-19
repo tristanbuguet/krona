@@ -15,7 +15,6 @@ export interface OrderAssetPrefill {
 
 export type SearchOption = OrderAssetPrefill;
 
-export type ModalTab = "new" | "history";
 export type OpenPopover = "envelope" | "assetClass" | "date" | null;
 
 export const ENVELOPE_OPTIONS: Array<{ value: InvestmentEnvelope; label: string }> = [

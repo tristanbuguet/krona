@@ -14,7 +14,7 @@ import { useFinance } from "@/components/FinanceProvider";
 import type { PositionItem } from "@/lib/financeTypes";
 import { findCatalogAssetBySymbol } from "@/lib/marketCatalog";
 import { computePortfolioSummary } from "@/lib/investmentCalculations";
-import type { InvestmentAssetClass, InvestmentEnvelope } from "@/lib/types";
+import type { InvestmentAssetClass, InvestmentEnvelope, InvestmentOrder } from "@/lib/types";
 import { InvestmentsKpiRow } from "./InvestmentsKpiRow";
 import { PortfolioEvolutionCard } from "./PortfolioEvolutionCard";
 import { PositionsCard } from "./PositionsCard";
@@ -87,7 +87,10 @@ export function InvestmentsDashboard() {
   } = useFinance();
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [prefilledAsset, setPrefilledAsset] = useState<OrderAssetPrefill | null>(null);
+  const [editingOrder, setEditingOrder] = useState<InvestmentOrder | null>(null);
   const [detailPosition, setDetailPosition] = useState<PositionItem | null>(null);
+  // Position dont la fiche a ouvert la fenêtre d'ordre : on y revient ensuite.
+  const [returnPosition, setReturnPosition] = useState<PositionItem | null>(null);
 
   // Détail (PRU, quantité, ordres) calculé sur les mêmes ordres et cours que la carte.
   const positionDetail = useMemo(() => {
@@ -102,6 +105,29 @@ export function InvestmentsDashboard() {
 
   function handleOpenNewOrder() {
     setPrefilledAsset(null);
+    setEditingOrder(null);
+    setReturnPosition(null);
+    setOrderModalOpen(true);
+  }
+
+  function closeOrderModal() {
+    setOrderModalOpen(false);
+    setPrefilledAsset(null);
+    setEditingOrder(null);
+    setReturnPosition(null);
+  }
+
+  function handleBackToPosition() {
+    const pos = returnPosition;
+    closeOrderModal();
+    setDetailPosition(pos);
+  }
+
+  function handleEditOrder(order: InvestmentOrder) {
+    setReturnPosition(detailPosition);
+    setDetailPosition(null);
+    setPrefilledAsset(null);
+    setEditingOrder(order);
     setOrderModalOpen(true);
   }
 
@@ -112,7 +138,9 @@ export function InvestmentsDashboard() {
 
   function handleSelectPosition(pos: PositionItem) {
     if (isDemoMode) return;
+    setReturnPosition(detailPosition);
     setDetailPosition(null);
+    setEditingOrder(null);
     const rawSymbol = (pos.symbol || pos.id.split("::")[0] || pos.ticker).trim().toUpperCase();
     const cat = findCatalogAssetBySymbol(rawSymbol);
     const resolvedEnvelope = resolveEnvelopeFromPosition(pos);
@@ -163,21 +191,16 @@ export function InvestmentsDashboard() {
         detail={positionDetail}
         onClose={() => setDetailPosition(null)}
         onReinforce={handleSelectPosition}
-        onManageOrders={() => {
-          setDetailPosition(null);
-          handleOpenNewOrder();
-        }}
+        onEditOrder={handleEditOrder}
       />
 
       <InvestmentOrderModal
         open={orderModalOpen}
-        orders={investments.orders}
         quotes={marketQuotes}
         initialAsset={prefilledAsset}
-        onClose={() => {
-          setOrderModalOpen(false);
-          setPrefilledAsset(null);
-        }}
+        editingOrder={editingOrder}
+        onClose={closeOrderModal}
+        onBack={returnPosition ? handleBackToPosition : undefined}
         onAddOrder={addInvestmentOrder}
         onUpdateOrder={updateInvestmentOrder}
         onDeleteOrder={deleteInvestmentOrder}

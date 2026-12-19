@@ -22,7 +22,7 @@ import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { buildLiquidityDots, LIQUIDITY_TIER_META, type LiquidityTier } from "@/lib/liquidity";
 import { LiquidityDetailModal } from "./LiquidityDetailModal";
 
-const LIQUIDITY_DOT_COLUMNS = 36;
+const LIQUIDITY_DOT_COLUMNS = 24;
 const LIQUIDITY_DOT_ROWS = 4;
 
 interface KpiCardsRowProps {
@@ -182,7 +182,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                     <span
                       key={colIdx}
                       onMouseEnter={() => setHoveredTier(columnTier)}
-                      className="flex h-full flex-col-reverse items-center justify-start gap-[3px]"
+                      className="flex h-full flex-col-reverse items-center justify-start gap-[4px]"
                     >
                       {column.map((tier, dotIdx) => {
                         const isActive = hoveredTier === null || hoveredTier === tier;
@@ -190,10 +190,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                           <span
                             key={dotIdx}
                             style={{
-                              transitionDelay: `${colIdx * 7 + dotIdx * 12}ms`,
+                              transitionDelay: `${colIdx * 10 + dotIdx * 12}ms`,
                               backgroundColor: tier ? LIQUIDITY_TIER_META[tier].color : undefined,
                             }}
-                            className={`h-[3.5px] w-[3.5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            className={`h-[5px] w-[5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                               tier === null
                                 ? "bg-active"
                                 : isActive

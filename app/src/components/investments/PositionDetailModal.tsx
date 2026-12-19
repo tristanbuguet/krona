@@ -1,11 +1,10 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
-  MODAL_BUTTON_SECONDARY_CLASS,
   MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
@@ -14,7 +13,7 @@ import type { PositionChartRange } from "@/lib/chartScrub";
 import { formatEuro, formatPercent } from "@/lib/format";
 import type { PositionItem } from "@/lib/financeTypes";
 import type { ComputedPosition } from "@/lib/investmentCalculations";
-import { isDcaContribution } from "@/lib/types";
+import { isDcaContribution, type InvestmentOrder } from "@/lib/types";
 import { useSettings } from "@/components/SettingsProvider";
 import { PositionBrandIcon } from "./PositionBrandIcon";
 import { POSITION_RANGE_OPTIONS, PositionTile } from "./PositionsCard";
@@ -27,7 +26,7 @@ interface PositionDetailModalProps {
   detail: ComputedPosition | null;
   onClose: () => void;
   onReinforce: (position: PositionItem) => void;
-  onManageOrders: () => void;
+  onEditOrder: (order: InvestmentOrder) => void;
 }
 
 function formatQuantity(value: number): string {
@@ -53,7 +52,7 @@ export function PositionDetailModal({
   detail,
   onClose,
   onReinforce,
-  onManageOrders,
+  onEditOrder,
 }: PositionDetailModalProps) {
   const titleId = useId();
   const { settings } = useSettings();
@@ -142,8 +141,14 @@ export function PositionDetailModal({
                         ? "Achat programmé"
                         : "Achat ponctuel";
                 return (
-                  <div key={ord.id} className="flex items-center justify-between gap-3 rounded-[8px] px-2.5 py-2">
-                    <div className="min-w-0">
+                  <button
+                    key={ord.id}
+                    type="button"
+                    onClick={() => onEditOrder(ord)}
+                    aria-label={`Modifier : ${typeLabel} du ${formatOrderDateLabel(ord.date)}`}
+                    className="group flex w-full items-center justify-between gap-3 rounded-[8px] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-control cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-medium text-foreground">{typeLabel}</p>
                       <p className="truncate text-[12px] text-subtle tabular-nums">
                         {formatOrderDateLabel(ord.date)}
@@ -158,16 +163,14 @@ export function PositionDetailModal({
                     >
                       {formatEuro(ord.type === "buy" ? -total : total, { decimals: 2, signed: true })}
                     </span>
-                  </div>
+                    <ChevronRight className="-mr-1 h-3.5 w-3.5 shrink-0 stroke-[1.75] text-faint transition-colors group-hover:text-muted-foreground" />
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onManageOrders} className={MODAL_BUTTON_SECONDARY_CLASS}>
-              Gérer les ordres
-            </button>
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={() => onReinforce(position)}

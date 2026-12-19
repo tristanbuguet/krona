@@ -24,6 +24,7 @@ import {
   MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { ManualSavingsSection } from "@/components/ManualSavingsSection";
+import { AllocationTargetsSection } from "@/components/investments/AllocationTargetsSection";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { DataRow } from "@/components/ui/DataRow";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -35,7 +36,7 @@ import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankD
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 import { PALETTE } from "@/lib/palette";
 
-export type SettingsTabKey = "budget" | "bank";
+export type SettingsTabKey = "budget" | "portfolio" | "bank";
 
 interface SettingsModalProps {
   open: boolean;
@@ -44,7 +45,8 @@ interface SettingsModalProps {
 }
 
 const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
-  { key: "budget", label: "Budget & DCA" },
+  { key: "budget", label: "Budget" },
+  { key: "portfolio", label: "Portefeuille" },
   { key: "bank", label: "Banque" },
 ];
 
@@ -426,33 +428,6 @@ export function SettingsModal({
                   </div>
                 </div>
 
-                {/* Objectif DCA mensuel */}
-                <div className="flex items-center justify-between gap-3 p-3.5">
-                  <label
-                    htmlFor="settings-dca-goal"
-                    className="text-[13px] font-medium text-foreground"
-                  >
-                    Objectif DCA mensuel
-                  </label>
-
-                  <div className="relative w-36 shrink-0">
-                    <input
-                      id="settings-dca-goal"
-                      type="text"
-                      inputMode="numeric"
-                      value={dcaGoalDraft}
-                      onChange={(e) => handleDcaGoalChange(e.target.value)}
-                      onBlur={commitDcaGoal}
-                      onKeyDown={(e) =>
-                        handleNumericInputKeyDown(e, commitDcaGoal)
-                      }
-                      className={`${INPUT_BASE_CLASS} w-full pr-16 tabular-nums`}
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-subtle">
-                      € / mois
-                    </span>
-                  </div>
-                </div>
               </div>
 
               {/* Charges fixes mensuelles (DataRow list) */}
@@ -558,6 +533,42 @@ export function SettingsModal({
                   </button>
                 </form>
               </div>
+            </div>
+          )}
+
+          {activeTab === "portfolio" && (
+            <div role="tabpanel" className="flex flex-col gap-3">
+              <div className={`${SUBCARD_CLASS} shrink-0`}>
+                {/* Objectif DCA mensuel */}
+                <div className="flex items-center justify-between gap-3 p-3.5">
+                  <label
+                    htmlFor="settings-dca-goal"
+                    className="text-[13px] font-medium text-foreground"
+                  >
+                    Objectif DCA mensuel
+                  </label>
+
+                  <div className="relative w-36 shrink-0">
+                    <input
+                      id="settings-dca-goal"
+                      type="text"
+                      inputMode="numeric"
+                      value={dcaGoalDraft}
+                      onChange={(e) => handleDcaGoalChange(e.target.value)}
+                      onBlur={commitDcaGoal}
+                      onKeyDown={(e) =>
+                        handleNumericInputKeyDown(e, commitDcaGoal)
+                      }
+                      className={`${INPUT_BASE_CLASS} w-full pr-16 tabular-nums`}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-subtle">
+                      € / mois
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <AllocationTargetsSection />
             </div>
           )}
 

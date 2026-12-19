@@ -186,13 +186,18 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                   onMouseLeave={() => setHoveredId(null)}
                   onFocus={() => setHoveredId(rect.id)}
                   onBlur={() => setHoveredId(null)}
+                  // Fond teinté plutôt que la couleur pleine : la carte reste lisible sans écraser la page.
                   style={
-                    isOthers ? undefined : { backgroundColor: cat!.color, color: cat!.textColor }
+                    isOthers
+                      ? undefined
+                      : {
+                          backgroundColor: `color-mix(in srgb, ${cat!.color} ${isHovered ? 30 : 18}%, transparent)`,
+                        }
                   }
-                  className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[12px] tabular-nums transition-[filter,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[12px] text-foreground tabular-nums transition-[background-color,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
                     size === "lg" ? "p-3.5" : "p-2.5"
                   } ${isOthers ? "bg-control text-muted-foreground" : ""} ${
-                    isHovered ? "brightness-110" : isDimmed ? "opacity-60" : ""
+                    isDimmed ? "opacity-60" : ""
                   }`}
                 >
                   {isOthers && (
@@ -204,11 +209,18 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
 
                   {size !== "xs" && (
                     <span
-                      className={`relative truncate leading-tight ${
+                      className={`relative flex min-w-0 items-center gap-1.5 leading-tight ${
                         size === "lg" ? "text-[13px]" : size === "md" ? "text-[12px]" : "text-[11px]"
-                      } ${isOthers ? "" : "opacity-90"}`}
+                      } ${isOthers ? "" : "text-text-soft"}`}
                     >
-                      {label}
+                      {!isOthers && (
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: cat!.color }}
+                          className="h-2 w-2 shrink-0 rounded-full"
+                        />
+                      )}
+                      <span className="truncate">{label}</span>
                     </span>
                   )}
 
@@ -222,7 +234,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                         {formatEuro(spent)}
                       </span>
                       {delta !== null && (size === "lg" || height >= 76) && (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium leading-none opacity-90">
+                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium leading-none text-muted-foreground">
                           <TrendTriangle direction={delta > 0 ? "up" : "down"} className="h-[7px] w-[7px]" />
                           {Math.abs(delta)} %
                         </span>

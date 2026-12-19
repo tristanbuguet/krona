@@ -391,15 +391,15 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                 return (
                   <div
                     key={colIdx}
-                    className="flex flex-col-reverse items-center gap-[3px]"
+                    className="flex flex-col-reverse items-center gap-[4px]"
                   >
                     {Array.from({ length: dotsCount }).map((_, dotIdx) => (
                       <span
                         key={dotIdx}
                         style={{
-                          transitionDelay: `${colIdx * 7 + dotIdx * 12}ms`,
+                          transitionDelay: `${colIdx * 10 + dotIdx * 12}ms`,
                         }}
-                        className={`h-[3.5px] w-[3.5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        className={`h-[5px] w-[5px] rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isHighlighted
                             ? "bg-[#a163f0] group-hover:scale-125 group-hover:brightness-125"
                             : "bg-active group-hover:bg-active-hover"

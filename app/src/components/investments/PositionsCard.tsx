@@ -177,8 +177,8 @@ export function PositionsCard({
             <button
               type="button"
               onClick={onManagePositions}
-              aria-label="Gérer les ordres et positions"
-              title="Ajouter un ordre / Gérer les positions"
+              aria-label="Ajouter un ordre"
+              title="Ajouter un ordre"
               className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[8px] bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-[0.98] cursor-pointer"
             >
               <Plus className="h-4 w-4 stroke-[1.75]" />

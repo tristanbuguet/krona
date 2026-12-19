@@ -46,12 +46,13 @@ export function buildDotMatrixFromSeries(values: readonly number[]): {
   highlightStart: number;
   highlightEnd: number;
 } {
-  const cols = 36;
+  // 24 colonnes de 1 à 4 points de 5 px : même hauteur que la grille du patrimoine net.
+  const cols = 24;
   if (values.length === 0) {
     return {
       dotMatrix: new Array(cols).fill(2),
-      highlightStart: 15,
-      highlightEnd: 23,
+      highlightStart: 10,
+      highlightEnd: 15,
     };
   }
   const min = Math.min(...values);
@@ -64,11 +65,11 @@ export function buildDotMatrixFromSeries(values: readonly number[]): {
       Math.floor((i / Math.max(cols - 1, 1)) * (values.length - 1))
     );
     const norm = (values[srcIdx] - min) / span;
-    matrix.push(Math.max(1, Math.min(5, Math.round(1 + norm * 4))));
+    matrix.push(Math.max(1, Math.min(4, Math.round(1 + norm * 3))));
   }
   return {
     dotMatrix: matrix,
-    highlightStart: 22,
-    highlightEnd: 34,
+    highlightStart: 15,
+    highlightEnd: 23,
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, Plus, Search, Trash2 } from "lucide-react";
 import { Modal, MODAL_BUTTON_PRIMARY_CLASS, MODAL_BUTTON_SECONDARY_CLASS, MODAL_SECTION_CLASS } from "@/components/ui/Modal";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -11,7 +11,6 @@ import { QUICK_ADD_PRESETS, findCatalogAssetBySymbol } from "@/lib/marketCatalog
 import { isDcaContribution, type InvestmentAssetClass, type InvestmentEnvelope, type InvestmentOrder, type InvestmentOrderKind, type InvestmentOrderType } from "@/lib/types";
 import { useSettings } from "@/components/SettingsProvider";
 import {
-  type ModalTab,
   type OpenPopover,
   ENVELOPE_OPTIONS,
   ASSET_CLASS_OPTIONS,
@@ -32,10 +31,13 @@ export type { OrderAssetPrefill } from "./orderForm";
 
 interface InvestmentOrderModalProps {
   open: boolean;
-  orders: InvestmentOrder[];
   quotes: Record<string, MarketQuote>;
   initialAsset?: OrderAssetPrefill | null;
+  /** Ordre à modifier : la fenêtre s'ouvre remplie, avec « Supprimer ». */
+  editingOrder?: InvestmentOrder | null;
   onClose: () => void;
+  /** Ouverte depuis la fiche d'une position : flèche retour, et retour à la fiche après l'enregistrement. */
+  onBack?: () => void;
   onAddOrder: (order: InvestmentOrder) => void;
   onUpdateOrder: (order: InvestmentOrder) => void;
   onDeleteOrder: (orderId: string) => void;
@@ -43,16 +45,17 @@ interface InvestmentOrderModalProps {
 
 export function InvestmentOrderModal({
   open,
-  orders,
   quotes,
   initialAsset = null,
+  editingOrder = null,
   onClose,
+  onBack,
   onAddOrder,
   onUpdateOrder,
   onDeleteOrder,
 }: InvestmentOrderModalProps) {
-  const [tab, setTab] = useState<ModalTab>("new");
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const editingOrderId = editingOrder?.id ?? null;
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [orderType, setOrderType] = useState<InvestmentOrderType>("buy");
   // null = automatique (au-delà de 2 fois l'objectif DCA, l'achat est ponctuel).
   const [buyKind, setBuyKind] = useState<InvestmentOrderKind | null>(null);
@@ -79,8 +82,7 @@ export function InvestmentOrderModal({
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
-      setTab("new");
-      setEditingOrderId(null);
+      setConfirmDelete(false);
       setOrderType("buy");
       setBuyKind(null);
       setSearchQuery("");
@@ -94,7 +96,34 @@ export function InvestmentOrderModal({
       setOpenPopover(null);
       skipDatePriceFetchRef.current = false;
 
-      if (initialAsset) {
+      if (editingOrder) {
+        const ord = editingOrder;
+        const cat = findCatalogAssetBySymbol(ord.symbol);
+        skipDatePriceFetchRef.current = true;
+        setOrderType(ord.type);
+        setBuyKind(ord.kind ?? null);
+        setSelectedAsset({
+          symbol: ord.symbol,
+          name: ord.name,
+          isin: ord.isin || cat?.isin,
+          exchange: cat?.exchange || (ord.symbol.endsWith(".PA") ? "Euronext Paris" : "Bourse"),
+          currency: cat?.currency || "EUR",
+          assetClass: ord.assetClass,
+          defaultEnvelope: ord.envelope,
+          peaEligible: cat?.peaEligible ?? ord.envelope === "PEA",
+        });
+        setEnvelope(ord.envelope);
+        setAssetClass(ord.assetClass);
+        setOrderDate(ord.date);
+        setInputMode(ord.type === "dividend" ? "amount" : ord.inputMode || "quantity");
+        setQuantityInput(String(ord.quantity));
+        setAmountInput(String(Math.round(ord.quantity * ord.unitPriceEur * 100) / 100));
+        setUnitPriceInput(ord.unitPriceEur.toFixed(2));
+        const live = quotes[ord.symbol]?.priceEur;
+        setReferencePriceEur(typeof live === "number" && live > 0 ? live : ord.unitPriceEur);
+        setFeesInput((ord.feesEur || 0).toFixed(2));
+        setHasManualFees(true);
+      } else if (initialAsset) {
         setSelectedAsset(initialAsset);
         setEnvelope(initialAsset.defaultEnvelope);
         setAssetClass(initialAsset.assetClass);
@@ -117,10 +146,10 @@ export function InvestmentOrderModal({
       setOpenPopover(null);
     }
     wasOpenRef.current = open;
-  }, [open, initialAsset, quotes]);
+  }, [open, initialAsset, editingOrder, quotes]);
 
   useEffect(() => {
-    if (!open || tab !== "new") return;
+    if (!open || selectedAsset) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       setIsSearching(true);
@@ -144,7 +173,7 @@ export function InvestmentOrderModal({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [searchQuery, open, tab]);
+  }, [searchQuery, open, selectedAsset]);
 
   useEffect(() => {
     if (!open || !selectedAsset || orderType === "dividend") return;
@@ -192,39 +221,6 @@ export function InvestmentOrderModal({
       cancelled = true;
     };
   }, [open, selectedAsset, orderDate, orderType, quotes]);
-
-  function handleStartEditOrder(ord: InvestmentOrder) {
-    const cat = findCatalogAssetBySymbol(ord.symbol);
-    skipDatePriceFetchRef.current = true;
-    setEditingOrderId(ord.id);
-    setTab("new");
-    setOrderType(ord.type);
-    setBuyKind(ord.kind ?? null);
-    setSelectedAsset({
-      symbol: ord.symbol,
-      name: ord.name,
-      isin: ord.isin || cat?.isin,
-      exchange: cat?.exchange || (ord.symbol.endsWith(".PA") ? "Euronext Paris" : "Bourse"),
-      currency: cat?.currency || "EUR",
-      assetClass: ord.assetClass,
-      defaultEnvelope: ord.envelope,
-      peaEligible: cat?.peaEligible ?? ord.envelope === "PEA",
-    });
-    setEnvelope(ord.envelope);
-    setAssetClass(ord.assetClass);
-    setOrderDate(new Date().toISOString().slice(0, 10));
-    const mode = ord.type === "dividend" ? "amount" : ord.inputMode || "quantity";
-    setInputMode(mode);
-    setQuantityInput(String(ord.quantity));
-    setAmountInput(String(Math.round(ord.quantity * ord.unitPriceEur * 100) / 100));
-    setUnitPriceInput(ord.unitPriceEur.toFixed(2));
-    const live = quotes[ord.symbol]?.priceEur;
-    setReferencePriceEur(typeof live === "number" && live > 0 ? live : ord.unitPriceEur);
-    setFeesInput((ord.feesEur || 0).toFixed(2));
-    setHasManualFees(true);
-    setFormError(null);
-    setOpenPopover(null);
-  }
 
   function handleSelectAsset(option: SearchOption) {
     skipDatePriceFetchRef.current = false;
@@ -375,14 +371,27 @@ export function InvestmentOrderModal({
 
     if (editingOrderId) {
       onUpdateOrder(order);
-      setEditingOrderId(null);
-      setTab("history");
+    } else {
+      onAddOrder(order);
+    }
+    (onBack ?? onClose)();
+  }
+
+  function handleDelete() {
+    if (!editingOrderId) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
       return;
     }
-
-    onAddOrder(order);
-    onClose();
+    onDeleteOrder(editingOrderId);
+    (onBack ?? onClose)();
   }
+
+  const title = editingOrderId
+    ? "Modifier l'ordre"
+    : initialAsset
+      ? `Renforcer ${initialAsset.name}`
+      : "Nouvel ordre";
 
   return (
     <Modal
@@ -393,35 +402,27 @@ export function InvestmentOrderModal({
     >
       <div className="flex h-[585px] max-h-[calc(100dvh-4.5rem)] flex-col gap-3.5">
         <div className="flex shrink-0 items-center justify-between gap-3">
-          <h2
-            id="investment-order-modal-title"
-            className="text-[17px] font-semibold tracking-tight text-foreground"
-          >
-            Portefeuille &amp; ordres
-          </h2>
-          <CloseButton onClick={onClose} aria-label="Fermer la fenêtre d'ordres" />
+          <div className="flex min-w-0 items-center gap-1.5">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Retour à la position"
+                className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors duration-150 hover:bg-control hover:text-foreground active:scale-95 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4 stroke-[1.75]" />
+              </button>
+            )}
+            <h2
+              id="investment-order-modal-title"
+              className="truncate text-[17px] font-semibold tracking-tight text-foreground"
+            >
+              {title}
+            </h2>
+          </div>
+          <CloseButton onClick={onClose} aria-label="Fermer la fenêtre d'ordre" />
         </div>
 
-        <SegmentedControl
-          options={[
-            { key: "new" as const, label: editingOrderId ? "Modifier l'ordre" : "Nouvel ordre" },
-            { key: "history" as const, label: `Historique (${orders.length})` },
-          ]}
-          value={tab}
-          onChange={(next) => {
-            setTab(next);
-            setOpenPopover(null);
-            if (next === "history") {
-              setEditingOrderId(null);
-            }
-          }}
-          ariaLabel="Mode de gestion du portefeuille"
-          role="tablist"
-          fullWidth
-          className="shrink-0"
-        />
-
-        {tab === "new" ? (
           <form
             onSubmit={handleSubmit}
             onScroll={() => {
@@ -711,6 +712,20 @@ export function InvestmentOrderModal({
                   {formatEuro(computedSummary.totalEur, { decimals: 2 })}
                 </span>
               </div>
+              <div className="flex shrink-0 items-center gap-2">
+              {editingOrderId && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  onBlur={() => setConfirmDelete(false)}
+                  className={`${MODAL_BUTTON_SECONDARY_CLASS} inline-flex items-center gap-1.5 ${
+                    confirmDelete ? "text-negative" : ""
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
+                  <span>{confirmDelete ? "Confirmer" : "Supprimer"}</span>
+                </button>
+              )}
               <button
                 type="submit"
                 className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex shrink-0 items-center gap-1.5`}
@@ -727,65 +742,9 @@ export function InvestmentOrderModal({
                   </>
                 )}
               </button>
+              </div>
             </div>
           </form>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            {orders.length === 0 ? (
-              <div className={`${MODAL_SECTION_CLASS} flex flex-1 items-center justify-center px-4 text-center text-[13px] text-subtle`}>
-                Aucun ordre enregistré pour le moment.
-              </div>
-            ) : (
-              <div className={`${MODAL_SECTION_CLASS} flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar`}>
-                {orders.map((ord) => {
-                  const total =
-                    ord.type === "dividend"
-                      ? ord.quantity * ord.unitPriceEur
-                      : ord.quantity * ord.unitPriceEur + (ord.feesEur || 0);
-                  const typeLabel =
-                    ord.type === "buy" ? "Achat" : ord.type === "sell" ? "Vente" : "Dividende";
-                  return (
-                    <div
-                      key={ord.id}
-                      className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 transition-colors hover:bg-control"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-foreground">
-                          {ord.name}
-                        </p>
-                        <p className="truncate text-[12px] text-subtle tabular-nums">
-                          {typeLabel} · {ord.symbol} · {formatEnvelopeShort(ord.envelope)} ·{" "}
-                          {formatOrderDateLabel(ord.date)}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                        <span className="mr-1 text-[13px] font-medium text-foreground">
-                          {formatEuro(total, { decimals: 2 })}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleStartEditOrder(ord)}
-                          aria-label={`Modifier l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-control-hover hover:text-foreground cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5 stroke-[1.75]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteOrder(ord.id)}
-                          aria-label={`Supprimer l'ordre ${ord.symbol}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-[8px] text-subtle transition-colors hover:bg-control-hover hover:text-negative cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </Modal>
   );
