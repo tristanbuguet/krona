@@ -1,3 +1,4 @@
+import type { LiquidityBreakdown } from "./liquidity";
 import type { CategoryKey } from "./categories";
 import type { RefundSuggestion } from "./refundMatching";
 
@@ -174,9 +175,7 @@ export interface HomeComputedData {
     value: number;
     delta: string;
     subtitle: string;
-    dotMatrix: number[];
-    highlightStart: number;
-    highlightEnd: number;
+    liquidity: LiquidityBreakdown;
   };
   resteAVivre: {
     value: number;

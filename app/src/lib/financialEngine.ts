@@ -18,7 +18,8 @@ import {
 import { computeRemainingFixedCharges } from "./engine/fixedCharges";
 import { resolveInvestmentsMonthSeed, buildRealInvestmentsBundle, computeInvestmentsData } from "./engine/investmentsEngine";
 import { round2, normalizeMatch, getDaysInMonth, shiftMonthKey, isTransactionExcluded, resolveTransactionCategoryKey } from "./engine/shared";
-import { buildDailyCashflowHistogram, buildDotMatrixFromSeries } from "./engine/chartSeries";
+import { buildDailyCashflowHistogram } from "./engine/chartSeries";
+import { computeLiquidityBreakdown } from "./liquidity";
 export * from "./engine/shared";
 export * from "./engine/fixedCharges";
 export * from "./engine/deltas";
@@ -672,14 +673,41 @@ export function computeHomeData({
   const ratioPercent =
     current.revenus > 0 ? Math.round((current.depenses / current.revenus) * 100) : 0;
 
-  const patrimoineDots =
-    !hasTransactions && accounts.length === 0 && investmentsData.patrimoineInvesti.value === 0
-      ? { dotMatrix: [], highlightStart: 0, highlightEnd: 0 }
-      : buildDotMatrixFromSeries(
-          (series1y.length > 0 ? series1y : [{ net: 0 }]).map(
-            (p) => p.net + investmentsData.patrimoineInvesti.value
-          )
-        );
+  // Liquidité du patrimoine : soldes par compte pour le mois en cours ; pour un mois passé,
+  // seul le total reconstitué est fiable, donc une seule ligne.
+  const isLiveMonth = selectedMonth >= currentMonthKey;
+  const bankLines = isLiveMonth
+    ? accounts
+        .filter((acc) => Number.isFinite(acc.initialBalance))
+        .map((acc) => ({
+          id: acc.id,
+          label: acc.name,
+          amount: acc.initialBalance!,
+          isSavings: acc.type === "Livret d'épargne",
+        }))
+    : [{ id: "all", label: "Comptes bancaires", amount: monthLiquidities, isSavings: false }];
+  const envelopeLines = investmentsData.positions.map((pos) => ({
+    slug: pos.envelope,
+    label: pos.envelopeLabel,
+    value: pos.value,
+  }));
+  const positionsTotal = envelopeLines.reduce((sum, e) => sum + e.value, 0);
+  const investedGap = round2(investmentsData.patrimoineInvesti.value - positionsTotal);
+  if (Math.abs(investedGap) >= 1) {
+    envelopeLines.push({ slug: "autres", label: "Autres investissements", value: investedGap });
+  }
+  // L'horloge fiscale du PEA part du premier versement.
+  const firstPeaOrderDate =
+    realInvestments?.orders
+      .filter((o) => o.envelope === "PEA" && o.type === "buy")
+      .map((o) => o.date)
+      .sort()[0] ?? null;
+  const liquidity = computeLiquidityBreakdown({
+    bankLines,
+    envelopes: envelopeLines,
+    peaOpenedAt: realInvestments?.pea?.openedAt || firstPeaOrderDate,
+    referenceDateIso,
+  });
   const monthHasOperations = transactions.some((tx) => (tx.date || "").startsWith(selectedMonth));
   const resteHistogram = hasTransactions
     ? buildDailyCashflowHistogram(transactions, selectedMonth, getEffectiveExclusionRules(settings))
@@ -751,7 +779,7 @@ export function computeHomeData({
         hasTransactions || accounts.length > 0 || investmentsData.patrimoineInvesti.value > 0
           ? "Liquidités + investissements"
           : "Connecte ta banque pour commencer",
-      ...patrimoineDots,
+      liquidity,
     },
     resteAVivre: {
       value: current.resteAVivre,
