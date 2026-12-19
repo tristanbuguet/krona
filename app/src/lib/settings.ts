@@ -1,5 +1,6 @@
 import { OWNER_RULE_PREFIX } from "./ownerNames";
 import { sanitizeAllocationTargets, type AllocationTargets } from "./allocationTargets";
+import { sanitizeManualSavings, type ManualSavingsAccount } from "./manualSavings";
 
 export type SpendingCeilingMode = "percent" | "fixed";
 
@@ -20,6 +21,8 @@ export interface KronaSettings {
   exclusionRules: string[];
   /** « Mes noms » : prénom et nom du titulaire, pour reconnaître les virements entre ses comptes. */
   ownerNames: string[];
+  /** Livrets saisis à la main : solde de départ, puis virements repérés sur le compte courant. */
+  manualSavings: ManualSavingsAccount[];
   bankLastSyncTime: string;
   bankConnected: boolean;
   bankRefreshesRemaining: number;
@@ -37,6 +40,7 @@ export const DEFAULT_SETTINGS: KronaSettings = {
   allocationTargets: {},
   exclusionRules: ["Livret A", "PEA", "Trade Republic", "Virement interne"],
   ownerNames: [],
+  manualSavings: [],
   bankLastSyncTime: "—",
   bankConnected: false,
   bankRefreshesRemaining: 4,
@@ -117,6 +121,7 @@ export function sanitizeSettings(raw: unknown): KronaSettings {
     allocationTargets: sanitizeAllocationTargets(obj.allocationTargets),
     exclusionRules,
     ownerNames,
+    manualSavings: sanitizeManualSavings(obj.manualSavings),
     bankLastSyncTime,
     bankConnected:
       typeof obj.bankConnected === "boolean"

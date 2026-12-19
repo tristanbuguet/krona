@@ -22,6 +22,10 @@ export const SHEET_SURFACE_CLASS =
 export const MODAL_SECTION_CLASS = "rounded-[12px] border border-line bg-field overflow-hidden";
 export const MODAL_SECTION_DIVIDER_CLASS = "divide-y divide-white/[0.06]";
 
+/** Champ de saisie d'une fenêtre : fond de contrôle, bordure seulement au focus. */
+export const MODAL_INPUT_CLASS =
+  "rounded-[8px] border border-transparent bg-control px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-line-strong focus:outline-none";
+
 export const MODAL_BUTTON_SECONDARY_CLASS =
   "rounded-[8px] bg-control px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-control-hover active:scale-[0.98] disabled:opacity-40 cursor-pointer";
 

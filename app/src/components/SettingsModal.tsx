@@ -20,8 +20,10 @@ import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
   MODAL_BUTTON_SECONDARY_CLASS,
+  MODAL_INPUT_CLASS,
   MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
+import { ManualSavingsSection } from "@/components/ManualSavingsSection";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { DataRow } from "@/components/ui/DataRow";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -48,8 +50,7 @@ const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
 
 const SUBCARD_CLASS = MODAL_SECTION_CLASS;
 
-const INPUT_BASE_CLASS =
-  "rounded-[8px] border border-transparent bg-control px-3 py-1.5 text-[13px] text-foreground placeholder:text-faint focus:border-line-strong focus:outline-none";
+const INPUT_BASE_CLASS = MODAL_INPUT_CLASS;
 
 function stopInputKeyPropagation(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key !== "Escape") {
@@ -715,6 +716,9 @@ export function SettingsModal({
                   </div>
                 )}
               </div>
+
+              {/* Livrets saisis à la main (Livret A…) */}
+              <ManualSavingsSection />
 
               {/* Mode démonstration explicite (disponible hors connexion réelle) */}
               {!isLiveBankData && (

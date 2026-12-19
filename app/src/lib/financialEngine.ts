@@ -8,6 +8,7 @@ import { SEED_INVESTMENTS_BY_MONTH, type SeedInvestmentsMonth } from "./seedData
 import { getEffectiveExclusionRules } from "./settings";
 import { cumulativeByDay, resolveSpendingCeiling } from "./spendingPace";
 import { buildBalanceTrajectory, projectEndOfMonth } from "./endOfMonthProjection";
+import { computeManualSavings } from "./manualSavings";
 import type { AccountInfo, InvestmentsData, KronaSettings, OperationOverrideMap, Transaction } from "./types";
 import {
   cutMonthToDay,
@@ -443,7 +444,31 @@ export function computeHomeData({
     }
   }
   const monthLiquidities = round2(baseLiquidities - liquiditiesAdjustment);
-  const patrimoineNetValue = round2(monthLiquidities + investmentsData.patrimoineInvesti.value);
+
+  // Livrets saisis à la main : solde au jour de référence (mois en cours) ou en fin de mois (mois passé).
+  // Un livret déjà relié à la banque sous le même nom n'est pas compté deux fois.
+  const bankAccountNames = new Set(accounts.map((acc) => acc.name.trim().toLowerCase()));
+  const savingsAccountIds = new Set(
+    accounts
+      .filter((acc) => acc.type === "Livret d'épargne")
+      .flatMap((acc) => [acc.id, acc.bankAccountHash, acc.bankAccountUid])
+      .filter((id): id is string => Boolean(id))
+  );
+  const manualSavingsDate =
+    selectedMonth >= currentMonthKey
+      ? referenceDateIso.slice(0, 10)
+      : `${selectedMonth}-${String(getDaysInMonth(selectedMonth)).padStart(2, "0")}`;
+  const manualSavings = computeManualSavings(
+    settings.manualSavings.filter((acc) => !bankAccountNames.has(acc.name.trim().toLowerCase())),
+    transactions,
+    manualSavingsDate,
+    savingsAccountIds
+  );
+  const manualSavingsTotal = round2(manualSavings.reduce((sum, acc) => sum + acc.balance, 0));
+
+  const patrimoineNetValue = round2(
+    monthLiquidities + manualSavingsTotal + investmentsData.patrimoineInvesti.value
+  );
 
 
   // Séries Cashflow 6m & 1y dérivées des mêmes transactions
@@ -674,6 +699,9 @@ export function computeHomeData({
           isSavings: acc.type === "Livret d'épargne",
         }))
     : [{ id: "all", label: "Comptes bancaires", amount: monthLiquidities, isSavings: false }];
+  for (const acc of manualSavings) {
+    bankLines.push({ id: `manual-${acc.id}`, label: acc.name, amount: acc.balance, isSavings: true });
+  }
   const envelopeLines = investmentsData.positions.map((pos) => ({
     slug: pos.envelope,
     label: pos.envelopeLabel,
