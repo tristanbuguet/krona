@@ -13,6 +13,7 @@ import type { SettingsTabKey } from "@/components/SettingsModal";
 import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { ReviewInboxButton } from "@/components/wireframe/ReviewInboxButton";
 
 function KronaLogo({ className = "h-6 w-6" }: { className?: string }) {
   return (
@@ -131,6 +132,9 @@ export function TopNavbar() {
 
           {/* Right group: Period Selector + Bank sync pill */}
           <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
+            {/* Opérations à classer : visible seulement s'il en reste */}
+            <ReviewInboxButton />
+
             {/* Period Selector */}
             <Dropdown
               ariaLabel="Choisir la période"

@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
@@ -44,7 +45,7 @@ export function Dropdown<T extends string>({
   ariaLabel,
   variant = "pill",
   label,
-  align = variant === "pill" ? "right" : "left",
+  align = variant === "field" ? "left" : "right",
   menuWidth = 192,
   isOpen: controlledOpen,
   onOpenChange,
@@ -149,12 +150,16 @@ export function Dropdown<T extends string>({
     <div className={variant === "field" ? `space-y-1 ${className}` : `relative ${className}`}>
       {variant === "field" && label && <span className="block text-[12px] text-subtle">{label}</span>}
       {trigger}
+      {/* Rendu dans <body> : un parent transformé ou flouté (menu, fenêtre) ne le coupe pas. */}
+      {typeof document !== "undefined" &&
+        createPortal(
       <AnimatePresence>
         {isOpen && coords && (
           <motion.div
             ref={menuRef}
             role="listbox"
             aria-label={ariaLabel}
+            data-dropdown-menu
             {...POPOVER_MOTION}
             style={{
               position: "fixed",
@@ -195,7 +200,9 @@ export function Dropdown<T extends string>({
             })}
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

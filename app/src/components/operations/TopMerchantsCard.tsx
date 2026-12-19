@@ -116,6 +116,7 @@ export function TopMerchantsCard({
         gridRef.current?.contains(target) ||
         target.closest("[data-operation-row]") ||
         target.closest("[data-operations-controls]") ||
+        target.closest("[data-dropdown-menu]") ||
         target.closest('[role="dialog"]')
       ) {
         return;
