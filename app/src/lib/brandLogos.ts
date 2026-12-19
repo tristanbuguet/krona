@@ -31,7 +31,9 @@ const SUBSCRIPTION_SIMPLE_ICONS: Array<[RegExp, SimpleIconSpec]> = [
   [/\bnordvpn\b/, { slug: "nordvpn", hex: "4687FF" }],
   [/\bfigma\b/, { slug: "figma", hex: "F24E1E" }],
   [/\bgithub\b/, { slug: "github", hex: "f5f5f5" }],
-  [/\bclaude\b|\banthropic\b/, { slug: "anthropic", hex: "f5f5f5" }],
+  // Claude a son propre logo ; Anthropic seul garde celui de l'entreprise.
+  [/\bclaude\b/, { slug: "claude", hex: "D97757" }],
+  [/\banthropic\b/, { slug: "anthropic", hex: "f5f5f5" }],
 ];
 
 const SUBSCRIPTION_DOMAINS: Array<[RegExp, string]> = [
@@ -71,7 +73,8 @@ const SUBSCRIPTION_DOMAINS: Array<[RegExp, string]> = [
   [/\bnordvpn\b/, "nordvpn.com"],
   [/\bfigma\b/, "figma.com"],
   [/\bgithub\b/, "github.com"],
-  [/\bclaude\b|\banthropic\b/, "anthropic.com"],
+  [/\bclaude\b/, "claude.ai"],
+  [/\banthropic\b/, "anthropic.com"],
 ];
 
 const POSITION_SIMPLE_ICONS: Array<[RegExp, SimpleIconSpec]> = [

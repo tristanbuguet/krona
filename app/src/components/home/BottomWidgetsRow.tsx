@@ -30,6 +30,9 @@ interface BottomWidgetsRowProps {
   data: HomeComputedData;
 }
 
+/** Logos affichés au plus dans une case du calendrier ; au-delà, un « +N ». */
+const MAX_STACKED_LOGOS = 3;
+
 export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
   const { settings } = useSettings();
   const router = useRouter();
@@ -299,10 +302,15 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                       );
                     }
 
-                    const primarySub = daySubs![0];
                     const isProjectedDay = daySubs!.every((s) => Boolean(s.isProjected));
                     const isSettledPaid = !isProjectedDay;
-                    const extraCount = daySubs!.length - 1;
+                    const hiddenCount = Math.max(0, daySubs!.length - MAX_STACKED_LOGOS);
+                    // Liseré des logos superposés : couleur de fond de la case.
+                    const cellBg = isToday
+                      ? isHovered ? "#2a2a33" : "#23232b"
+                      : isSettledPaid
+                        ? isHovered ? "#1e1e23" : "#161619"
+                        : isHovered ? "#2e2e38" : "#23232c";
                     const dayLabel = formatDayShort(
                       `${data.key}-${String(dayNum).padStart(2, "0")}`
                     );
@@ -343,6 +351,8 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                           {dayNum}
                         </span>
 
+                        {/* Plusieurs abonnements le même jour : logos superposés, qui
+                            s'écartent au survol de la case. */}
                         <span
                           className={`flex shrink-0 items-center justify-center transition-opacity duration-150 ${
                             isSettledPaid
@@ -352,17 +362,30 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                               : "opacity-100"
                           }`}
                         >
-                          <SubscriptionBrandIcon
-                            brandKey={primarySub.brandKey}
-                            name={primarySub.name}
-                            color={primarySub.accentColor}
-                            className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px] xl:h-[22px] xl:w-[22px]"
-                          />
+                          {daySubs!.slice(0, MAX_STACKED_LOGOS).map((sub, idx) => (
+                            <span
+                              key={`${sub.name}-${idx}`}
+                              style={{
+                                zIndex: MAX_STACKED_LOGOS - idx,
+                                boxShadow: idx > 0 ? `0 0 0 2px ${cellBg}` : undefined,
+                              }}
+                              className={`relative flex shrink-0 rounded-[6px] transition-[margin] duration-200 ease-out ${
+                                idx === 0 ? "" : isHovered ? "ml-[3px]" : "-ml-[8px]"
+                              }`}
+                            >
+                              <SubscriptionBrandIcon
+                                brandKey={sub.brandKey}
+                                name={sub.name}
+                                color={sub.accentColor}
+                                className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px] xl:h-[22px] xl:w-[22px]"
+                              />
+                            </span>
+                          ))}
                         </span>
 
-                        {extraCount > 0 && (
+                        {hiddenCount > 0 && (
                           <span className="absolute bottom-[2px] right-[3px] text-[8.5px] font-semibold leading-none text-text-soft tabular-nums">
-                            +{extraCount}
+                            +{hiddenCount}
                           </span>
                         )}
                       </button>
