@@ -56,7 +56,11 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [mosaicRef, mosaicSize] = useElementSize<HTMLDivElement>();
 
-  const accountOptions = data.accountOptions;
+  // Le filtre n'a de sens qu'avec au moins deux comptes qui dépensent ce mois-ci.
+  const accountOptions = data.accountOptions.filter(
+    (opt) => opt.key === "all" || (data.categoriesByAccount[opt.key]?.length ?? 0) > 0
+  );
+  const showAccountFilter = accountOptions.length > 2;
   const effectiveAccount = data.categoriesByAccount[account] ? account : "all";
   const categories = useMemo(
     () => data.categoriesByAccount[effectiveAccount] ?? [],
@@ -131,13 +135,14 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
           </div>
         </div>
 
-        {/* Account dropdown */}
+        {showAccountFilter && (
         <Dropdown
           ariaLabel="Filtrer par compte"
           options={accountOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
           value={effectiveAccount}
           onChange={(key) => setAccount(key as AccountFilterKey)}
         />
+        )}
       </div>
 
       {/* Mosaïque : surface de chaque tuile proportionnelle au montant */}
