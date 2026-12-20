@@ -21,6 +21,7 @@ import { computeSpendingPace, resolveSpendingCeiling } from "@/lib/spendingPace"
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { buildLiquidityDots, LIQUIDITY_TIER_META, type LiquidityTier } from "@/lib/liquidity";
 import { LiquidityDetailModal } from "./LiquidityDetailModal";
+import { MonthBudgetModal } from "./MonthBudgetModal";
 
 const LIQUIDITY_DOT_COLUMNS = 24;
 const LIQUIDITY_DOT_ROWS = 4;
@@ -76,6 +77,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
   const finDeMoisNegative = finDeMois.value < 0;
   const monthName = data.monthLabel.split(" ")[0]?.toLowerCase() ?? "";
   const [isFinHovered, setIsFinHovered] = useState(false);
+  const [monthBudgetOpen, setMonthBudgetOpen] = useState(false);
 
   // Patrimoine net : répartition disponible / mobilisable / bloqué.
   const [liquidityOpen, setLiquidityOpen] = useState(false);
@@ -442,13 +444,24 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 Fin de mois
               </h2>
             </div>
-            <Link
-              href="/operations"
-              aria-label="Voir les opérations du mois"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
-            >
-              <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
-            </Link>
+            {finDeMois.hasBalance ? (
+              <button
+                type="button"
+                onClick={() => setMonthBudgetOpen(true)}
+                aria-label="Voir le détail du mois"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground active:scale-95 cursor-pointer"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
+              </button>
+            ) : (
+              <Link
+                href="/operations"
+                aria-label="Voir les opérations du mois"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-control text-muted-foreground transition-colors duration-200 hover:bg-control-hover hover:text-foreground"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5 stroke-[1.75]" />
+              </Link>
+            )}
           </div>
 
           <div className="space-y-1">
@@ -578,6 +591,14 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         onClose={() => setLiquidityOpen(false)}
         liquidity={liquidity}
         monthLabel={data.monthLabel}
+      />
+
+      <MonthBudgetModal
+        open={monthBudgetOpen}
+        onClose={() => setMonthBudgetOpen(false)}
+        finDeMois={finDeMois}
+        monthLabel={data.monthLabel}
+        daysInMonth={data.abonnements.daysInMonth}
       />
     </>
   );

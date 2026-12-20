@@ -210,6 +210,17 @@ export interface HomeComputedData {
     isCurrentMonth: boolean;
     value: number;
     balanceNow: number;
+    /** Solde au 1er du mois, avant tout mouvement. */
+    openingBalance: number;
+    /** Revenus reçus depuis le 1er. */
+    incomeToDate: number;
+    /** Dépenses nettes depuis le 1er (charges fixes comprises). */
+    spentToDate: number;
+    /** Part des dépenses déjà passée en charges fixes. */
+    paidFixedCharges: number;
+    totalFixedCharges: number;
+    /** Solde au 1er + revenus (reçus et attendus) − charges fixes du mois. */
+    monthBudget: number;
     expectedIncome: number;
     remainingFixedCharges: number;
     projectedVariable: number;

@@ -733,6 +733,9 @@ export function computeHomeData({
   const hasBalance = accounts.some((acc) => Number.isFinite(acc.initialBalance));
   const homeExclusionRules = getEffectiveExclusionRules(settings);
   const dailyNet = new Array<number>(current.daysInMonth).fill(0);
+  // Mêmes montants que la courbe : le détail « Mon mois » retombe exactement sur le solde actuel.
+  let incomeToDate = 0;
+  let spentToDate = 0;
   for (const tx of transactions) {
     if ((tx.month || tx.date.slice(0, 7)) !== selectedMonth) continue;
     if (isTransactionExcluded(tx, homeExclusionRules)) continue;
@@ -740,7 +743,14 @@ export function computeHomeData({
     if (!(day >= 1 && day <= current.daysInMonth)) continue;
     const categoryKey = resolveTransactionCategoryKey(tx);
     const role = classifyCashflowRole(tx.amount, categoryKey);
-    dailyNet[day - 1] += role === "income" ? tx.amount : -spendingDelta(tx.amount, categoryKey);
+    if (role === "income") {
+      dailyNet[day - 1] += tx.amount;
+      incomeToDate += tx.amount;
+    } else {
+      const spent = spendingDelta(tx.amount, categoryKey);
+      dailyNet[day - 1] -= spent;
+      spentToDate += spent;
+    }
   }
   const totalFixedCharges = settings.fixedCharges.reduce(
     (sum, charge) => sum + (charge.amount > 0 ? charge.amount : 0),
@@ -768,11 +778,21 @@ export function computeHomeData({
     current.daysInMonth,
     projection?.projected ?? null
   );
+  // Solde au 1er : solde actuel moins les mouvements du mois (le premier point de la courbe).
+  const openingBalance = round2(monthLiquidities - incomeToDate + spentToDate);
+  const paidFixedInMonth = Math.min(paidFixedCharges, Math.max(0, spentToDate));
   const finDeMois = {
     hasBalance,
     isCurrentMonth: current.isCurrentMonth,
     value: projection ? projection.projected : monthLiquidities,
     balanceNow: monthLiquidities,
+    openingBalance,
+    incomeToDate: round2(incomeToDate),
+    spentToDate: round2(spentToDate),
+    paidFixedCharges: round2(paidFixedInMonth),
+    totalFixedCharges: round2(totalFixedCharges),
+    /** Budget du mois : solde au 1er + revenus (reçus et attendus) − charges fixes. */
+    monthBudget: round2(openingBalance + incomeToDate + expectedIncome - totalFixedCharges),
     expectedIncome: round2(expectedIncome),
     remainingFixedCharges: current.remainingFixedCharges,
     projectedVariable: projection?.projectedVariable ?? 0,
