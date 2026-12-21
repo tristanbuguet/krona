@@ -85,14 +85,14 @@ export function CashflowCard({ data }: CashflowCardProps) {
 
   return (
     <section
-      aria-label="Graphique Cashflow"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
+      aria-label="Graphique du cashflow"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
-            Graphique Cashflow
+            Cashflow
           </h2>
           <p className="text-[14px] text-muted-foreground">
             Revenus, dépenses et solde net · {range === "6m" ? "6 derniers mois" : "12 derniers mois"}

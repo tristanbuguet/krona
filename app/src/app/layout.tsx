@@ -36,7 +36,7 @@ const recoleta = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "krona | Vue d'ensemble",
+  title: { default: "krona | Vue d'ensemble", template: "krona | %s" },
   description: "Gestion patrimoniale, cashflow, dépenses et investissements.",
   applicationName: "Krona",
   // Ajout à l'écran d'accueil de l'iPhone : plein écran, barre d'état sur fond sombre.

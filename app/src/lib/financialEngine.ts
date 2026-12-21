@@ -647,7 +647,7 @@ export function computeHomeData({
       return {
         id: op.id,
         merchant: op.merchant,
-        category: `${meta.label} · ${op.relativeDayLabel}`,
+        category: `${op.relativeDayLabel} · ${meta.label}`,
         categoryKey: op.categoryKey,
         date: formatDayShort(op.dateIso),
         amount: op.amount,

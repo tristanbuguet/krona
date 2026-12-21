@@ -385,7 +385,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         </span>
 
                         {hiddenCount > 0 && (
-                          <span className="absolute bottom-[2px] right-[3px] text-[8.5px] font-semibold leading-none text-text-soft tabular-nums">
+                          <span className="absolute bottom-[2px] right-[3px] text-[11px] font-semibold leading-none text-text-soft tabular-nums">
                             +{hiddenCount}
                           </span>
                         )}
