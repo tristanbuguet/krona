@@ -1,6 +1,7 @@
 "use client";
 
 import { KPI_ROW_CLASS } from "@/lib/responsive";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { useId, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -42,6 +43,7 @@ export function OperationsKpiGrid({
   operations,
   meta,
 }: OperationsKpiGridProps) {
+  const entry = useEntryAnimation();
   const cashflowGradId = useId();
   const [hoveredIncomeId, setHoveredIncomeId] = useState<string | null>(null);
   const [hoveredWeekIdx, setHoveredWeekIdx] = useState<number | null>(null);
@@ -270,7 +272,7 @@ export function OperationsKpiGrid({
             {incomeSources.length > 0 && (
               <motion.div
                 key={monthKey}
-                initial={{ scaleX: 0 }}
+                initial={entry ? { scaleX: 0 } : false}
                 animate={{ scaleX: 1 }}
                 transition={CHART_TRANSITION}
                 className="relative z-10 flex h-full w-full origin-left items-center gap-[3px] bg-surface"
@@ -401,7 +403,7 @@ export function OperationsKpiGrid({
                     {fillPct > 0 && (
                       <motion.div
                         key={`${monthKey}-${week.label}`}
-                        initial={{ height: "0%" }}
+                        initial={entry ? { height: "0%" } : false}
                         animate={{ height: `${fillPct}%` }}
                         transition={CHART_TRANSITION}
                         className={`relative z-10 w-full rounded-[5px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -505,7 +507,7 @@ export function OperationsKpiGrid({
               />
               <motion.div
                 key={monthKey}
-                initial={{ scaleY: 0 }}
+                initial={entry ? { scaleY: 0 } : false}
                 animate={{ scaleY: 1 }}
                 transition={CHART_TRANSITION}
                 className="flex h-full w-full origin-bottom items-end justify-between gap-[2.5px]"
@@ -649,6 +651,7 @@ export function OperationsKpiGrid({
               <motion.div
                 key={monthKey}
                 {...CHART_SWEEP_CLIP}
+                initial={entry ? CHART_SWEEP_CLIP.initial : false}
                 className="relative flex h-full w-full items-center"
               >
                 <svg

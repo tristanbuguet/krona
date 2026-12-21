@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";
@@ -293,6 +294,7 @@ export function PositionTile({
   onSelect,
   variant = "tile",
 }: PositionTileProps) {
+  const entry = useEntryAnimation();
   const isDetail = variant === "detail";
   const chartRef = useRef<HTMLDivElement>(null);
   const pressXRef = useRef<number | null>(null);
@@ -459,7 +461,7 @@ export function PositionTile({
             : "relative order-1 h-[30px] w-[56px] shrink-0 sm:order-none sm:h-auto sm:w-full sm:flex-1 sm:min-h-[44px]"
         }
       >
-        <motion.div key={animKey} {...CHART_SWEEP_CLIP} className="absolute inset-0">
+        <motion.div key={animKey} {...CHART_SWEEP_CLIP} initial={entry ? CHART_SWEEP_CLIP.initial : false} className="absolute inset-0">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="h-full w-full overflow-visible"

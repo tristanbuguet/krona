@@ -1,6 +1,7 @@
 "use client";
 
 import { computeNiceScale } from "@/lib/chartScale";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -51,6 +52,7 @@ function formatAxisEuro(val: number): string {
 }
 
 export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
+  const entry = useEntryAnimation();
   const [range, setRange] = useState<PortfolioRangeKey>("1m");
   const [chartSize, setChartSize] = useState({ width: 620, height: 290 });
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -246,7 +248,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
                 x={padLeft - 8}
                 y={0}
                 height={chartH}
-                initial={{ width: 0 }}
+                initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
                 transition={CHART_TRANSITION}
               />

@@ -1,6 +1,7 @@
 "use client";
 
 import { KPI_ROW_CLASS } from "@/lib/responsive";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -32,6 +33,7 @@ interface KpiCardsRowProps {
 }
 
 export function KpiCardsRow({ data }: KpiCardsRowProps) {
+  const entry = useEntryAnimation();
   const { settings } = useSettings();
   const sparkGradId = useId();
   const [isDepenseHovered, setIsDepenseHovered] = useState(false);
@@ -183,6 +185,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 type="button"
                 key={data.key}
                 {...CHART_SWEEP_CLIP}
+                initial={entry ? CHART_SWEEP_CLIP.initial : false}
                 onClick={() => setLiquidityOpen(true)}
                 onMouseLeave={() => setHoveredTier(null)}
                 onBlur={() => setHoveredTier(null)}
@@ -276,7 +279,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             ) : (
               <motion.div
                 key={data.key}
-                initial={{ scaleY: 0 }}
+                initial={entry ? { scaleY: 0 } : false}
                 animate={{ scaleY: 1 }}
                 transition={CHART_TRANSITION}
                 aria-hidden="true"
@@ -405,7 +408,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                   />
                   <motion.div
                     key={data.key}
-                    initial={{ width: "0%" }}
+                    initial={entry ? { width: "0%" } : false}
                     animate={{ width: `${Math.min(100, Math.max(pace.usedPct > 0 ? 3 : 0, pace.usedPct))}%` }}
                     transition={CHART_TRANSITION}
                     className={`relative z-10 h-full overflow-hidden rounded-[5px] transition-[background-color,filter] duration-300 group-hover:brightness-115 ${
@@ -532,6 +535,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 <motion.div
                   key={data.key}
                   {...CHART_SWEEP_CLIP}
+                  initial={entry ? CHART_SWEEP_CLIP.initial : false}
                   className="relative flex h-full w-full items-center"
                 >
                   <svg

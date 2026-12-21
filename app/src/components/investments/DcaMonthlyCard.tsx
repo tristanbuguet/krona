@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatEuro } from "@/lib/format";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
@@ -14,6 +15,7 @@ interface DcaMonthlyCardProps {
 }
 
 export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
+  const entry = useEntryAnimation();
   const { settings } = useSettings();
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
 
@@ -139,7 +141,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
           {hasGoal && progressPct > 0 && (
             <motion.div
               key={data.key}
-              initial={{ scaleX: 0 }}
+              initial={entry ? { scaleX: 0 } : false}
               animate={{ scaleX: 1 }}
               transition={CHART_TRANSITION}
               style={{ width: `${progressPct}%` }}
@@ -221,7 +223,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                   {barHeightPct > 0 && (
                     <motion.div
                       key={`${data.key}-${item.month}`}
-                      initial={{ height: "0%" }}
+                      initial={entry ? { height: "0%" } : false}
                       animate={{ height: `${barHeightPct}%` }}
                       transition={CHART_TRANSITION}
                       className={`relative z-10 w-full rounded-[5px] transition-[filter,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${

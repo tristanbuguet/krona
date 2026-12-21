@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatEuro, roundPercentagesTo100 } from "@/lib/format";
 import type { InvestmentsComputedData, PositionItem } from "@/lib/financeTypes";
@@ -219,6 +220,7 @@ function AllocationDonutView({
   onHover: (id: string | null) => void;
   animationKey: string;
 }) {
+  const entry = useEntryAnimation();
   const realArcs = buildDonutArcs(rows.map((r) => r.value));
   const targetArcs = hasTargets ? buildDonutArcs(rows.map((r) => r.targetPct ?? 0)) : [];
   const hovered = rows.find((r) => r.id === hoveredId) ?? null;
@@ -255,7 +257,7 @@ function AllocationDonutView({
                 fill="none"
                 stroke={r.color}
                 strokeWidth={hoveredId === r.id ? OUTER_STROKE + 4 : OUTER_STROKE}
-                initial={{ pathLength: 0 }}
+                initial={entry ? { pathLength: 0 } : false}
                 animate={{ pathLength: 1, opacity: isDimmed ? 0.3 : 1 }}
                 transition={{ pathLength: { duration: CHART_DURATION, ease: CHART_EASE, delay: idx * 0.03 }, opacity: { duration: 0.2 } }}
                 onMouseEnter={() => onHover(r.id)}
@@ -275,7 +277,7 @@ function AllocationDonutView({
                 stroke={r.color}
                 strokeWidth={INNER_STROKE}
                 strokeLinecap="round"
-                initial={{ pathLength: 0 }}
+                initial={entry ? { pathLength: 0 } : false}
                 animate={{ pathLength: 1, opacity: isDimmed ? 0.2 : 0.7 }}
                 transition={{ pathLength: { duration: CHART_DURATION, ease: CHART_EASE, delay: 0.08 + idx * 0.03 }, opacity: { duration: 0.2 } }}
                 onMouseEnter={() => onHover(r.id)}
@@ -357,6 +359,7 @@ function PositionBarsView({
   onHover: (id: string | null) => void;
   animationKey: string;
 }) {
+  const entry = useEntryAnimation();
   return (
     <div className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 py-1 no-scrollbar">
       {/* Les lignes se répartissent sur la hauteur libre, et défilent s'il y en a trop. */}
@@ -397,7 +400,7 @@ function PositionBarsView({
               <div aria-hidden="true" className="bg-diagonal-hatch pointer-events-none absolute inset-0 rounded-[5px]" />
               <motion.div
                 key={`${animationKey}-${pos.id}`}
-                initial={{ width: "0%" }}
+                initial={entry ? { width: "0%" } : false}
                 animate={{ width: `${Math.min(100, real)}%` }}
                 transition={CHART_TRANSITION}
                 style={{ backgroundColor: color }}

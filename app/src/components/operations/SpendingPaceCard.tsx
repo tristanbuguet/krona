@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { motion } from "framer-motion";
 import { formatEuro, formatMonthLabel } from "@/lib/format";
 import type { OperationsComputedMeta } from "@/lib/financeTypes";
@@ -44,6 +45,7 @@ function monthName(monthKey: string): string {
  * avec le plafond en repère. Même grammaire visuelle que Cashflow et Évolution du portefeuille.
  */
 export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
+  const entry = useEntryAnimation();
   const { current, previous, previousLabel, ceiling } = meta.spendingPace;
   const { selectedMonth } = usePeriod();
   const [chartW, setChartW] = useState(620);
@@ -194,7 +196,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 x={PAD_LEFT - 8}
                 y={0}
                 height={CHART_H}
-                initial={{ width: 0 }}
+                initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
                 transition={CHART_TRANSITION}
               />

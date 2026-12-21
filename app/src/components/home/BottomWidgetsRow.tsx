@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,6 +36,7 @@ interface BottomWidgetsRowProps {
 const MAX_STACKED_LOGOS = 3;
 
 export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
+  const entry = useEntryAnimation();
   const { settings } = useSettings();
   const router = useRouter();
   const [subView, setSubView] = useState<SubscriptionViewMode>("list");
@@ -585,6 +587,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             <motion.div
               key={`${data.key}-${invRange}`}
               {...CHART_SWEEP_CLIP}
+              initial={entry ? CHART_SWEEP_CLIP.initial : false}
               className="relative h-full w-full"
             >
               <svg

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
 import { motion } from "framer-motion";
 import { formatEuro } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
@@ -22,6 +23,7 @@ interface CashflowCardProps {
 }
 
 export function CashflowCard({ data }: CashflowCardProps) {
+  const entry = useEntryAnimation();
   const [range, setRange] = useState<CashflowRangeKey>("6m");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const { selectedMonth, setSelectedMonth } = usePeriod();
@@ -171,7 +173,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                 x={padLeft - 8}
                 y={0}
                 height={chartH}
-                initial={{ width: 0 }}
+                initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
                 transition={CHART_TRANSITION}
               />
@@ -274,7 +276,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={revX}
                   width={barWidth}
                   rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
-                  initial={{ y: zeroY, height: 0, fill: "#3567ff" }}
+                  initial={entry ? { y: zeroY, height: 0, fill: "#3567ff" } : false}
                   animate={{
                     fill: dimmed ? DIM_BAR_COLOR : "#3567ff",
                     y: zeroY - revH,
@@ -293,7 +295,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={depX}
                   width={barWidth}
                   rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
-                  initial={{ y: zeroY, height: 0, fill: PALETTE.subtle }}
+                  initial={entry ? { y: zeroY, height: 0, fill: PALETTE.subtle } : false}
                   animate={{
                     fill: dimmed ? DIM_BAR_COLOR : PALETTE.subtle,
                     y: zeroY - depH,
