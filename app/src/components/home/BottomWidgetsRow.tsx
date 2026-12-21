@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";

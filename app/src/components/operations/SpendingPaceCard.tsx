@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useChartTransition, useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { motion } from "framer-motion";
 import { formatEuro, formatMonthLabel } from "@/lib/format";
 import type { OperationsComputedMeta } from "@/lib/financeTypes";
@@ -16,7 +16,6 @@ import {
   useChartScrub,
 } from "@/components/ui/ChartScrub";
 import { computeNiceScale, formatAxisEuroTicks } from "@/lib/chartScale";
-import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { usePeriod } from "@/components/PeriodProvider";
 import { PALETTE } from "@/lib/palette";
@@ -46,6 +45,7 @@ function monthName(monthKey: string): string {
  */
 export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
   const entry = useEntryAnimation();
+  const chartTransition = useChartTransition();
   const { current, previous, previousLabel, ceiling } = meta.spendingPace;
   const { selectedMonth } = usePeriod();
   const [chartW, setChartW] = useState(620);
@@ -198,7 +198,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 height={CHART_H}
                 initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
-                transition={CHART_TRANSITION}
+                transition={chartTransition}
               />
             </clipPath>
             <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">

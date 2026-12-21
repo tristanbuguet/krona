@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useChartTransition, useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { motion } from "framer-motion";
 import { formatEuro } from "@/lib/format";
 import { buildSmoothPath } from "@/lib/svgCharts";
@@ -24,6 +24,7 @@ interface CashflowCardProps {
 
 export function CashflowCard({ data }: CashflowCardProps) {
   const entry = useEntryAnimation();
+  const chartTransition = useChartTransition();
   const [range, setRange] = useState<CashflowRangeKey>("6m");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const { selectedMonth, setSelectedMonth } = usePeriod();
@@ -175,7 +176,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                 height={chartH}
                 initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
-                transition={CHART_TRANSITION}
+                transition={chartTransition}
               />
             </clipPath>
           </defs>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";

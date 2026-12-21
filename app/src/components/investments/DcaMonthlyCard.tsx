@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatEuro } from "@/lib/format";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";

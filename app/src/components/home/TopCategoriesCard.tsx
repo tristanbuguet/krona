@@ -6,8 +6,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { formatEuro } from "@/lib/format";
 import type { AccountFilterKey, CategoryUtilizationItem, HomeComputedData } from "@/lib/financeTypes";
-import { BLUR_SWAP_TRANSITION, CHART_TRANSITION } from "@/lib/chartMotion";
+import { BLUR_SWAP_TRANSITION } from "@/lib/chartMotion";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { useChartTransition, useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { useSettings } from "@/components/SettingsProvider";
 import { buildOperationsHref } from "@/lib/operationsLink";
 import { groupMosaicCategories, mosaicDeltaPct, squarify } from "@/lib/categoryMosaic";
@@ -52,6 +53,8 @@ function useElementSize<T extends HTMLElement>() {
 
 export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   const { settings } = useSettings();
+  const entry = useEntryAnimation();
+  const chartTransition = useChartTransition();
   const [account, setAccount] = useState<AccountFilterKey>("all");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [mosaicRef, mosaicSize] = useElementSize<HTMLDivElement>();
@@ -179,9 +182,9 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
             return (
               <motion.div
                 key={rect.id}
-                initial={{ opacity: 0, scale: 0.96, left: rect.x, top: rect.y, width, height }}
+                initial={entry ? { opacity: 0, scale: 0.96, left: rect.x, top: rect.y, width, height } : false}
                 animate={{ opacity: 1, scale: 1, left: rect.x, top: rect.y, width, height }}
-                transition={CHART_TRANSITION}
+                transition={chartTransition}
                 className="absolute"
               >
                 <Link

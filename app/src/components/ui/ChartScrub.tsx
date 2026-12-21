@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { motion } from "framer-motion";
-import { CHART_TRANSITION } from "@/lib/chartMotion";
+import { useChartTransition } from "@/components/ui/EntryAnimation";
 import { nearestIndex } from "@/lib/chartScrub";
 import { PALETTE } from "@/lib/palette";
 
@@ -122,6 +122,7 @@ export function SplitPath({
   morph = false,
   nonScalingStroke = false,
 }: SplitPathProps) {
+  const chartTransition = useChartTransition();
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const splitX = cursorX ?? width + 20;
   const isArea = Boolean(fill) && !stroke;
@@ -139,7 +140,7 @@ export function SplitPath({
       <motion.path
         initial={false}
         animate={{ d }}
-        transition={CHART_TRANSITION}
+        transition={chartTransition}
         {...shared}
         {...(isArea ? { fill: color } : { stroke: color, strokeOpacity: opacity })}
       />

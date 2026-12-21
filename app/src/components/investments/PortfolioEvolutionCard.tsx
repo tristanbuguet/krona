@@ -1,7 +1,7 @@
 "use client";
 
 import { computeNiceScale } from "@/lib/chartScale";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useChartTransition, useEntryAnimation } from "@/components/ui/EntryAnimation";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -20,7 +20,6 @@ import type {
   InvestmentsComputedData,
   PortfolioRangeKey,
 } from "@/lib/financeTypes";
-import { CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PALETTE } from "@/lib/palette";
@@ -53,6 +52,7 @@ function formatAxisEuro(val: number): string {
 
 export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   const entry = useEntryAnimation();
+  const chartTransition = useChartTransition();
   const [range, setRange] = useState<PortfolioRangeKey>("1m");
   const [chartSize, setChartSize] = useState({ width: 620, height: 290 });
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -250,7 +250,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
                 height={chartH}
                 initial={entry ? { width: 0 } : false}
                 animate={{ width: plotW + 16 }}
-                transition={CHART_TRANSITION}
+                transition={chartTransition}
               />
             </clipPath>
             <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">

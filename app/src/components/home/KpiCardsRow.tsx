@@ -1,7 +1,7 @@
 "use client";
 
 import { KPI_ROW_CLASS } from "@/lib/responsive";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";

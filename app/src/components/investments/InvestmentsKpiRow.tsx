@@ -1,7 +1,7 @@
 "use client";
 
 import { KPI_ROW_CLASS } from "@/lib/responsive";
-import { useEntryAnimation } from "@/components/ui/useEntryAnimation";
+import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { useId, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Landmark, TrendingUp, TrendingDown, Layers, Activity } from "lucide-react";
