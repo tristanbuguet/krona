@@ -415,7 +415,7 @@ export function PositionTile({
           </div>
         </div>
 
-        <span className="hidden shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums sm:flex">
+        <span className="hidden shrink-0 items-center gap-1.5 text-[12px] font-medium text-subtle tabular-nums sm:flex lg:hidden xl:flex">
           <span>{weight} %</span>
           <MiniProgressRing percentage={weight} color={accentColor} size={13} />
         </span>
@@ -431,19 +431,19 @@ export function PositionTile({
         }
       >
         <p
-          className={`font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
-            isDetail ? "text-[28px]" : "text-[17px] sm:text-[28px]"
+          className={`whitespace-nowrap font-serif font-semibold leading-none tracking-tight text-foreground tabular-nums ${
+            isDetail ? "text-[28px]" : "text-[17px] sm:text-[28px] lg:text-[21px] xl:text-[28px]"
           }`}
         >
           {formatEuro(shownValue)}
         </p>
         <span className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium leading-none tabular-nums">
-          <span className="inline-flex items-center gap-1" style={{ color: perfColor }}>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap" style={{ color: perfColor }}>
             <TrendTriangle direction={isPositive ? "up" : "down"} className="h-[7px] w-[7px]" />
             <span>{formatPercent(Math.abs(changePct), 1)}</span>
           </span>
           <span
-            className={`truncate font-normal text-subtle ${isDetail ? "inline" : "hidden sm:inline"}`}
+            className={`truncate font-normal text-subtle ${isDetail ? "inline" : "hidden sm:inline lg:hidden xl:inline"}`}
           >
             · {caption}
           </span>

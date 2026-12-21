@@ -38,7 +38,7 @@ function OperationsSkeleton() {
   return (
     <SkeletonPulse
       label="Chargement des opérations"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start"
+      className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start"
     >
       <div className="flex flex-col gap-4">
         <div className={KPI_ROW_CLASS}>
@@ -51,7 +51,7 @@ function OperationsSkeleton() {
         <SkeletonListCard rows={6} columns={2} minH={CARD_MIN_H.categories} />
       </div>
 
-      <SkeletonCard className="min-h-[460px] gap-4 p-5 sm:p-6 lg:h-[calc(100dvh-7.5rem)]">
+      <SkeletonCard className="min-h-[460px] gap-4 p-5 sm:p-6 xl:h-[calc(100dvh-7.5rem)]">
         <SkeletonBlock className="h-5 w-28" />
         <div className="flex gap-2">
           <SkeletonBlock className="h-9 flex-1 rounded-[8px]" />
@@ -202,7 +202,7 @@ export function OperationsDashboard() {
       <SkeletonReveal
         loading={false}
         skeleton={<OperationsSkeleton />}
-        className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start"
+        className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start"
       >
         {/* Left column: KPI 2x2 + Top commerçants + Détail par catégorie */}
         <div className="flex flex-col gap-4">

@@ -485,7 +485,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
 
         {/* Portfolio valuation (updated inline on hover without layout shift) */}
         <div className="flex h-8 items-baseline gap-3">
-          <p className="font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
+          <p className="shrink-0 font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums lg:text-[28px] xl:text-[36px]">
             {formatEuro(displayInvValue)}
           </p>
           <div className="relative h-5 flex-1 min-w-0 overflow-hidden">

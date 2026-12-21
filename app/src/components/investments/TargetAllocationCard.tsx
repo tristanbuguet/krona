@@ -116,7 +116,7 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
                 ) : (
                   <span className="truncate">
                     {!hasTargets
-                      ? "Cible à régler dans les paramètres"
+                      ? "Aucune cible réglée"
                       : chart === "donut"
                         ? "Réel à l'extérieur, cible à l'intérieur"
                         : "Part réelle contre part visée"}

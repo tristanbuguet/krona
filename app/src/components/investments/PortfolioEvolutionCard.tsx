@@ -182,8 +182,8 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
       </div>
 
       {/* Headline inline valuation (updated on hover without layout shift) */}
-      <div className="flex shrink-0 items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
+      <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-baseline gap-2.5">
           <p className="shrink-0 font-serif text-[36px] sm:text-[40px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             {formatEuro(displayPoint.value)}
           </p>

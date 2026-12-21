@@ -134,8 +134,8 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
       </div>
 
       {/* Chiffre du jour mis en avant, mis à jour au survol sans décalage */}
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+      <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-baseline gap-2.5">
           <p className="shrink-0 font-serif text-[36px] font-semibold leading-none tracking-tight text-foreground tabular-nums sm:text-[40px]">
             {formatEuro(headlineValue)}
           </p>
