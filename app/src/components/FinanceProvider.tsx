@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   ReactNode,
 } from "react";
@@ -50,6 +51,8 @@ import { useMarketData, type IntradayMarketData } from "./finance/useMarketData"
 import { usePortfolioNews } from "./finance/usePortfolioNews";
 import { useBankActions } from "./finance/useBankActions";
 import type { BankSyncResult } from "@/lib/bank/syncResult";
+import { UNDO_WINDOW_MS, restoreEntries, restoreTransactions } from "@/lib/operationUndo";
+import { ReclassUndoToast } from "./operations/ReclassUndoToast";
 import { DEFAULT_USER_ID } from "./finance/constants";
 
 const OVERRIDES_STORAGE_KEY = "krona:operation-overrides:v1";
@@ -105,6 +108,9 @@ interface FinanceContextValue {
     updates: { merchant: string; categoryKey: CategoryKey },
     options?: { scope?: "merchant" | "single" }
   ) => void;
+  /** Dernier reclassement encore annulable (UNDO_WINDOW_MS), sinon null. */
+  lastReclass: LastReclass | null;
+  undoLastReclass: () => void;
   orphanBankCount: number;
   isRecategorizing: boolean;
   recategorizeBankOrphans: () => Promise<{
@@ -122,6 +128,19 @@ interface FinanceContextValue {
   refreshBank: () => Promise<void>;
   connectBank: () => Promise<void>;
   disconnectBank: () => Promise<void>;
+}
+
+export interface LastReclass {
+  /** Change à chaque reclassement : relance l'affichage même pour un résultat identique. */
+  key: number;
+  count: number;
+  categoryKey: CategoryKey;
+}
+
+interface PendingReclass {
+  timer: number;
+  send: () => void;
+  undo: () => void;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -635,6 +654,41 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     [transactions]
   );
 
+  // Reclassement en attente d'envoi : annulable tant que le délai court.
+  const pendingReclassRef = useRef<PendingReclass | null>(null);
+  const [lastReclass, setLastReclass] = useState<LastReclass | null>(null);
+
+  const flushPendingReclass = useCallback(() => {
+    const pending = pendingReclassRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingReclassRef.current = null;
+    pending.send();
+  }, []);
+
+  const undoLastReclass = useCallback(() => {
+    const pending = pendingReclassRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingReclassRef.current = null;
+    pending.undo();
+    setLastReclass(null);
+  }, []);
+
+  // Page quittée ou masquée pendant le délai : l'envoi part tout de suite (keepalive).
+  useEffect(() => {
+    function handleHide() {
+      if (document.visibilityState === "hidden") flushPendingReclass();
+    }
+    window.addEventListener("pagehide", flushPendingReclass);
+    document.addEventListener("visibilitychange", handleHide);
+    return () => {
+      window.removeEventListener("pagehide", flushPendingReclass);
+      document.removeEventListener("visibilitychange", handleHide);
+      flushPendingReclass();
+    };
+  }, [flushPendingReclass]);
+
   const updateOperation = useCallback(
     (
       id: string,
@@ -651,6 +705,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           ? findMatchingMerchantTransactionIds(targetTx, transactions)
           : [id];
       const matchedSet = new Set(matchedIds);
+
+      // Un seul reclassement annulable à la fois : le précédent part maintenant.
+      flushPendingReclass();
+      const previousOverrides: Record<string, OperationOverrideMap[string] | undefined> = {};
+      for (const matchedId of matchedIds) previousOverrides[matchedId] = overrides[matchedId];
+      const previousLive: Record<string, Transaction> = {};
+      if (isLiveBankData && liveTransactions) {
+        for (const tx of liveTransactions) {
+          if (matchedSet.has(tx.id)) previousLive[tx.id] = tx;
+        }
+      }
 
       const nextOverride = {
         name: nextName,
@@ -695,20 +760,50 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         );
       }
 
-      fetch(`/api/transactions/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: DEFAULT_USER_ID,
-          merchant: nextName,
-          categoryKey: updates.categoryKey,
-          scope: singleScope ? "single" : "merchant",
-        }),
-      }).catch(() => {
-        // Offline / transient network error safely ignored; localStorage keeps the edit
-      });
+      const send = () => {
+        fetch(`/api/transactions/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            userId: DEFAULT_USER_ID,
+            merchant: nextName,
+            categoryKey: updates.categoryKey,
+            scope: singleScope ? "single" : "merchant",
+          }),
+        }).catch(() => {
+          // Offline / transient network error safely ignored; localStorage keeps the edit
+        });
+      };
+
+      const undo = () => {
+        setOverrides((prev) => {
+          const next = restoreEntries(prev, previousOverrides);
+          try {
+            window.localStorage.setItem(OVERRIDES_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // Ignore storage errors
+          }
+          return next;
+        });
+        if (Object.keys(previousLive).length > 0) {
+          setLiveTransactions((prev) => (prev ? restoreTransactions(prev, previousLive) : prev));
+        }
+      };
+
+      const key = Date.now();
+      pendingReclassRef.current = {
+        send,
+        undo,
+        timer: window.setTimeout(() => {
+          pendingReclassRef.current = null;
+          send();
+          setLastReclass((current) => (current?.key === key ? null : current));
+        }, UNDO_WINDOW_MS),
+      };
+      setLastReclass({ key, count: matchedIds.length, categoryKey: updates.categoryKey });
     },
-    [isLiveBankData, transactions]
+    [isLiveBankData, liveTransactions, overrides, transactions, flushPendingReclass]
   );
 
   const {
@@ -766,6 +861,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         deleteInvestmentOrder,
         refreshMarketData,
         updateOperation,
+        lastReclass,
+        undoLastReclass,
         orphanBankCount,
         isRecategorizing,
         recategorizeBankOrphans,
@@ -779,6 +876,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <ReclassUndoToast />
     </FinanceContext.Provider>
   );
 }
