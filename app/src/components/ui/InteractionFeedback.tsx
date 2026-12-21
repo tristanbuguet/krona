@@ -1,18 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { animate, type AnimationPlaybackControls } from "framer-motion";
 
 /**
- * Deux retours tactiles communs à toute l'app, d'après « Designing Fluid Interfaces » (Apple) :
- * - l'appui : ce qu'on touche se resserre dès qu'on appuie, et revient en douceur au relâcher ;
- * - le rebond élastique, à la souris et au trackpad, au bord des zones qui défilent dans les
- *   fenêtres et les menus. Au toucher, c'est le rebond natif du système.
- * La page elle-même ne rebondit pas à la souris ni au trackpad (voir ScrollContainer).
+ * Retour à l'appui commun à toute l'app, d'après « Designing Fluid Interfaces » (Apple) :
+ * ce qu'on touche se resserre dès qu'on appuie, et revient en douceur au relâcher.
  */
 export function InteractionFeedback() {
   usePressFeedback();
-  useOverscrollBounce();
   return null;
 }
 
@@ -119,140 +114,6 @@ function usePressFeedback() {
       document.removeEventListener("pointerup", onPointerEnd, true);
       document.removeEventListener("pointercancel", onPointerEnd, true);
       window.removeEventListener("blur", release);
-    };
-  }, []);
-}
-
-/* ─────────────────────── Rebond au défilement ─────────────────────── */
-
-/** Zones concernées : fenêtres, feuilles, popovers et menus déroulants. */
-const BOUNCE_SCOPE = '[role="dialog"], [role="listbox"], [data-dropdown-menu]';
-/** Pente du rebond : 100 px de molette au bord donnent environ 18 px de débord. */
-const BOUNCE_CONSTANT = 0.2;
-/** Silence de la molette (ms) après lequel la zone revient en place. */
-const BOUNCE_IDLE_MS = 90;
-
-/** Plus on pousse, moins le contenu suit : il tend vers la hauteur de la zone sans l'atteindre. */
-function rubberband(distance: number, dimension: number) {
-  return (distance * dimension * BOUNCE_CONSTANT) / (dimension + BOUNCE_CONSTANT * distance);
-}
-/** Distance poussée qui donne ce débord (inverse de rubberband). */
-function unrubberband(offset: number, dimension: number) {
-  return (offset * dimension) / (BOUNCE_CONSTANT * (dimension - Math.min(offset, dimension - 1)));
-}
-
-function isScroller(el: Element) {
-  const { overflowY } = getComputedStyle(el);
-  return /(auto|scroll)/.test(overflowY) && el.scrollHeight > el.clientHeight + 1;
-}
-
-function canScroll(el: Element, deltaY: number) {
-  if (deltaY < 0) return el.scrollTop > 0;
-  return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-}
-
-function useOverscrollBounce() {
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let target: HTMLElement | null = null;
-    let offset = 0;
-    let idle = 0;
-    let springBack: AnimationPlaybackControls | null = null;
-
-    // Le contenu de la zone glisse ; la zone (fond, bords) reste en place.
-    const apply = (el: HTMLElement, y: number) => {
-      const moved = Math.abs(y) > 0.1;
-      for (const child of Array.from(el.children) as HTMLElement[]) {
-        if (!moved) {
-          if (child.dataset.bouncing) {
-            child.style.translate = "";
-            delete child.dataset.bouncing;
-          }
-          continue;
-        }
-        // Un enfant déjà décalé par sa propre classe garde son décalage.
-        if (!child.dataset.bouncing && getComputedStyle(child).translate !== "none") continue;
-        child.dataset.bouncing = "1";
-        child.style.translate = `0 ${y}px`;
-      }
-    };
-
-    const settle = () => {
-      const el = target;
-      if (!el) return;
-      springBack = animate(offset, 0, {
-        type: "spring",
-        bounce: 0,
-        duration: 0.45,
-        onUpdate: (v) => {
-          offset = v;
-          apply(el, v);
-        },
-        onComplete: () => {
-          offset = 0;
-          apply(el, 0);
-          if (target === el) target = null;
-          springBack = null;
-        },
-      });
-    };
-
-    const stopSpring = () => {
-      springBack?.stop();
-      springBack = null;
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      if (reduce.matches || e.ctrlKey || e.deltaY === 0) return;
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      if (!(e.target instanceof Element)) return;
-      const root = e.target.closest(BOUNCE_SCOPE);
-      if (!root) return;
-
-      // Zones qui défilent sous le pointeur, de la plus proche à la fenêtre elle-même.
-      const scrollers: HTMLElement[] = [];
-      for (let el: Element | null = e.target; el; el = el.parentElement) {
-        if (isScroller(el)) scrollers.push(el as HTMLElement);
-        if (el === root) break;
-      }
-      if (scrollers.length === 0) return;
-
-      const deltaY = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      // Une zone peut encore défiler dans ce sens : le défilement natif s'en charge.
-      if (scrollers.some((el) => canScroll(el, deltaY))) {
-        if (target && offset !== 0 && Math.sign(-deltaY) !== Math.sign(offset)) {
-          window.clearTimeout(idle);
-          stopSpring();
-          settle();
-        }
-        return;
-      }
-
-      const el = scrollers[0];
-      if (target && target !== el) {
-        stopSpring();
-        apply(target, 0);
-        offset = 0;
-      }
-      target = el;
-      stopSpring();
-
-      const dimension = el.clientHeight;
-      const pushed = offset === 0 ? 0 : Math.sign(offset) * unrubberband(Math.abs(offset), dimension);
-      const next = pushed - deltaY;
-      offset = Math.sign(next) * rubberband(Math.abs(next), dimension);
-      apply(el, offset);
-
-      window.clearTimeout(idle);
-      idle = window.setTimeout(settle, BOUNCE_IDLE_MS);
-    };
-
-    document.addEventListener("wheel", onWheel, { passive: true, capture: true });
-    return () => {
-      window.clearTimeout(idle);
-      stopSpring();
-      if (target) apply(target, 0);
-      document.removeEventListener("wheel", onWheel, { capture: true });
     };
   }, []);
 }
