@@ -132,7 +132,6 @@ export function OperationsListCard({
     <section
       id="operations-list"
       aria-label="Liste des opérations"
-      data-bounce-anchor
       className="flex flex-col rounded-[18px] border border-line bg-surface min-h-[460px] xl:sticky xl:top-6 xl:h-[calc(100dvh-7.5rem)] xl:overflow-hidden"
     >
       {/* En-tête : sur téléphone et tablette, la liste défile avec la page ; titre, recherche
