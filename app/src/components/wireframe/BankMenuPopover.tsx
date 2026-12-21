@@ -10,6 +10,7 @@ import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { useIsPhone } from "@/components/ui/useIsPhone";
+import { useAnchoredOrigin } from "@/components/ui/useAnchoredOrigin";
 import {
   Modal,
   MODAL_BUTTON_PRIMARY_CLASS,
@@ -61,6 +62,12 @@ export function BankMenuPopover({
   const popoverRef = useRef<HTMLDivElement>(null);
   const isPhone = useIsPhone();
   const titleId = useId();
+  // Le menu sort du bouton de la banque visible (pastille sur ordinateur).
+  useAnchoredOrigin(popoverRef, isOpen && !isPhone, () =>
+    Array.from(
+      popoverRef.current?.parentElement?.querySelectorAll<HTMLElement>("[data-bank-status-pill]") ?? [],
+    ).find((el) => el.offsetWidth > 0),
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -279,7 +286,6 @@ export function BankMenuPopover({
           role="dialog"
           aria-label={`Options du compte ${bankName}`}
           {...POPOVER_MOTION}
-          style={{ transformOrigin: "top right" }}
           className="absolute right-0 top-full z-50 mt-2 flex w-72 sm:w-[310px] flex-col gap-3 overflow-hidden rounded-[18px] border border-track bg-field/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)] select-none"
         >
           {content}

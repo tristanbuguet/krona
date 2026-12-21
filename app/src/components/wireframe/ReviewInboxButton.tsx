@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Inbox } from "lucide-react";
 import { Modal, MODAL_SECTION_CLASS } from "@/components/ui/Modal";
 import { useIsPhone } from "@/components/ui/useIsPhone";
+import { useAnchoredOrigin } from "@/components/ui/useAnchoredOrigin";
 import { Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
 import { CHART_EASE, POPOVER_MOTION } from "@/lib/chartMotion";
 import { CloseButton } from "@/components/ui/CloseButton";
@@ -41,6 +42,9 @@ export function ReviewInboxButton() {
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const isPhone = useIsPhone();
   const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Le menu sort du bouton « À classer ».
+  useAnchoredOrigin(menuRef, open && !isPhone, () => buttonRef.current);
 
   // Clic extérieur ou Échap ferment le menu (un menu de catégorie ouvert garde Échap pour lui).
   useEffect(() => {
@@ -167,6 +171,7 @@ export function ReviewInboxButton() {
   return (
     <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         data-review-inbox-button
         onClick={() => (open ? close() : setOpen(true))}
@@ -200,7 +205,6 @@ export function ReviewInboxButton() {
               role="dialog"
               aria-labelledby={titleId}
               {...POPOVER_MOTION}
-              style={{ transformOrigin: "top right" }}
               className="absolute right-0 top-full z-50 mt-2 flex w-[340px] flex-col gap-3 overflow-hidden rounded-[18px] border border-track bg-field/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
             >
               {content}

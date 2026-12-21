@@ -27,7 +27,13 @@ import {
   MODAL_SECTION_CLASS,
 } from "@/components/ui/Modal";
 import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
-import { CHART_DURATION, CHART_EASE, POPOVER_TRANSITION } from "@/lib/chartMotion";
+import {
+  CHART_DURATION,
+  CHART_EASE,
+  POPOVER_TRANSITION,
+  anchoredOrigin,
+  triggerCenterX,
+} from "@/lib/chartMotion";
 import { classificationScope } from "@/lib/reviewInbox";
 
 interface OperationEditPopoverProps {
@@ -54,6 +60,8 @@ interface PopoverCoords {
   left: number;
   width: number;
   placement: "top" | "bottom";
+  /** Centre de la ligne, en px depuis le bord gauche du popover. */
+  originX: number;
   shouldGlide: boolean;
 }
 
@@ -133,6 +141,7 @@ export function OperationEditPopover({
         left: Math.round(left),
         width: Math.round(width),
         placement,
+        originX: triggerCenterX(anchorRect.left, anchorRect.width, Math.round(left), Math.round(width)),
         shouldGlide: allowGlide,
       });
     },
@@ -379,7 +388,7 @@ export function OperationEditPopover({
           aria-labelledby="operation-edit-title"
           initial={{
             opacity: 0,
-            y: -6,
+            y: coords?.placement === "top" ? 6 : -6,
             scale: 0.96,
           }}
           animate={{
@@ -391,7 +400,7 @@ export function OperationEditPopover({
           }}
           exit={{
             opacity: 0,
-            y: -6,
+            y: coords?.placement === "top" ? 6 : -6,
             scale: 0.96,
           }}
           transition={{
@@ -407,8 +416,9 @@ export function OperationEditPopover({
           }}
           style={{
             width: coords ? `${coords.width}px` : `${POPOVER_WIDTH}px`,
-            transformOrigin:
-              coords?.placement === "top" ? "bottom center" : "top center",
+            transformOrigin: coords
+              ? anchoredOrigin(coords.originX, coords.placement)
+              : "top center",
           }}
           className="fixed z-50 rounded-[18px] border border-track bg-field/95 p-3.5 backdrop-blur-2xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.06)]"
         >

@@ -1,6 +1,6 @@
 "use client";
 
-import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { anchoredOrigin, popoverMotion } from "@/lib/chartMotion";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
@@ -139,13 +139,13 @@ export function KronaDatePicker({
             ref={popoverRef}
             role="dialog"
             aria-label="Sélectionner une date"
-            {...POPOVER_MOTION}
+            {...popoverMotion(coords.placement)}
             style={{
               position: "fixed",
               top: coords.top,
               left: coords.left,
               width: coords.width,
-              transformOrigin: coords.placement === "top" ? "bottom right" : "top right",
+              transformOrigin: anchoredOrigin(coords.originX, coords.placement),
             }}
             className="z-[70] rounded-[12px] border border-line bg-surface-raised p-3.5 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8)] select-none"
           >

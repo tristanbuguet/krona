@@ -1,6 +1,7 @@
 /** Constantes et utilitaires du formulaire d'ordre (options, dates, frais, positionnement des popovers). */
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { InvestmentAssetClass, InvestmentEnvelope, InvestmentOrderType } from "@/lib/types";
+import { triggerCenterX } from "@/lib/chartMotion";
 
 export interface OrderAssetPrefill {
   symbol: string;
@@ -136,6 +137,8 @@ export interface FloatingCoords {
   left: number;
   width: number;
   placement: "top" | "bottom";
+  /** Centre du bouton, en px depuis le bord gauche du menu : origine de son grossissement. */
+  originX: number;
 }
 
 export function computeAnchoredRect(
@@ -169,5 +172,6 @@ export function computeAnchoredRect(
     left: Math.round(left),
     width: Math.round(width),
     placement,
+    originX: triggerCenterX(rect.left, rect.width, left, width),
   };
 }

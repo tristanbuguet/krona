@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { anchoredOrigin, popoverMotion } from "@/lib/chartMotion";
 import { FloatingCoords, computeAnchoredRect } from "@/components/investments/orderForm";
 
 export interface DropdownOption<T extends string> {
@@ -160,13 +160,13 @@ export function Dropdown<T extends string>({
             role="listbox"
             aria-label={ariaLabel}
             data-dropdown-menu
-            {...POPOVER_MOTION}
+            {...popoverMotion(coords.placement)}
             style={{
               position: "fixed",
               top: coords.top,
               left: coords.left,
               width: coords.width,
-              transformOrigin: `${coords.placement === "top" ? "bottom" : "top"} ${align}`,
+              transformOrigin: anchoredOrigin(coords.originX, coords.placement),
             }}
             className="z-[70] max-h-[320px] overflow-y-auto no-scrollbar rounded-[12px] border border-line bg-surface-raised p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
           >

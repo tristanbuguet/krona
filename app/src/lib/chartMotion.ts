@@ -13,12 +13,36 @@ export const POPOVER_TRANSITION = {
   ease: CHART_EASE,
 } as const;
 
-export const POPOVER_MOTION = {
-  initial: { opacity: 0, y: -6, scale: 0.96, filter: "blur(4px)" },
-  animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
-  exit: { opacity: 0, y: -6, scale: 0.96, filter: "blur(4px)" },
-  transition: POPOVER_TRANSITION,
-} as const;
+export type PopoverPlacement = "top" | "bottom";
+
+/**
+ * Entrée et sortie d'un menu flottant : il sort de son bouton et y rentre par le même chemin.
+ * Sous le bouton, il descend un peu en apparaissant ; au-dessus, il monte.
+ */
+export function popoverMotion(placement: PopoverPlacement = "bottom") {
+  const y = placement === "top" ? 6 : -6;
+  return {
+    initial: { opacity: 0, y, scale: 0.96, filter: "blur(4px)" },
+    animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+    exit: { opacity: 0, y, scale: 0.96, filter: "blur(4px)" },
+    transition: POPOVER_TRANSITION,
+  } as const;
+}
+
+export const POPOVER_MOTION = popoverMotion("bottom");
+
+/**
+ * Origine du grossissement d'un menu flottant : le centre de son bouton (originX, en px depuis
+ * le bord gauche du menu), sur le bord du menu qui touche le bouton.
+ */
+export function anchoredOrigin(originX: number, placement: PopoverPlacement = "bottom") {
+  return `${Math.round(originX)}px ${placement === "top" ? "100%" : "0%"}`;
+}
+
+/** Centre horizontal du bouton, ramené dans la largeur du menu. */
+export function triggerCenterX(triggerLeft: number, triggerWidth: number, menuLeft: number, menuWidth: number) {
+  return Math.min(Math.max(triggerLeft + triggerWidth / 2 - menuLeft, 0), menuWidth);
+}
 
 /**
  * Durée et courbe du fondu flou : assez longues pour qu'on voie le flou se dissiper.
