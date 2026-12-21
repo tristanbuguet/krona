@@ -424,7 +424,7 @@ export function InvestmentOrderModal({
             onScroll={() => {
               if (openPopover) setOpenPopover(null);
             }}
-            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5 no-scrollbar"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-0.5 no-scrollbar"
           >
             {/* Asset picker */}
             <div className={`${SUBCARD_CLASS} shrink-0 divide-y divide-white/[0.06]`}>
@@ -463,7 +463,7 @@ export function InvestmentOrderModal({
                   </button>
                 </div>
               ) : (
-                <div className="flex max-h-36 flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar">
+                <div className="flex max-h-36 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5 no-scrollbar">
                   {(searchQuery.trim() ? searchResults : quickPresets).map((item) => (
                     <button
                       key={item.symbol}

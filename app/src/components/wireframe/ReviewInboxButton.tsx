@@ -121,7 +121,7 @@ export function ReviewInboxButton() {
         </p>
       ) : (
         <ul
-          className={`${MODAL_SECTION_CLASS} flex max-h-[min(60vh,420px)] flex-col overflow-y-auto no-scrollbar divide-y divide-white/[0.06]`}
+          className={`${MODAL_SECTION_CLASS} flex max-h-[min(60vh,420px)] flex-col overflow-y-auto overscroll-contain no-scrollbar divide-y divide-white/[0.06]`}
         >
           <AnimatePresence initial={false}>
             {items.map(({ operation: op }) => {

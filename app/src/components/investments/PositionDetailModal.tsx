@@ -126,7 +126,7 @@ export function PositionDetailModal({
             <h3 className="text-[13px] font-medium text-muted-foreground">
               Ordres ({detail.orders.length})
             </h3>
-            <div className={`${MODAL_SECTION_CLASS} flex max-h-[220px] flex-col gap-0.5 overflow-y-auto p-1.5 no-scrollbar`}>
+            <div className={`${MODAL_SECTION_CLASS} flex max-h-[220px] flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5 no-scrollbar`}>
               {detail.orders.map((ord) => {
                 const total =
                   ord.type === "dividend"

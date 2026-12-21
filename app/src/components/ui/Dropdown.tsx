@@ -168,7 +168,7 @@ export function Dropdown<T extends string>({
               width: coords.width,
               transformOrigin: anchoredOrigin(coords.originX, coords.placement),
             }}
-            className="z-[70] max-h-[320px] overflow-y-auto no-scrollbar rounded-[12px] border border-line bg-surface-raised p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
+            className="z-[70] max-h-[320px] overflow-y-auto overscroll-contain no-scrollbar rounded-[12px] border border-line bg-surface-raised p-1 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.8)]"
           >
             {options.map((opt) => {
               const isSelected = opt.value === value;

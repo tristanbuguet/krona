@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import { InteractionFeedback } from "@/components/ui/InteractionFeedback";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -90,6 +91,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased h-full overflow-hidden bg-background text-foreground">
         {children}
+        <InteractionFeedback />
       </body>
     </html>
   );
