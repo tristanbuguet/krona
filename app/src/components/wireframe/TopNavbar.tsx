@@ -12,6 +12,9 @@ import { useSettingsModal } from "@/components/SettingsModalProvider";
 import type { SettingsTabKey } from "@/components/SettingsModal";
 import { BankMenuPopover } from "@/components/wireframe/BankMenuPopover";
 import { useBankRefreshQuota } from "@/components/finance/useBankRefreshQuota";
+import { useSyncResultFlash } from "@/components/finance/useSyncResultFlash";
+import { BlurSwap } from "@/components/ui/BlurSwap";
+import { formatSyncResultLabel, formatSyncResultShort } from "@/lib/bank/syncResult";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { ReviewInboxButton } from "@/components/wireframe/ReviewInboxButton";
 
@@ -54,6 +57,7 @@ export function TopNavbar() {
   const refreshQuota = useBankRefreshQuota(bankSession, settings.bankRefreshesRemaining);
   const {
     isSyncingBank,
+    lastBankSyncResult,
     bankSyncError,
     bankSyncWarnings,
     consentDaysLeft,
@@ -64,6 +68,8 @@ export function TopNavbar() {
 
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [bankMenuOpen, setBankMenuOpen] = useState(false);
+  // Résultat de la dernière synchro, montré quelques secondes dans la pastille et le menu banque.
+  const syncResult = useSyncResultFlash(lastBankSyncResult);
   const { openSettings: openSettingsModal } = useSettingsModal();
   const currentOption =
     availableMonths.find((opt) => opt.key === selectedMonth) ??
@@ -77,6 +83,10 @@ export function TopNavbar() {
 
   return (
       <header className="relative z-30 shrink-0 w-full border-b border-line bg-background pt-[env(safe-area-inset-top)]">
+        {/* Annonce du résultat de synchro aux lecteurs d'écran (visible dans la pastille et le menu) */}
+        <span role="status" className="sr-only">
+          {syncResult ? formatSyncResultLabel(syncResult.addedCount) : ""}
+        </span>
         <div className="mx-auto flex h-[60px] w-full max-w-[1920px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[72px] lg:px-8">
           {/* Left group: Logo + Navigation tabs */}
           <div className="flex min-w-0 items-center gap-6 sm:gap-9">
@@ -212,9 +222,17 @@ export function TopNavbar() {
                           : "bg-positive"
                     } ${isSyncingBank || isLoading ? "animate-pulse" : ""}`}
                   />
-                  <span className="tabular-nums">
-                    {bankSession?.aspspName || "BoursoBank"} ·{" "}
-                    {isSyncingBank ? "Synchro…" : settings.bankLastSyncTime}
+                  <span className="flex items-center tabular-nums">
+                    {bankSession?.aspspName || "BoursoBank"} ·&nbsp;
+                    <BlurSwap
+                      swapKey={isSyncingBank ? "sync" : syncResult ? `result-${syncResult.at}` : "idle"}
+                    >
+                      {isSyncingBank
+                        ? "Synchro…"
+                        : syncResult
+                          ? formatSyncResultShort(syncResult.addedCount)
+                          : settings.bankLastSyncTime}
+                    </BlurSwap>
                   </span>
                 </button>
               ) : (
@@ -251,6 +269,8 @@ export function TopNavbar() {
                 isSyncing={isSyncingBank}
                 syncError={bankSyncError}
                 syncWarnings={bankSyncWarnings}
+                syncResultLabel={syncResult ? formatSyncResultLabel(syncResult.addedCount) : null}
+                syncResultKey={syncResult?.at ?? null}
                 onRefresh={() => void refreshBank()}
                 onOpenSettings={() => openSettings("bank")}
                 onDisconnect={() => void disconnectBank()}

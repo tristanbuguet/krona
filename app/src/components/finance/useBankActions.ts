@@ -3,6 +3,7 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
 import { formatSyncTime, type KronaSettings } from "@/lib/settings";
 import type { AccountInfo, BankSessionInfo, Transaction } from "@/lib/types";
+import type { BankSyncResult } from "@/lib/bank/syncResult";
 import { DEFAULT_USER_ID } from "./constants";
 
 /**
@@ -38,6 +39,7 @@ export function useBankActions({
 }) {
   const [isSyncingBank, setIsSyncingBank] = useState(false);
   const [isRecategorizing, setIsRecategorizing] = useState(false);
+  const [lastSyncResult, setLastSyncResult] = useState<BankSyncResult | null>(null);
 
   const recategorizeBankOrphans = useCallback(async () => {
     if (isRecategorizing) {
@@ -173,6 +175,7 @@ export function useBankActions({
         updateSettings({
           bankLastSyncTime: formatSyncTime(new Date()),
         });
+        setLastSyncResult({ addedCount: 0, at: Date.now() });
         setIsSyncingBank(false);
         return;
       }
@@ -248,6 +251,10 @@ export function useBankActions({
         bankLastSyncTime: formatSyncTime(new Date()),
         bankRefreshesRemaining: remaining,
       });
+      setLastSyncResult({
+        addedCount: typeof json.addedCount === "number" ? json.addedCount : 0,
+        at: Date.now(),
+      });
     } catch (err: unknown) {
       setBankSyncError(
         err instanceof Error ? err.message : "Erreur lors de la synchronisation."
@@ -307,6 +314,7 @@ export function useBankActions({
 
   return {
     isSyncingBank,
+    lastSyncResult,
     isRecategorizing,
     recategorizeBankOrphans,
     connectBank,

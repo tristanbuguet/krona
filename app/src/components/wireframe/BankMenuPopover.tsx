@@ -4,7 +4,7 @@ import { BlurSwap } from "@/components/ui/BlurSwap";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, AlertTriangle, Clock, RefreshCw, Settings, Unlink } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Clock, RefreshCw, Settings, Unlink } from "lucide-react";
 import { formatNextRefreshLabel, formatRemainingRefreshLabel } from "@/lib/bankDeduplication";
 import { BoursoBankLogo } from "@/components/home/BrandAndCategoryIcons";
 import { POPOVER_MOTION } from "@/lib/chartMotion";
@@ -31,6 +31,9 @@ interface BankMenuPopoverProps {
   isSyncing: boolean;
   syncError?: string | null;
   syncWarnings?: string[];
+  /** Résultat de la synchro qui vient de finir (« 12 nouvelles opérations »), quelques secondes. */
+  syncResultLabel?: string | null;
+  syncResultKey?: number | null;
   onRefresh: () => void;
   onOpenSettings: () => void;
   onDisconnect: () => void;
@@ -49,6 +52,8 @@ export function BankMenuPopover({
   isSyncing,
   syncError,
   syncWarnings = [],
+  syncResultLabel = null,
+  syncResultKey = null,
   onRefresh,
   onOpenSettings,
   onDisconnect,
@@ -93,6 +98,7 @@ export function BankMenuPopover({
   }, [isOpen, onClose]);
 
   const isQuotaReached = remainingRefreshes <= 0;
+  const showResult = !isSyncing && Boolean(syncResultLabel);
 
   const content = (
     <>
@@ -159,7 +165,7 @@ export function BankMenuPopover({
       {syncError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[11px] leading-relaxed text-negative-soft"
+          className="flex items-start gap-2 rounded-[8px] border border-negative/30 bg-negative/10 px-2.5 py-2 text-[12px] leading-relaxed text-negative-soft"
         >
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
           <span>{syncError}</span>
@@ -169,7 +175,7 @@ export function BankMenuPopover({
       {syncWarnings.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200"
+          className="flex items-start gap-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[12px] leading-relaxed text-amber-200"
         >
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
           <div className="space-y-0.5">
@@ -191,14 +197,27 @@ export function BankMenuPopover({
           }}
           className={`${MODAL_BUTTON_PRIMARY_CLASS} flex w-full items-center justify-center gap-2 py-2 text-[13px] disabled:pointer-events-none`}
         >
-          <RefreshCw
-            className={`h-3.5 w-3.5 shrink-0 stroke-[2] text-background ${
-              isSyncing ? "animate-spin" : ""
-            }`}
-          />
-          <BlurSwap swapKey={isSyncing ? "sync" : "idle"} className="min-w-0">
-            <span className="truncate">
-              {isSyncing ? "Actualisation…" : "Actualiser les flux"}
+          <BlurSwap variant="icon" swapKey={showResult ? "check" : "refresh"} className="shrink-0">
+            {showResult ? (
+              <Check className="h-3.5 w-3.5 shrink-0 stroke-[2.25] text-background" />
+            ) : (
+              <RefreshCw
+                className={`h-3.5 w-3.5 shrink-0 stroke-[2] text-background ${
+                  isSyncing ? "animate-spin" : ""
+                }`}
+              />
+            )}
+          </BlurSwap>
+          <BlurSwap
+            swapKey={isSyncing ? "sync" : showResult ? `result-${syncResultKey}` : "idle"}
+            className="min-w-0"
+          >
+            <span className="truncate tabular-nums">
+              {isSyncing
+                ? "Actualisation…"
+                : showResult
+                  ? syncResultLabel
+                  : "Actualiser les flux"}
             </span>
           </BlurSwap>
         </button>
@@ -206,7 +225,7 @@ export function BankMenuPopover({
         {isQuotaReached && (
           <p
             role="status"
-            className="rounded-[8px] bg-control px-2.5 py-2 text-[11px] leading-relaxed text-subtle"
+            className="rounded-[8px] bg-control px-2.5 py-2 text-[12px] leading-relaxed text-subtle"
           >
             Limite de <span className="tabular-nums text-text-soft">{refreshLimit}</span> actualisations
             sur 24 h atteinte.

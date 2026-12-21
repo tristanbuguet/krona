@@ -49,6 +49,7 @@ import { useSettings } from "./SettingsProvider";
 import { useMarketData, type IntradayMarketData } from "./finance/useMarketData";
 import { usePortfolioNews } from "./finance/usePortfolioNews";
 import { useBankActions } from "./finance/useBankActions";
+import type { BankSyncResult } from "@/lib/bank/syncResult";
 import { DEFAULT_USER_ID } from "./finance/constants";
 
 const OVERRIDES_STORAGE_KEY = "krona:operation-overrides:v1";
@@ -114,6 +115,8 @@ interface FinanceContextValue {
     error?: string;
   }>;
   isSyncingBank: boolean;
+  /** Dernière synchro réussie : nombre d'opérations nouvelles (affiché quelques secondes). */
+  lastBankSyncResult: BankSyncResult | null;
   bankSyncError: string | null;
   bankSyncWarnings: string[];
   refreshBank: () => Promise<void>;
@@ -710,6 +713,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const {
     isSyncingBank,
+    lastSyncResult: lastBankSyncResult,
     isRecategorizing,
     recategorizeBankOrphans,
     connectBank,
@@ -766,6 +770,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         isRecategorizing,
         recategorizeBankOrphans,
         isSyncingBank,
+        lastBankSyncResult,
         bankSyncError,
         bankSyncWarnings,
         refreshBank,
@@ -789,6 +794,7 @@ export function useFinance(): FinanceContextValue {
 export function useBankSync() {
   const {
     isSyncingBank,
+    lastBankSyncResult,
     isRecategorizing,
     orphanBankCount,
     bankSyncError,
@@ -801,6 +807,7 @@ export function useBankSync() {
   } = useFinance();
   return {
     isSyncingBank,
+    lastBankSyncResult,
     isRecategorizing,
     orphanBankCount,
     bankSyncError,
