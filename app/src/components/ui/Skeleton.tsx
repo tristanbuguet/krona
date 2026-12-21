@@ -58,7 +58,7 @@ export function SkeletonKpiCard() {
 export function SkeletonBarsCard({ bars = 6 }: { bars?: number }) {
   const heights = [35, 55, 45, 80, 70, 60, 50, 65];
   return (
-    <SkeletonCard className={`gap-5 p-5 sm:p-7 ${CARD_MIN_H.chart}`}>
+    <SkeletonCard className={`gap-5 p-5 sm:p-6 ${CARD_MIN_H.chart}`}>
       <SkeletonHeader />
       <SkeletonBlock className="h-10 w-40" />
       <div className="flex flex-1 items-end justify-around gap-3 px-2 pb-6">
@@ -80,7 +80,7 @@ export function SkeletonLineCard({
   withControl = true,
 }: { minH?: string; withControl?: boolean } = {}) {
   return (
-    <SkeletonCard className={`gap-5 p-5 sm:p-7 ${minH}`}>
+    <SkeletonCard className={`gap-5 p-5 sm:p-6 ${minH}`}>
       {withControl ? (
         <SkeletonHeader control="w-44" />
       ) : (
@@ -98,7 +98,7 @@ export function SkeletonLineCard({
 /** Grille de sous-cartes (positions). */
 export function SkeletonTilesCard({ tiles = 3 }: { tiles?: number }) {
   return (
-    <SkeletonCard className={`gap-5 p-5 sm:p-7 ${CARD_MIN_H.chart}`}>
+    <SkeletonCard className={`gap-5 p-5 sm:p-6 ${CARD_MIN_H.chart}`}>
       <SkeletonHeader control="w-20" />
       <div className="grid flex-1 grid-cols-2 gap-3">
         {Array.from({ length: tiles }).map((_, idx) => (

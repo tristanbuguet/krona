@@ -142,7 +142,7 @@ export function PositionsCard({
   return (
     <section
       aria-label="Mes positions"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7 lg:[contain:size]"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 lg:[contain:size]"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">

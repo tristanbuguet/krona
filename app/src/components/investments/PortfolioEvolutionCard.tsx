@@ -158,7 +158,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   return (
     <section
       aria-label="Évolution du portefeuille"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
