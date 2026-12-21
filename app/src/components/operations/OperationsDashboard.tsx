@@ -3,7 +3,7 @@
 import { KPI_ROW_CLASS } from "@/lib/responsive";
 import {
   CARD_MIN_H,
-  FadeIn,
+  SkeletonReveal,
   SkeletonBlock,
   SkeletonCard,
   SkeletonKpiCard,
@@ -188,13 +188,22 @@ export function OperationsDashboard() {
     setEditingTarget({ id: op.id, anchorEl });
   }
 
+  // Même racine pendant et après le chargement : SkeletonReveal enchaîne skeleton et contenu.
   if (isLoading) {
-    return <OperationsSkeleton />;
+    return (
+      <>
+        <SkeletonReveal loading skeleton={<OperationsSkeleton />} />
+      </>
+    );
   }
 
   return (
     <>
-      <FadeIn className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+      <SkeletonReveal
+        loading={false}
+        skeleton={<OperationsSkeleton />}
+        className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start"
+      >
         {/* Left column: KPI 2x2 + Top commerçants + Détail par catégorie */}
         <div className="flex flex-col gap-4">
           <OperationsKpiGrid
@@ -240,7 +249,7 @@ export function OperationsDashboard() {
           }}
           onSelectOperation={handleSelectOperation}
         />
-      </FadeIn>
+      </SkeletonReveal>
 
       <OperationEditPopover
         operation={editingOperation}

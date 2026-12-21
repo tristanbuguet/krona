@@ -1,7 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 /**
  * Hauteurs des vraies cartes (mesurées en 1440 px), partagées par les skeletons pour éviter
@@ -23,7 +22,7 @@ export function SkeletonBlock({ className = "", style }: { className?: string; s
 }
 
 export function SkeletonCard({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`${CARD} flex flex-col ${className}`}>{children}</div>;
+  return <div className={`skeleton-card ${CARD} flex flex-col ${className}`}>{children}</div>;
 }
 
 /** En-tête de carte : titre, sous-titre et contrôle à droite. */
@@ -157,23 +156,64 @@ export function SkeletonRingCard() {
   );
 }
 
-/** Fondu doux quand le contenu réel remplace le skeleton. */
-export function FadeIn({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** Durée du dévoilement, alignée sur `skeleton-reveal` dans globals.css. */
+const REVEAL_MS = 800;
+
+/**
+ * Passage du skeleton au contenu, carte par carte : le skeleton reste un instant posé sur le
+ * vrai contenu, et un dernier reflet traverse chacune de ses cartes en l'effaçant de gauche
+ * à droite. Si les données sont déjà là au montage,
+ * le contenu arrive par un simple fondu.
+ *
+ * Le parent rend ce composant au même endroit pendant et après le chargement (même racine),
+ * pour qu'il garde son état et sache qu'il vient du skeleton.
+ */
+export function SkeletonReveal({
+  loading,
+  skeleton,
+  className = "",
+  children,
+}: {
+  loading: boolean;
+  skeleton: ReactNode;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const [phase, setPhase] = useState<"skeleton" | "reveal" | "done">(loading ? "skeleton" : "done");
+  const [fadeOnly] = useState(!loading);
+
+  if (loading && phase !== "skeleton") setPhase("skeleton");
+  if (!loading && phase === "skeleton") setPhase("reveal");
+
+  useEffect(() => {
+    if (phase !== "reveal") return;
+    const timer = window.setTimeout(() => setPhase("done"), REVEAL_MS + 50);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  if (phase === "skeleton") return <>{skeleton}</>;
+
+  const revealing = phase === "reveal";
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-      className={className}
-    >
-      {children}
-    </motion.div>
+    <div className="relative">
+      <div
+        className={`${className} ${revealing ? "skeleton-reveal-content" : fadeOnly ? "content-fade-in" : ""}`}
+      >
+        {children}
+      </div>
+      {revealing && (
+        <div aria-hidden className="skeleton-reveal-cover pointer-events-none absolute inset-0 overflow-hidden">
+          {skeleton}
+        </div>
+      )}
+    </div>
   );
 }
 
+/** Conteneur du skeleton : le reflet de lumière traverse ses blocs en boucle. */
 export function SkeletonPulse({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div className={`animate-pulse ${className}`} aria-busy="true" aria-label={label}>
+    <div className={`skeleton-shimmer ${className}`} aria-busy="true" aria-label={label}>
       {children}
     </div>
   );

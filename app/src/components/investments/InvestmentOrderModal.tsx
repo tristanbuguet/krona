@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronLeft, Plus, Search, Trash2 } from "lucide-react";
 import { Modal, MODAL_BUTTON_PRIMARY_CLASS, MODAL_BUTTON_SECONDARY_CLASS, MODAL_SECTION_CLASS } from "@/components/ui/Modal";
@@ -55,7 +56,6 @@ export function InvestmentOrderModal({
   onDeleteOrder,
 }: InvestmentOrderModalProps) {
   const editingOrderId = editingOrder?.id ?? null;
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [orderType, setOrderType] = useState<InvestmentOrderType>("buy");
   // null = automatique (au-delà de 2 fois l'objectif DCA, l'achat est ponctuel).
   const [buyKind, setBuyKind] = useState<InvestmentOrderKind | null>(null);
@@ -82,7 +82,6 @@ export function InvestmentOrderModal({
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
-      setConfirmDelete(false);
       setOrderType("buy");
       setBuyKind(null);
       setSearchQuery("");
@@ -379,10 +378,6 @@ export function InvestmentOrderModal({
 
   function handleDelete() {
     if (!editingOrderId) return;
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
     onDeleteOrder(editingOrderId);
     (onBack ?? onClose)();
   }
@@ -714,17 +709,14 @@ export function InvestmentOrderModal({
               </div>
               <div className="flex shrink-0 items-center gap-2">
               {editingOrderId && (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  onBlur={() => setConfirmDelete(false)}
-                  className={`${MODAL_BUTTON_SECONDARY_CLASS} inline-flex items-center gap-1.5 ${
-                    confirmDelete ? "text-negative" : ""
-                  }`}
+                <HoldToConfirmButton
+                  onConfirm={handleDelete}
+                  hint="Maintenir"
+                  className={`${MODAL_BUTTON_SECONDARY_CLASS} inline-flex items-center gap-1.5 hover:text-negative`}
                 >
                   <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
-                  <span>{confirmDelete ? "Confirmer" : "Supprimer"}</span>
-                </button>
+                  <span>Supprimer</span>
+                </HoldToConfirmButton>
               )}
               <button
                 type="submit"

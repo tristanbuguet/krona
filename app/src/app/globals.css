@@ -189,3 +189,95 @@ input[type="search"]::-webkit-search-decoration {
     animation: page-enter-fade 0.2s ease-out backwards;
   }
 }
+
+/* Skeleton : chaque carte a son propre reflet de lumière, limité à ses bords arrondis. */
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  70%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+.skeleton-card {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer .skeleton-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    100deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.05) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.9s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* Dévoilement, carte par carte : un dernier reflet traverse chaque carte du skeleton et
+   l'efface derrière lui, de gauche à droite, sur la vraie carte placée dessous. */
+@keyframes skeleton-reveal {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
+}
+/* Reflet calé juste devant le bord du masque (même courbe, même durée). */
+@keyframes skeleton-reveal-light {
+  from {
+    transform: translateX(-69%);
+  }
+  to {
+    transform: translateX(81%);
+  }
+}
+.skeleton-reveal-cover .skeleton-card {
+  -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 55%);
+  mask-image: linear-gradient(90deg, transparent 45%, #000 55%);
+  -webkit-mask-size: 250% 100%;
+  mask-size: 250% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: skeleton-reveal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.skeleton-reveal-cover .skeleton-shimmer .skeleton-card::after {
+  background-image: linear-gradient(
+    90deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.09) 50%,
+    transparent 60%
+  );
+  animation: skeleton-reveal-light 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes content-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.content-fade-in {
+  animation: content-fade-in 0.2s ease-out both;
+}
+.skeleton-reveal-content {
+  animation: content-fade-in 0.35s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer .skeleton-card::after {
+    display: none;
+  }
+  .skeleton-reveal-cover .skeleton-card {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .skeleton-reveal-cover {
+    animation: content-fade-in 0.25s ease-out reverse both;
+  }
+}

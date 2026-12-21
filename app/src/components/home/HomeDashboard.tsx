@@ -8,7 +8,7 @@ import { TopCategoriesCard } from "./TopCategoriesCard";
 import { BottomWidgetsRow } from "./BottomWidgetsRow";
 import {
   CARD_MIN_H,
-  FadeIn,
+  SkeletonReveal,
   SkeletonBarsCard,
   SkeletonBlock,
   SkeletonCard,
@@ -54,12 +54,13 @@ function SkeletonLineCardCompact() {
 export function HomeDashboard() {
   const { homeData, isLoading } = useFinance();
 
+  // Même racine pendant et après le chargement : SkeletonReveal enchaîne skeleton et contenu.
   if (isLoading) {
-    return <HomeSkeleton />;
+    return <SkeletonReveal loading skeleton={<HomeSkeleton />} />;
   }
 
   return (
-    <FadeIn className="flex flex-col gap-4">
+    <SkeletonReveal loading={false} skeleton={<HomeSkeleton />} className="flex flex-col gap-4">
       {/* 4 KPI Cards */}
       <KpiCardsRow data={homeData} />
 
@@ -71,6 +72,6 @@ export function HomeDashboard() {
 
       {/* 3 Bottom Widgets: Abonnements, Dernières opérations, Investissement */}
       <BottomWidgetsRow data={homeData} />
-    </FadeIn>
+    </SkeletonReveal>
   );
 }

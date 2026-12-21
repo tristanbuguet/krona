@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { type FormEvent, type KeyboardEvent, useMemo, useState } from "react";
 import { PiggyBank, Pencil, Plus, Trash2 } from "lucide-react";
 import { DataRow } from "@/components/ui/DataRow";
@@ -164,14 +165,14 @@ export function ManualSavingsSection() {
                       >
                         <Pencil className="h-3.5 w-3.5 stroke-[1.75]" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemove(account.id)}
-                        aria-label={`Supprimer ${account.name}`}
-                        className="relative flex h-6 w-6 items-center justify-center rounded-[5px] text-subtle transition-colors duration-150 hover:bg-control hover:text-negative cursor-pointer after:absolute after:-inset-1 after:content-['']"
+                      <HoldToConfirmButton
+                        onConfirm={() => handleRemove(account.id)}
+                        ariaLabel={`Supprimer ${account.name}`}
+                        hint={null}
+                        className="flex h-6 w-6 items-center justify-center rounded-[5px] text-subtle transition-colors duration-150 hover:bg-control hover:text-negative cursor-pointer after:absolute after:-inset-1 after:content-['']"
                       >
                         <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
-                      </button>
+                      </HoldToConfirmButton>
                     </div>
                   }
                   className="py-2"

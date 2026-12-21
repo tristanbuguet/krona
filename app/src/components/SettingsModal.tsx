@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -466,14 +467,14 @@ export function SettingsModal({
                             decimals: Number.isInteger(charge.amount) ? 0 : 2,
                           })}
                           rightAction={
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFixedCharge(charge.id)}
-                              aria-label={`Supprimer ${charge.label}`}
-                              className="relative flex h-6 w-6 items-center justify-center rounded-[5px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer after:absolute after:-inset-2 after:content-['']"
+                            <HoldToConfirmButton
+                              onConfirm={() => handleRemoveFixedCharge(charge.id)}
+                              ariaLabel={`Supprimer ${charge.label}`}
+                              hint={null}
+                              className="flex h-6 w-6 items-center justify-center rounded-[5px] text-subtle opacity-100 transition-all duration-150 hover:bg-control hover:text-negative pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer after:absolute after:-inset-2 after:content-['']"
                             >
                               <Trash2 className="h-3.5 w-3.5 stroke-[1.75]" />
-                            </button>
+                            </HoldToConfirmButton>
                           }
                           className="py-2"
                         />
@@ -684,10 +685,11 @@ export function SettingsModal({
                           : "Toutes vos opérations bancaires sont catégorisées."}
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  <HoldToConfirmButton
+                    tone="neutral"
+                    hint="Maintenir"
                     disabled={!isLiveBankData || isRecategorizing || isSyncingBank}
-                    onClick={() => {
+                    onConfirm={() => {
                       setRecatFeedback(null);
                       void recategorizeBankOrphans().then((res) => {
                         setRecatFeedback({
@@ -706,7 +708,7 @@ export function SettingsModal({
                     <span>
                       {isRecategorizing ? "Analyse…" : "Relancer l'IA"}
                     </span>
-                  </button>
+                  </HoldToConfirmButton>
                 </div>
 
                 {recatFeedback && (

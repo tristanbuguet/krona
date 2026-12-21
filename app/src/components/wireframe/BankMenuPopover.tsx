@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, AlertTriangle, Clock, RefreshCw, Settings, Unlink } from "lucide-react";
@@ -224,17 +225,17 @@ export function BankMenuPopover({
           <span className="truncate">Paramètres bancaires</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
+        <HoldToConfirmButton
+          onConfirm={() => {
             onClose();
             onDisconnect();
           }}
+          hint="Maintenir pour déconnecter"
           className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-rose-500/12 px-3.5 py-2 text-[13px] font-medium text-rose-400 transition-colors duration-150 hover:bg-rose-500/20 active:scale-[0.98] cursor-pointer"
         >
           <Unlink className="h-3.5 w-3.5 shrink-0 stroke-[2]" />
           <span className="truncate">Déconnecter la banque</span>
-        </button>
+        </HoldToConfirmButton>
       </div>
     </>
   );

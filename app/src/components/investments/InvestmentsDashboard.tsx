@@ -2,7 +2,7 @@
 
 import { KPI_ROW_CLASS } from "@/lib/responsive";
 import {
-  FadeIn,
+  SkeletonReveal,
   SkeletonKpiCard,
   SkeletonLineCard,
   SkeletonListCard,
@@ -99,8 +99,13 @@ export function InvestmentsDashboard() {
     return summary.positions.find((p) => p.key === detailPosition.id) ?? null;
   }, [detailPosition, investments, marketQuotes]);
 
+  // Même racine pendant et après le chargement : SkeletonReveal enchaîne skeleton et contenu.
   if (isLoading) {
-    return <InvestmentsSkeleton />;
+    return (
+      <>
+        <SkeletonReveal loading skeleton={<InvestmentsSkeleton />} />
+      </>
+    );
   }
 
   function handleOpenNewOrder() {
@@ -159,7 +164,7 @@ export function InvestmentsDashboard() {
 
   return (
     <>
-      <FadeIn className="flex flex-col gap-4">
+      <SkeletonReveal loading={false} skeleton={<InvestmentsSkeleton />} className="flex flex-col gap-4">
         {/* Ligne 1 — 4 KPI Cards */}
         <InvestmentsKpiRow data={investmentsData} />
 
@@ -184,7 +189,7 @@ export function InvestmentsDashboard() {
           <PortfolioNewsCard data={investmentsData} />
           <TargetAllocationCard data={investmentsData} />
         </section>
-      </FadeIn>
+      </SkeletonReveal>
 
       <PositionDetailModal
         position={detailPosition}
