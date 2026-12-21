@@ -235,9 +235,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                           ? "bg-brand-blue/55"
                           : itemComplete
                             ? "bg-positive"
-                            : isCurrent
-                              ? "bg-brand-blue"
-                              : "bg-[#6b8aff]"
+                            : "bg-brand-blue"
                       }`}
                     />
                   )}

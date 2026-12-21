@@ -118,6 +118,9 @@ function PositionBrandFallbackSvg({
   }
 }
 
+/** Marques dont le logo distant (noir ou marine) disparaît sur les surfaces de Krona. */
+const DARK_REMOTE_LOGOS = new Set<string>(["lvmh"]);
+
 export function PositionBrandIcon({
   brandKey,
   ticker,
@@ -141,7 +144,10 @@ export function PositionBrandIcon({
   });
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (failedUrl !== logoUrl) {
+  // Logo officiel trop sombre sur fond sombre : le dessin local se voit mieux
+  const prefersLocalSvg = DARK_REMOTE_LOGOS.has(normalizedKey);
+
+  if (!prefersLocalSvg && failedUrl !== logoUrl) {
     return (
       <img
         src={logoUrl}

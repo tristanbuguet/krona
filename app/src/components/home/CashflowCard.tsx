@@ -116,7 +116,8 @@ export function CashflowCard({ data }: CashflowCardProps) {
 
       {/* Headline net metric (updated inline on hover without layout shift) */}
       <div className="flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
+        {/* Le libellé passe sous le chiffre : à côté, il ne restait parfois qu'un « C » */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="inline-flex shrink-0 items-baseline gap-2 font-serif text-[36px] sm:text-[40px] font-semibold leading-none tracking-tight text-foreground tabular-nums">
             <TrendTriangle
               direction={displayNet >= 0 ? "up" : "down"}

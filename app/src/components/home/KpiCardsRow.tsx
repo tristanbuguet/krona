@@ -303,7 +303,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             <div className="flex items-center gap-2.5 min-w-0">
               <CreditCard className="h-[17px] w-[17px] shrink-0 text-[#14a44c] stroke-[1.75]" />
               <h2 className="truncate text-[15px] font-normal text-muted-foreground">
-                Dépense
+                Dépenses
               </h2>
             </div>
             <Link
