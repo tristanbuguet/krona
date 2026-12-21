@@ -142,10 +142,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 {hoveredDaySubs && hoveredDaySubs.length > 0 ? (
                   <motion.div
                     key={`sub-hover-${data.key}-${hoveredSubDay}`}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.14, ease: "easeOut" }}
+                    initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                    transition={{ duration: 0.14, ease: CHART_EASE }}
                     className="flex h-5 items-center gap-1.5 text-[12px] leading-5 whitespace-nowrap tabular-nums"
                   >
                     <span
@@ -165,10 +165,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 ) : (
                   <motion.p
                     key={`sub-total-${data.key}-${subView}`}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.14, ease: "easeOut" }}
+                    initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                    transition={{ duration: 0.14, ease: CHART_EASE }}
                     className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
                   >
                     <span className="font-medium text-foreground">
@@ -202,9 +202,9 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             {subView === "list" ? (
               <motion.div
                 key="sub-view-list"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
+                initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
                 transition={{ duration: 0.16, ease: CHART_EASE }}
                 className="h-full"
               >
@@ -244,9 +244,9 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             ) : (
               <motion.div
                 key="sub-view-calendar"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
+                initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
                 transition={{ duration: 0.16, ease: CHART_EASE }}
                 onMouseLeave={() => setHoveredSubDay(null)}
                 className="flex h-full flex-col gap-1.5 pt-1"
@@ -493,10 +493,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
               {activeInvPt && hoveredInvDeltaPct !== null ? (
                 <motion.div
                   key={activeInvPt.label}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                  transition={{ duration: 0.14, ease: CHART_EASE }}
                   className="flex h-5 items-center gap-1.5 text-[12px] leading-5 whitespace-nowrap tabular-nums"
                 >
                   <span
@@ -518,10 +518,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
               ) : (
                 <motion.span
                   key={`default-${invRange}`}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                  transition={{ duration: 0.14, ease: CHART_EASE }}
                   className={`inline-flex h-5 items-center gap-1 truncate text-[12px] font-medium leading-5 tabular-nums ${
                     activeInvSeries.isPositive
                       ? "text-positive"

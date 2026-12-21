@@ -36,6 +36,14 @@
   --brand-blue: #4566ff;
 }
 
+/* Courbe de toutes les transitions Tailwind (`transition-colors`, `transition-all`…) et de
+   `ease-out` : départ rapide, arrivée douce, comme CHART_EASE dans lib/chartMotion.ts. Le défaut de
+   Tailwind démarre lentement, ce qui donne une impression de mollesse. */
+@theme {
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -164,20 +172,26 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
-/* Entrée de page : léger glissé du bas. `backwards` ne garde aucune
-   transformation à la fin, pour que les modales fixes restent calées sur l'écran. */
+/* Entrée de page : léger glissé du bas, qui part flou et se précise. `backwards` ne garde
+   ni transformation ni filtre à la fin, pour que les modales fixes restent calées sur l'écran.
+   Le flou se dissipe un peu avant la fin du glissé : la page est nette en arrivant. */
 @keyframes page-enter {
   from {
     opacity: 0;
     transform: translateY(28px);
+    filter: blur(8px);
+  }
+  70% {
+    filter: blur(0);
   }
   to {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 .page-enter {
-  animation: page-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: page-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   @keyframes page-enter-fade {
@@ -247,7 +261,7 @@ input[type="search"]::-webkit-search-decoration {
   mask-size: 250% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  animation: skeleton-reveal 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation: skeleton-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .skeleton-reveal-cover .skeleton-shimmer .skeleton-card::after {
   background-image: linear-gradient(
@@ -256,7 +270,7 @@ input[type="search"]::-webkit-search-decoration {
     rgb(255 255 255 / 0.09) 50%,
     transparent 60%
   );
-  animation: skeleton-reveal-light 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation: skeleton-reveal-light 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes content-fade-in {
   from {
@@ -267,7 +281,7 @@ input[type="search"]::-webkit-search-decoration {
   animation: content-fade-in 0.2s ease-out both;
 }
 .skeleton-reveal-content {
-  animation: content-fade-in 0.35s ease-out both;
+  animation: content-fade-in 0.3s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer .skeleton-card::after {

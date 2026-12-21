@@ -14,10 +14,29 @@ export const POPOVER_TRANSITION = {
 } as const;
 
 export const POPOVER_MOTION = {
-  initial: { opacity: 0, y: -6, scale: 0.96 },
-  animate: { opacity: 1, y: 0, scale: 1 },
-  exit: { opacity: 0, y: -6, scale: 0.96 },
+  initial: { opacity: 0, y: -6, scale: 0.96, filter: "blur(4px)" },
+  animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+  exit: { opacity: 0, y: -6, scale: 0.96, filter: "blur(4px)" },
   transition: POPOVER_TRANSITION,
+} as const;
+
+/**
+ * Fondu flou : ce qui part se floute en s'effaçant, ce qui arrive se précise en apparaissant.
+ * Pour deux contenus qui se remplacent au même endroit (valeur au survol, libellé d'un bouton,
+ * icône d'état), dans un `<AnimatePresence mode="popLayout" initial={false}>`.
+ */
+export const BLUR_SWAP = {
+  initial: { opacity: 0, y: 5, filter: "blur(4px)" },
+  animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+  exit: { opacity: 0, y: -5, filter: "blur(4px)" },
+} as const;
+
+/** Même fondu flou, sur place : pour une icône qui en remplace une autre. */
+export const BLUR_SWAP_ICON = {
+  initial: { opacity: 0, scale: 0.6, filter: "blur(3px)" },
+  animate: { opacity: 1, scale: 1, filter: "blur(0px)" },
+  exit: { opacity: 0, scale: 0.6, filter: "blur(3px)" },
+  transition: { duration: 0.2, ease: CHART_EASE },
 } as const;
 
 /**

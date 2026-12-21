@@ -157,7 +157,7 @@ export function SkeletonRingCard() {
 }
 
 /** Durée du dévoilement, alignée sur `skeleton-reveal` dans globals.css. */
-const REVEAL_MS = 800;
+const REVEAL_MS = 550;
 
 /**
  * Passage du skeleton au contenu, carte par carte : le skeleton reste un instant posé sur le

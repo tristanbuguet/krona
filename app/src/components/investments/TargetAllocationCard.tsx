@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatEuro, roundPercentagesTo100 } from "@/lib/format";
 import type { InvestmentsComputedData, PositionItem } from "@/lib/financeTypes";
-import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
+import { CHART_DURATION, CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import {
   buildAllocationRows,
   buildDonutArcs,
@@ -88,10 +88,10 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.p
                 key={hoveredPos?.id ?? `default-${chart}`}
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.16, ease: "easeOut" }}
+                initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
+                transition={{ duration: 0.16, ease: CHART_EASE }}
                 className="flex h-5 items-center gap-2 text-[13px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
               >
                 {hoveredPos ? (
@@ -257,7 +257,7 @@ function AllocationDonutView({
                 strokeWidth={hoveredId === r.id ? OUTER_STROKE + 4 : OUTER_STROKE}
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1, opacity: isDimmed ? 0.3 : 1 }}
-                transition={{ pathLength: { duration: 0.6, ease: CHART_EASE, delay: idx * 0.05 }, opacity: { duration: 0.2 } }}
+                transition={{ pathLength: { duration: CHART_DURATION, ease: CHART_EASE, delay: idx * 0.03 }, opacity: { duration: 0.2 } }}
                 onMouseEnter={() => onHover(r.id)}
                 className="cursor-pointer transition-[stroke-width] duration-200 ease-out"
               />
@@ -277,7 +277,7 @@ function AllocationDonutView({
                 strokeLinecap="round"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1, opacity: isDimmed ? 0.2 : 0.7 }}
-                transition={{ pathLength: { duration: 0.6, ease: CHART_EASE, delay: 0.15 + idx * 0.05 }, opacity: { duration: 0.2 } }}
+                transition={{ pathLength: { duration: CHART_DURATION, ease: CHART_EASE, delay: 0.08 + idx * 0.03 }, opacity: { duration: 0.2 } }}
                 onMouseEnter={() => onHover(r.id)}
               />
             );

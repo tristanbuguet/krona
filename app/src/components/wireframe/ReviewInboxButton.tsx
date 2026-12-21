@@ -6,7 +6,7 @@ import { Inbox } from "lucide-react";
 import { Modal, MODAL_SECTION_CLASS } from "@/components/ui/Modal";
 import { useIsPhone } from "@/components/ui/useIsPhone";
 import { Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
-import { POPOVER_MOTION } from "@/lib/chartMotion";
+import { CHART_EASE, POPOVER_MOTION } from "@/lib/chartMotion";
 import { CloseButton } from "@/components/ui/CloseButton";
 import { useFinance } from "@/components/FinanceProvider";
 import { useSettings } from "@/components/SettingsProvider";
@@ -128,7 +128,7 @@ export function ReviewInboxButton() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  transition={{ duration: 0.2, ease: CHART_EASE }}
                   className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                 >
                   <span className="min-w-0">

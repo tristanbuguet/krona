@@ -1,5 +1,6 @@
 "use client";
 
+import { BlurSwap } from "@/components/ui/BlurSwap";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
@@ -615,13 +616,17 @@ export function SettingsModal({
                             isSyncingBank ? "animate-spin" : ""
                           }`}
                         />
-                        <span>
+                        <BlurSwap
+                          swapKey={
+                            isSyncingBank ? "sync" : settings.bankConnected ? "idle" : "connect"
+                          }
+                        >
                           {isSyncingBank
                             ? "Synchro…"
                             : settings.bankConnected
                               ? "Synchroniser"
                               : "Connecter"}
-                        </span>
+                        </BlurSwap>
                       </button>
                     }
                     className="py-1"
@@ -720,11 +725,17 @@ export function SettingsModal({
                         : "border-negative/30 bg-negative/10 text-negative-soft"
                     }`}
                   >
-                    {recatFeedback.ok ? (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-positive" />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-negative" />
-                    )}
+                    <BlurSwap
+                      variant="icon"
+                      swapKey={recatFeedback.ok ? "ok" : "error"}
+                      className="mt-0.5 shrink-0"
+                    >
+                      {recatFeedback.ok ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-positive" />
+                      ) : (
+                        <AlertCircle className="h-3.5 w-3.5 text-negative" />
+                      )}
+                    </BlurSwap>
                     <span>{recatFeedback.message}</span>
                   </div>
                 )}

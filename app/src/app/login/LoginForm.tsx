@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
+import { CHART_EASE } from "@/lib/chartMotion";
 import { Loader2, Lock } from "lucide-react";
 import { MODAL_BUTTON_PRIMARY_CLASS, MODAL_SURFACE_CLASS } from "@/components/ui/Modal";
 import { sanitizeNextPath } from "@/lib/auth";
@@ -43,9 +44,9 @@ export function LoginForm() {
   return (
     <motion.form
       onSubmit={handleSubmit}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
+      initial={{ opacity: 0, y: 8, filter: "blur(6px)" }}
+      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      transition={{ duration: 0.2, ease: CHART_EASE }}
       className={`${MODAL_SURFACE_CLASS} w-full max-w-[360px] space-y-5 p-6`}
     >
       <div className="space-y-1.5">

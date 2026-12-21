@@ -1,5 +1,6 @@
 "use client";
 
+import { BlurSwap } from "@/components/ui/BlurSwap";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -195,9 +196,11 @@ export function BankMenuPopover({
               isSyncing ? "animate-spin" : ""
             }`}
           />
-          <span className="truncate">
-            {isSyncing ? "Actualisation…" : "Actualiser les flux"}
-          </span>
+          <BlurSwap swapKey={isSyncing ? "sync" : "idle"} className="min-w-0">
+            <span className="truncate">
+              {isSyncing ? "Actualisation…" : "Actualiser les flux"}
+            </span>
+          </BlurSwap>
         </button>
 
         {isQuotaReached && (

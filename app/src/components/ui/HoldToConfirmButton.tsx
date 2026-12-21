@@ -9,6 +9,7 @@ import {
   useTransform,
   type AnimationPlaybackControls,
 } from "framer-motion";
+import { CHART_EASE } from "@/lib/chartMotion";
 
 /** Durée de l'appui (ms) avant que l'action parte. */
 const HOLD_MS = 1000;
@@ -93,7 +94,7 @@ export function HoldToConfirmButton({
       // Le bouton reste plein un court instant, puis se vide.
       controls.current?.stop();
       progress.set(1);
-      controls.current = animate(progress, 0, { duration: 0.35, delay: 0.25, ease: "easeOut" });
+      controls.current = animate(progress, 0, { duration: 0.35, delay: 0.25, ease: CHART_EASE });
     }, holdMs);
   }
 
@@ -106,7 +107,7 @@ export function HoldToConfirmButton({
       else if (!reduceMotion) setNudge((n) => n + 1);
     }
     controls.current?.stop();
-    controls.current = animate(progress, 0, { duration: reduceMotion ? 0 : 0.25, ease: "easeOut" });
+    controls.current = animate(progress, 0, { duration: reduceMotion ? 0 : 0.25, ease: CHART_EASE });
   }
 
   return (
@@ -145,7 +146,7 @@ export function HoldToConfirmButton({
           key="hint"
           initial={{ opacity: 0, y: 3, filter: "blur(3px)" }}
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
+          transition={{ duration: 0.2, ease: CHART_EASE }}
           className="truncate"
         >
           {hint}
@@ -158,7 +159,7 @@ export function HoldToConfirmButton({
           className="flex items-center justify-center"
           initial={false}
           animate={nudge ? { x: [0, -2, 2, -1.5, 0] } : undefined}
-          transition={{ duration: 0.32, ease: "easeOut" }}
+          transition={{ duration: 0.32, ease: CHART_EASE }}
         >
           {children}
         </motion.span>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatEuro } from "@/lib/format";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
-import { CHART_TRANSITION } from "@/lib/chartMotion";
+import { CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { PALETTE } from "@/lib/palette";
@@ -84,10 +84,10 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
             {hoveredMonth ? (
               <motion.p
                 key={hoveredMonth.month}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14, ease: "easeOut" }}
+                initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                transition={{ duration: 0.14, ease: CHART_EASE }}
                 className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
               >
                 <strong className="font-medium text-foreground">
@@ -103,10 +103,10 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
             ) : (
               <motion.p
                 key="default-dca"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14, ease: "easeOut" }}
+                initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+                transition={{ duration: 0.14, ease: CHART_EASE }}
                 className="h-5 truncate text-[13px] leading-5 text-muted-foreground tabular-nums"
               >
                 {plannedTarget === 0

@@ -324,10 +324,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 {pace && isDepenseHovered && isCurrentMonth ? (
                   <motion.p
                     key="pace-hover"
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
+                    transition={{ duration: 0.16, ease: CHART_EASE }}
                     className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                   >
                     Rythme normal au {elapsedDays} :{" "}
@@ -338,10 +338,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 ) : (
                   <motion.p
                     key="pace-default"
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -5 }}
-                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
+                    transition={{ duration: 0.16, ease: CHART_EASE }}
                     className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                   >
                     {pace ? (
@@ -483,10 +483,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.p
                   key={isFinHovered && finDeMois.isCurrentMonth ? "detail" : "default"}
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -5 }}
-                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
+                  transition={{ duration: 0.16, ease: CHART_EASE }}
                   className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                 >
                   {!finDeMois.hasBalance

@@ -1,5 +1,6 @@
 "use client";
 
+import { BlurSwap } from "@/components/ui/BlurSwap";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronLeft, Plus, Search, Trash2 } from "lucide-react";
@@ -722,17 +723,22 @@ export function InvestmentOrderModal({
                 type="submit"
                 className={`${MODAL_BUTTON_PRIMARY_CLASS} inline-flex shrink-0 items-center gap-1.5`}
               >
-                {editingOrderId ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 stroke-[2]" />
-                    <span>Mettre à jour</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-3.5 w-3.5 stroke-[2]" />
-                    <span>Enregistrer</span>
-                  </>
-                )}
+                <BlurSwap
+                  swapKey={editingOrderId ? "update" : "create"}
+                  className="items-center gap-1.5"
+                >
+                  {editingOrderId ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 stroke-[2]" />
+                      <span>Mettre à jour</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5 stroke-[2]" />
+                      <span>Enregistrer</span>
+                    </>
+                  )}
+                </BlurSwap>
               </button>
               </div>
             </div>
