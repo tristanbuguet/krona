@@ -18,18 +18,8 @@ const recoleta = localFont({
       style: "normal",
     },
     {
-      path: "../fonts/RecoletaAlt-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
       path: "../fonts/RecoletaAlt-SemiBold.woff2",
       weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../fonts/RecoletaAlt-Bold.woff2",
-      weight: "700",
       style: "normal",
     },
   ],

@@ -175,7 +175,7 @@ export function KronaDatePicker({
             </div>
 
             {/* Weekday labels */}
-            <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-faint">
+            <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[12px] font-medium text-faint">
               {WEEKDAY_LABELS.map((lbl, idx) => (
                 <span key={`${lbl}-${idx}`}>{lbl}</span>
               ))}

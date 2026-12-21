@@ -101,7 +101,7 @@ Krona utilise un **dark mode natif sans bordures** où la hiérarchie passe par 
 - **Typographie** :
   - Titres display : `RecoletaAlt` (`font-serif`)
   - Tout le reste : `Space Grotesk` (`font-sans`)
-  - Tailles : 11 / 12 / 13 / 14 / 15 / 17 / 21 px pour le texte et les titres ; 28 / 36 / 40 px pour les chiffres display.
+  - Tailles : 12 / 13 / 14 / 15 / 17 / 21 px pour le texte et les titres (12 px minimum, axes des graphiques compris) ; 28 / 36 / 40 px pour les chiffres display.
   - Chiffres, montants, dates, pourcentages : toujours `tabular-nums`.
   - **Jamais de `font-mono`**.
 - **Menus déroulants** : toujours `ui/Dropdown` (période, comptes, filtres, formulaires).

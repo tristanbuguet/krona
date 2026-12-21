@@ -271,7 +271,7 @@ export function OperationEditPopover({
             </button>
           </div>
         ) : operation.needsReview ? (
-          <p className="text-[11px] leading-snug text-subtle">
+          <p className="text-[12px] leading-snug text-subtle">
             Non compté dans tes totaux tant qu&apos;il n&apos;est pas classé.
           </p>
         ) : null}
@@ -326,7 +326,7 @@ export function OperationEditPopover({
         </p>
 
         {similarCount > 0 && classificationScope(operation, categoryKey) === "merchant" && (
-          <p className="text-[11px] leading-snug text-subtle">
+          <p className="text-[12px] leading-snug text-subtle">
             S&apos;appliquera aussi à{" "}
             <span className="tabular-nums text-text-soft">{similarCount}</span>{" "}
             autre{similarCount > 1 ? "s" : ""} opération

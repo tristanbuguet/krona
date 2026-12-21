@@ -101,7 +101,7 @@ function PositionBrandFallbackSvg({
           <span
             aria-hidden="true"
             style={{ color: accentColor || PALETTE.textSoft }}
-            className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-control text-[11px] font-semibold tracking-tight"
+            className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-control text-[12px] font-semibold tracking-tight"
           >
             {code}
           </span>

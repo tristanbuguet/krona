@@ -133,7 +133,7 @@ export function ReviewInboxButton() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] text-foreground">{op.merchant}</span>
-                    <span className="block text-[11px] text-subtle tabular-nums">
+                    <span className="block text-[12px] text-subtle tabular-nums">
                       {formatDayShort(op.dateIso)}
                     </span>
                   </span>
@@ -181,7 +181,7 @@ export function ReviewInboxButton() {
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-negative px-1 text-[11px] font-semibold leading-none text-background tabular-nums"
+            className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-negative px-1 text-[12px] font-semibold leading-none text-background tabular-nums"
           >
             {count > 99 ? "99+" : count}
           </span>

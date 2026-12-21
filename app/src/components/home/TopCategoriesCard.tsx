@@ -215,7 +215,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                   {size !== "xs" && (
                     <span
                       className={`relative flex min-w-0 items-center gap-1.5 leading-tight ${
-                        size === "lg" ? "text-[13px]" : size === "md" ? "text-[12px]" : "text-[11px]"
+                        size === "lg" ? "text-[13px]" : size === "md" ? "text-[12px]" : "text-[12px]"
                       } ${isOthers ? "" : "text-text-soft"}`}
                     >
                       {!isOthers && (
@@ -239,7 +239,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                         {formatEuro(spent)}
                       </span>
                       {delta !== null && (size === "lg" || height >= 76) && (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium leading-none text-muted-foreground">
+                        <span className="mt-1 flex items-center gap-1 text-[12px] font-medium leading-none text-muted-foreground">
                           <TrendTriangle direction={delta > 0 ? "up" : "down"} className="h-[7px] w-[7px]" />
                           {Math.abs(delta)} %
                         </span>

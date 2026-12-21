@@ -291,7 +291,7 @@ function AllocationDonutView({
                 {hovered.realPct} %
               </span>
               {hovered.targetPct !== null && (
-                <span className="text-[11px] text-subtle tabular-nums">cible {Math.round(hovered.targetPct)} %</span>
+                <span className="text-[12px] text-subtle tabular-nums">cible {Math.round(hovered.targetPct)} %</span>
               )}
             </>
           ) : (

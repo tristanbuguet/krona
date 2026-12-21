@@ -241,7 +241,7 @@ export function DcaMonthlyCard({ data }: DcaMonthlyCardProps) {
                   )}
                 </div>
                 <span
-                  className={`text-[11px] tabular-nums transition-colors duration-150 ${
+                  className={`text-[12px] tabular-nums transition-colors duration-150 ${
                     isHovered || isCurrent
                       ? "font-medium text-foreground"
                       : "text-subtle"

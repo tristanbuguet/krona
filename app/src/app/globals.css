@@ -91,6 +91,13 @@ body {
   font-optical-sizing: auto;
 }
 
+/* Un titre sur deux lignes ne laisse pas un mot seul sur la dernière. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
 /* Hide scrollbars for internal scrolling elements if needed */
 .no-scrollbar::-webkit-scrollbar,
 .scrollbar-none::-webkit-scrollbar {

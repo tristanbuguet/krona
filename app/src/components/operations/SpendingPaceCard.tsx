@@ -275,7 +275,7 @@ export function SpendingPaceCard({ meta }: SpendingPaceCardProps) {
                 y={CHART_H - 6}
                 textAnchor="middle"
                 fill={isHovered ? PALETTE.foreground : CHART_LABEL_COLOR}
-                fontSize="11"
+                fontSize="12"
                 fontWeight={isHovered ? "500" : "400"}
                 className="tabular-nums"
                 pointerEvents="none"

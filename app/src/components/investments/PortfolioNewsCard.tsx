@@ -145,7 +145,7 @@ export function PortfolioNewsCard({ data }: PortfolioNewsCardProps) {
                 </div>
 
                 {/* Right: Discrete asset ticker tag */}
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2 py-0.5 text-[11px] font-medium text-text-soft tabular-nums">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-control px-2 py-0.5 text-[12px] font-medium text-text-soft tabular-nums">
                   <span
                     aria-hidden="true"
                     style={{ backgroundColor: item.accentColor }}

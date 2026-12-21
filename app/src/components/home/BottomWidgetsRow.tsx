@@ -137,7 +137,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             <h2 className="shrink-0 text-[17px] font-semibold tracking-tight text-foreground">
               Abonnements
             </h2>
-            <div className="relative h-5 min-w-0 flex-1 overflow-hidden pt-[1px]">
+            <div className="@container relative h-5 min-w-0 flex-1 overflow-hidden pt-[1px]">
               <AnimatePresence mode="popLayout" initial={false}>
                 {hoveredDaySubs && hoveredDaySubs.length > 0 ? (
                   <motion.div
@@ -175,7 +175,10 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                       {formatEuro(abonnements.totalMonthly, { decimals: 2 })}
                     </span>{" "}
                     / mois
-                    {subView === "calendar" ? ` · ${data.monthLabel}` : ""}
+                    {/* Le mois n'apparaît que s'il tient en entier à côté du total. */}
+                    {subView === "calendar" ? (
+                      <span className="hidden @[10.5rem]:inline"> · {data.monthLabel}</span>
+                    ) : null}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -252,7 +255,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                 className="flex h-full flex-col gap-1.5 pt-1"
               >
                 {/* Weekday header */}
-                <div className="grid shrink-0 grid-cols-7 gap-1.5 pb-0.5 text-center text-[11px] font-medium text-faint">
+                <div className="grid shrink-0 grid-cols-7 gap-1.5 pb-0.5 text-center text-[12px] font-medium text-faint">
                   {WEEKDAY_LABELS.map((lbl, idx) => (
                     <span key={`${lbl}-${idx}`}>{lbl}</span>
                   ))}
@@ -286,7 +289,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         <div
                           key={`day-${dayNum}`}
                           aria-current={isToday ? "date" : undefined}
-                          className="relative flex items-center justify-center rounded-[8px] text-[11px] tabular-nums select-none"
+                          className="relative flex items-center justify-center rounded-[8px] text-[12px] tabular-nums select-none"
                         >
                           <span
                             className={
@@ -341,7 +344,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         }`}
                       >
                         <span
-                          className={`shrink-0 text-[11px] leading-none tabular-nums ${
+                          className={`shrink-0 text-[12px] leading-none tabular-nums ${
                             isToday
                               ? "inline-flex h-[20px] w-[20px] items-center justify-center rounded-full bg-foreground font-semibold text-surface"
                               : isSettledPaid
@@ -385,7 +388,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
                         </span>
 
                         {hiddenCount > 0 && (
-                          <span className="absolute bottom-[2px] right-[3px] text-[11px] font-semibold leading-none text-text-soft tabular-nums">
+                          <span className="absolute bottom-[2px] right-[3px] text-[12px] font-semibold leading-none text-text-soft tabular-nums">
                             +{hiddenCount}
                           </span>
                         )}
@@ -649,7 +652,7 @@ export function BottomWidgetsRow({ data }: BottomWidgetsRowProps) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-subtle tabular-nums">
+          <div className="flex items-center justify-between text-[12px] text-subtle tabular-nums">
             {activeInvSeries.labels.map((lbl, idx) => (
               <span
                 key={`${lbl}-${idx}`}

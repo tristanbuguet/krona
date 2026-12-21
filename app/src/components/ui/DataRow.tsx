@@ -93,7 +93,7 @@ export function DataRow({
                   )}
                   {rightSecondary && (
                     <span
-                      className={`text-[11px] ${rightSecondaryClassName ?? "text-subtle"}`}
+                      className={`text-[12px] ${rightSecondaryClassName ?? "text-subtle"}`}
                     >
                       {rightSecondary}
                     </span>
@@ -110,7 +110,7 @@ export function DataRow({
                   )}
                   {rightSecondary && (
                     <p
-                      className={`text-[11px] mt-0.5 ${rightSecondaryClassName ?? "text-subtle"}`}
+                      className={`text-[12px] mt-0.5 ${rightSecondaryClassName ?? "text-subtle"}`}
                     >
                       {rightSecondary}
                     </p>

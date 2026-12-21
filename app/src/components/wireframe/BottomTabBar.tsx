@@ -7,7 +7,7 @@ import { useSettingsModal } from "@/components/SettingsModalProvider";
 import { NAV_ITEMS, isNavItemActive } from "./navItems";
 
 const TAB_CLASS =
-  "flex flex-col items-center justify-center gap-[5px] text-[11px] font-medium leading-none transition-colors duration-200 ease-out active:scale-[0.96]";
+  "flex flex-col items-center justify-center gap-[5px] text-[12px] font-medium leading-none transition-colors duration-200 ease-out active:scale-[0.96]";
 
 /**
  * Navigation du téléphone : barre d'onglets en bas d'écran, à portée de pouce, comme une app

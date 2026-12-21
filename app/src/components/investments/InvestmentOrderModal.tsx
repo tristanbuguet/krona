@@ -475,11 +475,11 @@ export function InvestmentOrderModal({
                         <p className="truncate text-[12px] font-medium text-foreground">
                           {item.name}
                         </p>
-                        <p className="truncate text-[11px] text-subtle">
+                        <p className="truncate text-[12px] text-subtle">
                           {item.symbol} · {item.exchange}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-[5px] bg-control px-2 py-0.5 text-[11px] font-medium text-text-soft">
+                      <span className="shrink-0 rounded-[5px] bg-control px-2 py-0.5 text-[12px] font-medium text-text-soft">
                         {item.assetClass}
                       </span>
                     </button>
@@ -643,7 +643,7 @@ export function InvestmentOrderModal({
                             Prix / part (€)
                           </span>
                           {(isFetchingDatePrice || referencePriceEur !== null) && (
-                            <span className="truncate text-[11px] text-faint tabular-nums">
+                            <span className="truncate text-[12px] text-faint tabular-nums">
                               {isFetchingDatePrice
                                 ? "…"
                                 : formatEuro(referencePriceEur!, { decimals: 2 })}
@@ -667,7 +667,7 @@ export function InvestmentOrderModal({
                             Frais (€)
                           </span>
                           {feeRuleHint && (
-                            <span className="truncate text-[11px] text-faint tabular-nums">
+                            <span className="truncate text-[12px] text-faint tabular-nums">
                               {feeRuleHint}
                             </span>
                           )}

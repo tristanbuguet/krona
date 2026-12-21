@@ -315,7 +315,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   y={chartH - 6}
                   textAnchor="middle"
                   fill={isHovered ? PALETTE.foreground : PALETTE.subtle}
-                  fontSize="11"
+                  fontSize="12"
                   fontWeight={isHovered ? "500" : "400"}
                 >
                   {pt.month}

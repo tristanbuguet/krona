@@ -186,21 +186,21 @@ export function TopMerchantsCard({
 
             const rankEvolution =
               item.rankDelta === null ? (
-                <span className="text-[11px] font-medium text-positive">
+                <span className="text-[12px] font-medium text-positive">
                   Nouveau
                 </span>
               ) : item.rankDelta > 0 ? (
-                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-positive tabular-nums">
+                <span className="inline-flex items-center justify-end gap-1 text-[12px] font-medium text-positive tabular-nums">
                   <TrendTriangle direction="up" className="h-[7px] w-[7px]" />
                   <span>{item.rankDelta}</span>
                 </span>
               ) : item.rankDelta < 0 ? (
-                <span className="inline-flex items-center justify-end gap-1 text-[11px] font-medium text-negative tabular-nums">
+                <span className="inline-flex items-center justify-end gap-1 text-[12px] font-medium text-negative tabular-nums">
                   <TrendTriangle direction="down" className="h-[7px] w-[7px]" />
                   <span>{Math.abs(item.rankDelta)}</span>
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-faint tabular-nums">
+                <span className="text-[12px] font-medium text-faint tabular-nums">
                   Stable
                 </span>
               );
