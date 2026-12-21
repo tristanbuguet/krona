@@ -14,7 +14,6 @@ import {
   CATEGORIES,
   CategoryKey,
   EXPENSE_CATEGORY_KEYS,
-  isIncomeCategory,
 } from "@/lib/categories";
 import { Link2 } from "lucide-react";
 import { formatDayShort, formatEuro } from "@/lib/format";
@@ -29,6 +28,7 @@ import {
 } from "@/components/ui/Modal";
 import { CategoryBadgeIcon } from "@/components/home/BrandAndCategoryIcons";
 import { CHART_DURATION, CHART_EASE, POPOVER_TRANSITION } from "@/lib/chartMotion";
+import { classificationScope } from "@/lib/reviewInbox";
 
 interface OperationEditPopoverProps {
   operation: OperationItem | null;
@@ -203,12 +203,11 @@ export function OperationEditPopover({
     if (!operation) return;
     const trimmed = merchant.trim();
     if (!trimmed) return;
-    // Crédit « À classer » rattaché à une dépense : cette opération seulement, sans règle apprise
-    // (un remboursement de Marc pour un resto ne doit pas classer tous ses futurs virements).
-    // Classé en revenu (ex. employeur) : propagé et appris pour les prochains versements.
-    const scope =
-      operation.needsReview && !isIncomeCategory(categoryKey) ? "single" : "merchant";
-    onSave(operation.id, { merchant: trimmed, categoryKey }, { scope });
+    onSave(
+      operation.id,
+      { merchant: trimmed, categoryKey },
+      { scope: classificationScope(operation, categoryKey) }
+    );
     onClose();
   }
 
@@ -326,7 +325,7 @@ export function OperationEditPopover({
           <span className="font-medium text-foreground">{CATEGORIES[categoryKey].label}</span>
         </p>
 
-        {similarCount > 0 && !(operation.needsReview && !isIncomeCategory(categoryKey)) && (
+        {similarCount > 0 && classificationScope(operation, categoryKey) === "merchant" && (
           <p className="text-[11px] leading-snug text-subtle">
             S&apos;appliquera aussi à{" "}
             <span className="tabular-nums text-text-soft">{similarCount}</span>{" "}

@@ -8,12 +8,26 @@ import type { MonthKey, OperationItem } from "./financeTypes";
 import type { Transaction } from "./types";
 import { toOperationItems } from "./financialEngine";
 import { shiftMonthKey } from "./engine/shared";
+import { isIncomeCategory, type CategoryKey } from "./categories";
 
 export type ReviewReason = "expense-other" | "credit" | "refund";
 
 export interface ReviewItem {
   operation: OperationItem;
   reason: ReviewReason;
+}
+
+/**
+ * Portée d'un classement manuel, la même partout (fenêtre d'édition, liste « À classer »).
+ * Crédit « À classer » rangé hors revenu (ex. remboursement de Marc pour un resto) :
+ * cette opération seulement, sans règle apprise pour ses futurs virements.
+ * Sinon (dépense, ou crédit classé en revenu comme un employeur) : propagé au marchand et appris.
+ */
+export function classificationScope(
+  op: Pick<OperationItem, "needsReview">,
+  categoryKey: CategoryKey
+): "single" | "merchant" {
+  return op.needsReview && !isIncomeCategory(categoryKey) ? "single" : "merchant";
 }
 
 export function reviewReason(op: OperationItem): ReviewReason | null {

@@ -18,7 +18,7 @@ import {
 } from "@/lib/categories";
 import { formatDayShort } from "@/lib/format";
 import { getEffectiveExclusionRules } from "@/lib/settings";
-import { buildReviewInbox } from "@/lib/reviewInbox";
+import { buildReviewInbox, classificationScope } from "@/lib/reviewInbox";
 
 function toOption(key: CategoryKey): DropdownOption<CategoryKey> {
   return { value: key, label: CATEGORIES[key].label, dot: CATEGORIES[key].color };
@@ -147,7 +147,11 @@ export function ReviewInboxButton() {
                     onChange={(categoryKey) => {
                       setOpenRowId(null);
                       if (categoryKey === op.categoryKey) return;
-                      updateOperation(op.id, { merchant: op.merchant, categoryKey });
+                      updateOperation(
+                        op.id,
+                        { merchant: op.merchant, categoryKey },
+                        { scope: classificationScope(op, categoryKey) }
+                      );
                     }}
                     className="shrink-0"
                   />
