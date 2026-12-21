@@ -9,7 +9,7 @@ import { AnimatedEuro } from "@/components/ui/AnimatedEuro";
 import { SplitPath } from "@/components/ui/ChartScrub";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
-import { CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
+import { BLUR_SWAP_TRANSITION, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { PALETTE } from "@/lib/palette";
@@ -127,10 +127,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               {activeEnvelope ? (
                 <motion.div
                   key={activeEnvelope.id}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span
@@ -148,10 +148,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               ) : (
                 <motion.p
                   key="default-envelopes"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   {envelopesSubtitle}
@@ -253,10 +253,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               {hoveredGainPoint ? (
                 <motion.div
                   key={hoveredGainPoint.month}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span
@@ -278,10 +278,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               ) : (
                 <motion.p
                   key="default-gain"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   Sur le capital investi
@@ -457,10 +457,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               {activePerfPoint ? (
                 <motion.div
                   key={activePerfPoint.dateLabel}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="font-medium text-foreground tabular-nums">
@@ -489,10 +489,10 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
               ) : (
                 <motion.p
                   key="default-perf30"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="h-5 truncate text-[14px] leading-5 text-muted-foreground"
                 >
                   Sur les 30 derniers jours

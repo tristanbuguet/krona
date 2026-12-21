@@ -25,7 +25,7 @@ import type {
   OperationItem,
   OperationsComputedMeta,
 } from "@/lib/financeTypes";
-import { CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
+import { BLUR_SWAP_TRANSITION, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { PALETTE } from "@/lib/palette";
 
@@ -213,10 +213,10 @@ export function OperationsKpiGrid({
               {hoveredIncome ? (
                 <motion.div
                   key={hoveredIncome.id}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span
@@ -234,10 +234,10 @@ export function OperationsKpiGrid({
               ) : (
                 <motion.div
                   key="default-income"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="font-medium text-foreground tabular-nums">
@@ -336,10 +336,10 @@ export function OperationsKpiGrid({
               {hoveredWeek ? (
                 <motion.div
                   key={hoveredWeek.label}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="font-medium text-foreground tabular-nums">
@@ -352,10 +352,10 @@ export function OperationsKpiGrid({
               ) : (
                 <motion.div
                   key="default-weekly"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="truncate text-muted-foreground">
@@ -447,10 +447,10 @@ export function OperationsKpiGrid({
               {hoveredDayItem !== null && hoveredDayIdx !== null ? (
                 <motion.div
                   key={`day-${hoveredDayIdx}`}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="font-medium text-foreground tabular-nums">
@@ -463,10 +463,10 @@ export function OperationsKpiGrid({
               ) : (
                 <motion.div
                   key="default-daily"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span
@@ -584,10 +584,10 @@ export function OperationsKpiGrid({
               {activeCfPoint ? (
                 <motion.div
                   key={activeCfPoint.label}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span className="inline-flex items-center gap-1 font-medium text-foreground tabular-nums">
@@ -606,10 +606,10 @@ export function OperationsKpiGrid({
               ) : (
                 <motion.div
                   key="default-cashflow"
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="flex h-5 items-center gap-1.5 text-[14px] leading-5 whitespace-nowrap"
                 >
                   <span

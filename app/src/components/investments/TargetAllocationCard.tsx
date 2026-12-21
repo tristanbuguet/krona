@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatEuro, roundPercentagesTo100 } from "@/lib/format";
 import type { InvestmentsComputedData, PositionItem } from "@/lib/financeTypes";
-import { CHART_DURATION, CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
+import { BLUR_SWAP_TRANSITION, CHART_DURATION, CHART_EASE, CHART_TRANSITION } from "@/lib/chartMotion";
 import {
   buildAllocationRows,
   buildDonutArcs,
@@ -88,10 +88,10 @@ export function TargetAllocationCard({ data }: TargetAllocationCardProps) {
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.p
                 key={hoveredPos?.id ?? `default-${chart}`}
-                initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                transition={{ duration: 0.16, ease: CHART_EASE }}
+                exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                transition={BLUR_SWAP_TRANSITION}
                 className="flex h-5 items-center gap-2 text-[13px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
               >
                 {hoveredPos ? (

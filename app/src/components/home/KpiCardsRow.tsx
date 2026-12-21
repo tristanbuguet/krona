@@ -15,7 +15,7 @@ import { formatEuro } from "@/lib/format";
 import { AnimatedEuro } from "@/components/ui/AnimatedEuro";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { HomeComputedData } from "@/lib/financeTypes";
-import { CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
+import { BLUR_SWAP_TRANSITION, CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
 import { useSettings } from "@/components/SettingsProvider";
 import { buildOperationsHref } from "@/lib/operationsLink";
 import { computeSpendingPace, resolveSpendingCeiling } from "@/lib/spendingPace";
@@ -325,10 +325,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 {pace && isDepenseHovered && isCurrentMonth ? (
                   <motion.p
                     key="pace-hover"
-                    initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                    initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                    transition={{ duration: 0.16, ease: CHART_EASE }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                    transition={BLUR_SWAP_TRANSITION}
                     className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                   >
                     Rythme normal au {elapsedDays} :{" "}
@@ -339,10 +339,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
                 ) : (
                   <motion.p
                     key="pace-default"
-                    initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                    initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                    transition={{ duration: 0.16, ease: CHART_EASE }}
+                    exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                    transition={BLUR_SWAP_TRANSITION}
                     className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                   >
                     {pace ? (
@@ -484,10 +484,10 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.p
                   key={isFinHovered && finDeMois.isCurrentMonth ? "detail" : "default"}
-                  initial={{ opacity: 0, y: 5, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
-                  transition={{ duration: 0.16, ease: CHART_EASE }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
                   className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums"
                 >
                   {!finDeMois.hasBalance

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BLUR_SWAP, BLUR_SWAP_ICON, CHART_EASE } from "@/lib/chartMotion";
+import { BLUR_SWAP, BLUR_SWAP_ICON } from "@/lib/chartMotion";
 
 /**
  * Remplace son contenu par un fondu flou quand `swapKey` change : l'ancien se floute et
@@ -20,10 +20,7 @@ export function BlurSwap({
   variant?: "text" | "icon";
   className?: string;
 }) {
-  const motionProps =
-    variant === "icon"
-      ? BLUR_SWAP_ICON
-      : { ...BLUR_SWAP, transition: { duration: 0.2, ease: CHART_EASE } };
+  const motionProps = variant === "icon" ? BLUR_SWAP_ICON : BLUR_SWAP;
 
   return (
     <AnimatePresence mode="popLayout" initial={false}>
