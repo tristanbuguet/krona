@@ -293,9 +293,9 @@ export function CashflowCard({ data }: CashflowCardProps) {
                   x={depX}
                   width={barWidth}
                   rx={Math.min(range === "6m" ? 5 : 3, barWidth / 2)}
-                  initial={{ y: zeroY, height: 0, fill: PALETTE.negative }}
+                  initial={{ y: zeroY, height: 0, fill: PALETTE.subtle }}
                   animate={{
-                    fill: dimmed ? DIM_BAR_COLOR : PALETTE.negative,
+                    fill: dimmed ? DIM_BAR_COLOR : PALETTE.subtle,
                     y: zeroY - depH,
                     height: depH,
                   }}
@@ -364,7 +364,7 @@ export function CashflowCard({ data }: CashflowCardProps) {
           <span>Revenus</span>
         </div>
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-negative" />
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-subtle" />
           <span>Dépenses</span>
         </div>
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">

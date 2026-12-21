@@ -102,7 +102,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
           <div className="flex h-7 items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Wallet className="h-[17px] w-[17px] shrink-0 text-negative stroke-[1.75]" />
+              <Wallet className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
               <h2 className="truncate text-[15px] font-normal text-muted-foreground">
                 Patrimoine net
               </h2>
@@ -219,7 +219,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
           <div className="flex h-7 items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Banknote className="h-[17px] w-[17px] shrink-0 text-brand-blue stroke-[1.75]" />
+              <Banknote className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
               <h2 className="truncate text-[15px] font-normal text-muted-foreground">
                 Reste à vivre
               </h2>
@@ -301,7 +301,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         >
           <div className="flex h-7 items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <CreditCard className="h-[17px] w-[17px] shrink-0 text-[#14a44c] stroke-[1.75]" />
+              <CreditCard className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
               <h2 className="truncate text-[15px] font-normal text-muted-foreground">
                 Dépenses
               </h2>
@@ -439,7 +439,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
         >
           <div className="flex h-7 items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <CalendarClock className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
+              <CalendarClock className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
               <h2 className="truncate text-[15px] font-normal text-muted-foreground">
                 Fin de mois
               </h2>

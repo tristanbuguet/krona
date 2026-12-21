@@ -90,7 +90,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
   return (
     <section
       aria-label="Principales catégories"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-7"
+      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -196,7 +196,7 @@ export function TopCategoriesCard({ data }: TopCategoriesCardProps) {
                     isOthers
                       ? undefined
                       : {
-                          backgroundColor: `color-mix(in srgb, ${cat!.color} ${isHovered ? 30 : 18}%, transparent)`,
+                          backgroundColor: `color-mix(in srgb, ${cat!.color} ${isHovered ? 18 : 10}%, transparent)`,
                         }
                   }
                   className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[12px] text-foreground tabular-nums transition-[background-color,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${

@@ -97,7 +97,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       >
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Landmark className="h-[17px] w-[17px] shrink-0 text-brand-blue stroke-[1.75]" />
+            <Landmark className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
             <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Patrimoine investi
             </h2>
@@ -215,9 +215,9 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {plusValueLatente.value >= 0 ? (
-              <TrendingUp className="h-[17px] w-[17px] shrink-0 text-positive stroke-[1.75]" />
+              <TrendingUp className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
             ) : (
-              <TrendingDown className="h-[17px] w-[17px] shrink-0 text-negative stroke-[1.75]" />
+              <TrendingDown className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
             )}
             <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               {plusValueLatente.value >= 0 ? "Plus-value latente" : "Moins-value latente"}
@@ -352,7 +352,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
       <article className="group flex flex-col justify-between gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 sm:min-h-[218px] xl:min-h-[222px]">
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Layers className="h-[17px] w-[17px] shrink-0 text-[#a163f0] stroke-[1.75]" />
+            <Layers className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]" />
             <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Capital investi
             </h2>
@@ -422,8 +422,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
         <div className="flex h-7 items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Activity
-              className="h-[17px] w-[17px] shrink-0 stroke-[1.75]"
-              style={{ color: perfAccent }}
+              className="h-[17px] w-[17px] shrink-0 text-subtle stroke-[1.75]"
             />
             <h2 className="truncate text-[15px] font-normal text-muted-foreground">
               Performance 30j
