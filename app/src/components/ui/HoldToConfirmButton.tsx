@@ -52,6 +52,7 @@ export function HoldToConfirmButton({
   const controls = useRef<AnimationPlaybackControls | null>(null);
   const pressedAt = useRef(0);
   const holding = useRef(false);
+  const confirmTimer = useRef<number | undefined>(undefined);
   const [showHint, setShowHint] = useState(false);
   // Bouton en icône seule : un clic bref fait frémir l'icône au lieu d'afficher un texte.
   const [nudge, setNudge] = useState(0);
@@ -64,32 +65,42 @@ export function HoldToConfirmButton({
     return () => window.clearTimeout(timer);
   }, [showHint]);
 
-  useEffect(() => () => controls.current?.stop(), []);
+  useEffect(
+    () => () => {
+      controls.current?.stop();
+      window.clearTimeout(confirmTimer.current);
+    },
+    []
+  );
 
   function start() {
     if (disabled || holding.current) return;
     holding.current = true;
     pressedAt.current = performance.now();
     setShowHint(false);
+    // Chaque appui repart de zéro : des clics rapides ne s'additionnent jamais.
     controls.current?.stop();
-    const remaining = holdMs * (1 - progress.get());
-    controls.current = animate(progress, 1, {
-      duration: remaining / 1000,
-      ease: "linear",
-      onComplete: () => {
-        if (!holding.current) return;
-        holding.current = false;
-        navigator.vibrate?.(12);
-        onConfirm();
-        // Le bouton reste plein un court instant, puis se vide.
-        controls.current = animate(progress, 0, { duration: 0.35, delay: 0.25, ease: "easeOut" });
-      },
-    });
+    progress.set(0);
+    controls.current = animate(progress, 1, { duration: holdMs / 1000, ease: "linear" });
+    // La confirmation dépend d'un minuteur propre à cet appui, pas de l'animation : seul un
+    // appui unique, tenu sans interruption pendant toute la durée, déclenche l'action.
+    window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = window.setTimeout(() => {
+      if (!holding.current) return;
+      holding.current = false;
+      navigator.vibrate?.(12);
+      onConfirm();
+      // Le bouton reste plein un court instant, puis se vide.
+      controls.current?.stop();
+      progress.set(1);
+      controls.current = animate(progress, 0, { duration: 0.35, delay: 0.25, ease: "easeOut" });
+    }, holdMs);
   }
 
   function cancel() {
     if (!holding.current) return;
     holding.current = false;
+    window.clearTimeout(confirmTimer.current);
     if (performance.now() - pressedAt.current < TAP_MS) {
       if (hint) setShowHint(true);
       else if (!reduceMotion) setNudge((n) => n + 1);
@@ -132,8 +143,8 @@ export function HoldToConfirmButton({
       {showHint && hint ? (
         <motion.span
           key="hint"
-          initial={{ opacity: 0, y: 3 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0, y: 3, filter: "blur(3px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           transition={{ duration: 0.2, ease: "easeOut" }}
           className="truncate"
         >
