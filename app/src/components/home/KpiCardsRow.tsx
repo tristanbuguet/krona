@@ -139,24 +139,36 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
             <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
               <AnimatedEuro value={patrimoineNet.value} />
             </p>
-            <p className="flex h-5 items-center gap-2 text-[14px] leading-5 text-muted-foreground">
-              {subtitleTier ? (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: LIQUIDITY_TIER_META[subtitleTier.tier].color }}
-                  />
-                  <span className="truncate tabular-nums">
-                    {hoveredTier
-                      ? `${subtitleTier.label} · ${formatEuro(subtitleTier.amount)} · ${subtitleTier.sharePct} %`
-                      : `${formatEuro(subtitleTier.amount)} disponibles`}
-                  </span>
-                </>
-              ) : (
-                <span className="truncate">{patrimoineNet.subtitle}</span>
-              )}
-            </p>
+            {/* Sous-titre : bascule en fondu flou quand un palier est survolé, comme les autres cartes. */}
+            <div className="relative h-5 overflow-hidden">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.p
+                  key={subtitleTier ? hoveredTier ?? "default" : "subtitle"}
+                  initial={{ opacity: 0, y: 5, filter: "blur(6px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -5, filter: "blur(6px)" }}
+                  transition={BLUR_SWAP_TRANSITION}
+                  className="flex h-5 items-center gap-2 text-[14px] leading-5 text-muted-foreground"
+                >
+                  {subtitleTier ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: LIQUIDITY_TIER_META[subtitleTier.tier].color }}
+                      />
+                      <span className="truncate tabular-nums">
+                        {hoveredTier
+                          ? `${subtitleTier.label} · ${formatEuro(subtitleTier.amount)} · ${subtitleTier.sharePct} %`
+                          : `${formatEuro(subtitleTier.amount)} disponibles`}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="truncate">{patrimoineNet.subtitle}</span>
+                  )}
+                </motion.p>
+              </AnimatePresence>
+            </div>
           </div>
 
           {/* Points : chaque point porte une part du patrimoine, de gauche à droite disponible,
