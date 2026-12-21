@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Landmark, TrendingUp, TrendingDown, Layers, Activity } from "lucide-react";
 import { formatEuro, formatPercent } from "@/lib/format";
+import { AnimatedEuro } from "@/components/ui/AnimatedEuro";
 import { SplitPath } from "@/components/ui/ChartScrub";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { InvestmentsComputedData } from "@/lib/financeTypes";
@@ -119,7 +120,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
 
         <div className="space-y-1">
           <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatEuro(patrimoineInvesti.value)}
+            <AnimatedEuro value={patrimoineInvesti.value} />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -245,7 +246,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
                 plusValueLatente.value >= 0 ? "text-positive" : "text-negative"
               }`}
             />
-            <span>{formatEuro(plusValueLatente.value, { signed: true })}</span>
+            <AnimatedEuro value={plusValueLatente.value} signed />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -364,7 +365,7 @@ export function InvestmentsKpiRow({ data }: InvestmentsKpiRowProps) {
 
         <div className="space-y-1">
           <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatEuro(capitalInvesti.value)}
+            <AnimatedEuro value={capitalInvesti.value} />
           </p>
           <p className="h-5 truncate text-[14px] leading-5 text-muted-foreground tabular-nums">
             Versements cumulés · {capitalInvesti.monthsCount} mois

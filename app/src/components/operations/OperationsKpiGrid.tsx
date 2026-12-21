@@ -15,6 +15,7 @@ import {
   formatPercent,
   roundPercentagesTo100,
 } from "@/lib/format";
+import { AnimatedEuro } from "@/components/ui/AnimatedEuro";
 import { SplitPath } from "@/components/ui/ChartScrub";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import { aggregateCashflow } from "@/lib/cashflowRules";
@@ -205,7 +206,7 @@ export function OperationsKpiGrid({
 
         <div className="space-y-1">
           <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatEuro(totalRevenus)}
+            <AnimatedEuro value={totalRevenus} />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -328,7 +329,7 @@ export function OperationsKpiGrid({
 
         <div className="space-y-1">
           <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatEuro(totalDepenses)}
+            <AnimatedEuro value={totalDepenses} />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -439,7 +440,7 @@ export function OperationsKpiGrid({
 
         <div className="space-y-1">
           <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-            {formatEuro(dailyAverage, { decimals: 0 })}
+            <AnimatedEuro value={dailyAverage} />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -576,7 +577,7 @@ export function OperationsKpiGrid({
                 netCashflow >= 0 ? "text-positive" : "text-negative"
               }`}
             />
-            <span>{formatEuro(netCashflow)}</span>
+            <AnimatedEuro value={netCashflow} />
           </p>
           <div className="relative h-5 overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>

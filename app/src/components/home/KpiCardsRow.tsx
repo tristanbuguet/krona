@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { formatEuro } from "@/lib/format";
+import { AnimatedEuro } from "@/components/ui/AnimatedEuro";
 import { buildSmoothPath } from "@/lib/svgCharts";
 import type { HomeComputedData } from "@/lib/financeTypes";
 import { CHART_EASE, CHART_SWEEP_CLIP, CHART_TRANSITION } from "@/lib/chartMotion";
@@ -136,7 +137,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
 
           <div className="space-y-1">
             <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-              {formatEuro(patrimoineNet.value)}
+              <AnimatedEuro value={patrimoineNet.value} />
             </p>
             <p className="flex h-5 items-center gap-2 text-[14px] leading-5 text-muted-foreground">
               {subtitleTier ? (
@@ -235,7 +236,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
 
           <div className="space-y-1">
             <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-              {formatEuro(resteAVivre.value)}
+              <AnimatedEuro value={resteAVivre.value} />
             </p>
             <div className="flex h-5 items-center gap-2 text-[14px] leading-5">
               {resteAVivre.delta ? (
@@ -317,7 +318,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
 
           <div className="space-y-1">
             <p className="font-serif text-[36px] xl:text-[40px] font-semibold leading-[1.1] tracking-tight text-foreground tabular-nums">
-              {formatEuro(depense.value)}
+              <AnimatedEuro value={depense.value} />
             </p>
             <div className="relative h-5 overflow-hidden">
               <AnimatePresence mode="popLayout" initial={false}>
@@ -473,7 +474,7 @@ export function KpiCardsRow({ data }: KpiCardsRowProps) {
               {finDeMois.hasBalance ? (
                 <>
                   {finDeMois.isCurrentMonth && <span className="text-muted-foreground">≈ </span>}
-                  {formatEuro(finDeMois.value)}
+                  <AnimatedEuro value={finDeMois.value} />
                 </>
               ) : (
                 "—"
