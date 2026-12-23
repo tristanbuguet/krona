@@ -19,6 +19,12 @@ test("annuler un reclassement : opérations bancaires d'avant remises à leur pl
 });
 
 test("libellé du reclassement", () => {
-  assert.equal(formatReclassLabel(1, "Restaurants"), "Classée dans Restaurants");
-  assert.equal(formatReclassLabel(12, "Restaurants"), "12 opérations classées dans Restaurants");
+  assert.deepEqual(formatReclassLabel(1, "Restaurants"), {
+    title: "Restaurants",
+    detail: "1 opération classée",
+  });
+  assert.deepEqual(formatReclassLabel(12, "Restaurants"), {
+    title: "Restaurants",
+    detail: "12 opérations classées",
+  });
 });

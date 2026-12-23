@@ -28,8 +28,12 @@ export function restoreTransactions(
   return current.map((tx) => snapshot[tx.id] ?? tx);
 }
 
-export function formatReclassLabel(count: number, categoryLabel: string): string {
+/** Textes de la notification : la catégorie en titre, le nombre d'opérations dessous. */
+export function formatReclassLabel(
+  count: number,
+  categoryLabel: string
+): { title: string; detail: string } {
   return count > 1
-    ? `${count} opérations classées dans ${categoryLabel}`
-    : `Classée dans ${categoryLabel}`;
+    ? { title: categoryLabel, detail: `${count} opérations classées` }
+    : { title: categoryLabel, detail: "1 opération classée" };
 }
