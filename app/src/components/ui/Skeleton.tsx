@@ -8,7 +8,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
  */
 export const CARD_MIN_H = {
   kpi: "sm:min-h-[218px] xl:min-h-[222px]",
-  chart: "min-h-[360px] lg:min-h-[455px]",
+  chart: "min-h-[360px] lg:min-h-[471px]",
   widget: "min-h-[300px] lg:min-h-[348px]",
   merchants: "min-h-[273px]",
   categories: "min-h-[365px]",

@@ -31,6 +31,7 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { MiniProgressRing } from "@/components/ui/MiniProgressRing";
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { PALETTE } from "@/lib/palette";
+import { CHART_CARD_H } from "@/lib/responsive";
 
 export const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[] = [
   { key: "1d", label: "1 jour" },
@@ -143,7 +144,7 @@ export function PositionsCard({
   return (
     <section
       aria-label="Mes positions"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 lg:[contain:size]"
+      className={`flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 lg:[contain:size] ${CHART_CARD_H}`}
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">

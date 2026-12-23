@@ -23,6 +23,7 @@ import type {
 import { TrendTriangle } from "@/components/ui/TrendTriangle";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PALETTE } from "@/lib/palette";
+import { CHART_CARD_H } from "@/lib/responsive";
 
 interface PortfolioEvolutionCardProps {
   data: InvestmentsComputedData;
@@ -160,7 +161,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
   return (
     <section
       aria-label="Évolution du portefeuille"
-      className="flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6"
+      className={`flex flex-col gap-5 rounded-[18px] border border-line bg-surface p-5 sm:p-6 ${CHART_CARD_H}`}
     >
       {/* Header */}
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
@@ -226,7 +227,7 @@ export function PortfolioEvolutionCard({ data }: PortfolioEvolutionCardProps) {
 
       <div
         ref={chartContainerRef}
-        className="relative aspect-[620/220] min-h-[214px] w-full flex-1"
+        className="relative aspect-[620/220] min-h-[214px] w-full flex-1 lg:aspect-auto lg:min-h-0"
       >
         {!hasPoints && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
