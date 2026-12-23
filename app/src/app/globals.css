@@ -38,7 +38,7 @@
   /* Barre d'onglets flottante du téléphone (BottomTabBar) : écart avec le bas de l'écran, et
      place totale à laisser libre sous le contenu. Rien à partir de la tablette. */
   --tab-bar-offset: max(calc(env(safe-area-inset-bottom) - 12px - var(--app-bottom-gap, 0px)), 12px);
-  --tab-bar-space: calc(var(--tab-bar-offset) + 62px + 12px);
+  --tab-bar-space: calc(var(--tab-bar-offset) + 56px + 12px);
 }
 @media (min-width: 768px) {
   :root {

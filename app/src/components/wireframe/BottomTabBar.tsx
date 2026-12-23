@@ -35,6 +35,8 @@ function subscribeDesktop(onChange: () => void) {
  * --tab-bar-space (globals.css). On touche un onglet, ou on fait glisser la loupe de l'un à
  * l'autre. Absente à partir de la tablette, où les onglets restent dans la barre du haut.
  * Le dernier onglet ouvre les paramètres en feuille.
+ * Icônes seules : les libellés sont à taille nulle, donc lus par VoiceOver mais pas dessinés, ni
+ * dans la barre ni dans la loupe (qui redessinerait un texte `sr-only`).
  */
 export function BottomTabBar() {
   // `md:hidden` couvre le premier affichage ; ensuite rien n'est monté (ni WebGL) sur ordinateur.
@@ -82,7 +84,8 @@ function PhoneTabBar() {
         items={TABS}
         value={isSettingsOpen ? SETTINGS_TAB : activeHref}
         onValueChange={selectTab}
-        className="pointer-events-auto [--tab-bar-accent:var(--foreground)] [&_[role=tab]]:text-[12px] [&_[role=tab]]:font-medium [&_[role=tab]]:tracking-normal [&_[role=tablist]]:text-muted-foreground!"
+        style={{ width: 288 }}
+        className="pointer-events-auto [--tab-bar-accent:var(--foreground)] [&_[role=tab]>span:last-child]:absolute [&_[role=tab]>span:last-child]:text-[0px] [&_[role=tablist]]:h-[56px] [&_[role=tablist]]:text-muted-foreground!"
       />
     </nav>
   );
