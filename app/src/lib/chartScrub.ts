@@ -1,4 +1,5 @@
 import type { SvgPoint } from "./svgCharts";
+import type { InvestmentOrder } from "./types";
 
 /**
  * Outils purs du curseur de courbe (survol façon Trade Republic) : point le plus proche,
@@ -51,7 +52,8 @@ export function buildAreaPath(linePath: string, points: readonly SvgPoint[], bas
   return `${linePath} L ${last.x.toFixed(2)} ${baseY.toFixed(2)} L ${first.x.toFixed(2)} ${baseY.toFixed(2)} Z`;
 }
 
-export type PositionChartRange = "1d" | "1m" | "1y";
+/** « buy » : depuis le premier achat, comparé au prix moyen payé. */
+export type PositionChartRange = "1d" | "1m" | "1y" | "buy";
 
 export interface PositionChartPoint {
   /** Horodatage en ms. */
@@ -64,11 +66,38 @@ export interface PositionChartSeries {
   points: PositionChartPoint[];
   /** Bornes de l'axe des x : la séance complète en 1J, pour ne pas coller la courbe à droite. */
   domain: [number, number];
-  /** Niveau de référence : clôture de la veille en 1J, début de période sinon. */
+  /** Niveau de référence : clôture de la veille en 1J, prix moyen payé depuis l'achat, début de période sinon. */
   baseline: number;
 }
 
 const DAY_MS = 86_400_000;
+
+/**
+ * Date (ms) d'ouverture de la ligne encore détenue : premier achat depuis la dernière fois où
+ * la quantité est retombée à zéro. `null` si rien n'est détenu.
+ */
+export function findHoldingStart(
+  orders: readonly Pick<InvestmentOrder, "type" | "date" | "quantity">[]
+): number | null {
+  const sorted = orders
+    .filter((o) => o.type !== "dividend")
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? 0 : a.type === "buy" ? -1 : 1));
+  let qty = 0;
+  let start: number | null = null;
+  for (const o of sorted) {
+    if (o.type === "buy") {
+      if (start === null) start = Date.parse(`${o.date}T00:00:00Z`);
+      qty += o.quantity;
+    } else {
+      qty -= o.quantity;
+      if (qty <= 1e-6) {
+        qty = 0;
+        start = null;
+      }
+    }
+  }
+  return start !== null && Number.isFinite(start) ? start : null;
+}
 
 /**
  * Série d'une position : les cours sont ramenés à la valeur actuelle de la ligne
@@ -78,14 +107,16 @@ export function buildPositionSeries(
   closes: readonly { timestamp: number; closeEur: number }[],
   currentValue: number,
   range: PositionChartRange,
-  options: { now?: number; session?: { start: number; end: number } | null; previousClose?: number | null } = {}
+  options: { now?: number; session?: { start: number; end: number } | null; previousClose?: number | null; since?: number | null; costBasis?: number } = {}
 ): PositionChartSeries | null {
   const now = options.now ?? Date.now();
   const valid = closes.filter((p) => Number.isFinite(p.closeEur) && p.closeEur > 0);
   const windowed =
     range === "1d"
       ? valid
-      : valid.filter((p) => p.timestamp >= now - (range === "1m" ? 31 : 366) * DAY_MS);
+      : range === "buy"
+        ? valid.filter((p) => p.timestamp >= (options.since ?? 0))
+        : valid.filter((p) => p.timestamp >= now - (range === "1m" ? 31 : 366) * DAY_MS);
   if (windowed.length < 2) return null;
 
   const lastClose = windowed[windowed.length - 1].closeEur;
@@ -103,7 +134,9 @@ export function buildPositionSeries(
   const baseline =
     range === "1d" && options.previousClose && options.previousClose > 0
       ? options.previousClose * scale
-      : points[0].value;
+      : range === "buy" && options.costBasis && options.costBasis > 0
+        ? options.costBasis
+        : points[0].value;
 
   return { points, domain, baseline };
 }

@@ -5,7 +5,7 @@ import { useEntryAnimation } from "@/components/ui/EntryAnimation";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { formatEuro, formatPercent, roundPercentagesTo100 } from "@/lib/format";
-import { buildSmoothPath } from "@/lib/svgCharts";
+import { buildLinearPath } from "@/lib/svgCharts";
 import {
   buildAreaPath,
   resampleByX,
@@ -37,12 +37,22 @@ export const POSITION_RANGE_OPTIONS: { key: PositionChartRange; label: string }[
   { key: "1d", label: "1 jour" },
   { key: "1m", label: "1 mois" },
   { key: "1y", label: "1 an" },
+  { key: "buy", label: "Achat" },
 ];
 
 const RANGE_SUFFIX: Record<PositionChartRange, string> = {
   "1d": "auj.",
   "1m": "1 mois",
   "1y": "1 an",
+  buy: "depuis l'achat",
+};
+
+/** Ce que représente la ligne pointillée, écrit sous la courbe de la fiche. */
+const REFERENCE_LABEL: Record<PositionChartRange, string> = {
+  "1d": "Clôture de la veille",
+  "1m": "Il y a 1 mois",
+  "1y": "Il y a 1 an",
+  buy: "Votre prix moyen",
 };
 
 /** Points des tracés, identiques d'une période à l'autre pour la transition. */
@@ -160,7 +170,7 @@ export function PositionsCard({
         </div>
 
         {/* Période des courbes, filtre d'enveloppe et ajout d'ordre */}
-        <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
           <SegmentedControl
             className="max-sm:mr-auto"
             options={POSITION_RANGE_OPTIONS}
@@ -262,7 +272,7 @@ function formatCursorTime(t: number, range: PositionChartRange): string {
   return new Intl.DateTimeFormat("fr-FR", {
     day: "numeric",
     month: "short",
-    ...(range === "1y" ? { year: "numeric" as const } : {}),
+    ...(range === "1y" || range === "buy" ? { year: "numeric" as const } : {}),
   }).format(date);
 }
 
@@ -278,6 +288,9 @@ interface PositionTileProps {
   onSelect?: (position: PositionItem) => void;
   /** « detail » : grande courbe seule, dans la fiche d'une position (sans logo ni nom). */
   variant?: "tile" | "detail";
+  /** Cours d'une part : la fiche affiche le cours du titre, pas la valeur de la ligne. */
+  unitPrice?: number;
+  unitPriceLabel?: string;
 }
 
 /**
@@ -294,6 +307,8 @@ export function PositionTile({
   snap = false,
   onSelect,
   variant = "tile",
+  unitPrice,
+  unitPriceLabel,
 }: PositionTileProps) {
   const entry = useEntryAnimation();
   const isDetail = variant === "detail";
@@ -328,6 +343,11 @@ export function PositionTile({
   const domain: [number, number] = series?.domain ?? [0, Math.max(points.length - 1, 1)];
   const baseline = series?.baseline ?? points[0]?.value ?? pos.value;
   const hasDates = series !== null;
+  // Même courbe à un facteur près : valeur de la ligne sur la tuile, cours d'une part sur la fiche.
+  const formatValue = (value: number) =>
+    isDetail && unitPrice && pos.value > 0
+      ? formatEuro((value * unitPrice) / pos.value, { decimals: 2 })
+      : formatEuro(value);
 
   const { width, height } = size;
   const padTop = 6;
@@ -345,7 +365,7 @@ export function PositionTile({
   const activeIdx = scrub.activeIdx;
 
   const draw = resampleByX(coords, TILE_MORPH_POINTS);
-  const linePath = buildSmoothPath(draw);
+  const linePath = buildLinearPath(draw);
   const areaPath = buildAreaPath(linePath, draw, height);
 
   const lastValue = points[points.length - 1]?.value ?? pos.value;
@@ -425,6 +445,10 @@ export function PositionTile({
       </div>
       )}
 
+      {isDetail && unitPriceLabel && (
+        <p className="-mb-1 text-[12px] text-subtle">{unitPriceLabel}</p>
+      )}
+
       {/* Valeur et variation sur la période, mises à jour au survol */}
       <div
         className={
@@ -438,7 +462,7 @@ export function PositionTile({
             isDetail ? "text-[28px]" : "text-[17px] sm:text-[28px] lg:text-[21px] xl:text-[28px]"
           }`}
         >
-          {formatEuro(shownValue)}
+          {formatValue(shownValue)}
         </p>
         <span className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium leading-none tabular-nums">
           <span className="inline-flex items-center gap-1 whitespace-nowrap" style={{ color: perfColor }}>
@@ -513,6 +537,17 @@ export function PositionTile({
           </svg>
         </motion.div>
       </div>
+
+      {/* La fiche nomme la ligne pointillée, sinon on ne sait pas à quoi la courbe se compare */}
+      {isDetail && hasDates && (
+        <div className="flex items-center gap-2 text-[12px] text-subtle tabular-nums">
+          <svg width="16" height="4" aria-hidden="true" className="shrink-0">
+            <ChartReferenceLine y={2} x1={1} x2={15} opacity={0.5} />
+          </svg>
+          <span>{REFERENCE_LABEL[range]}</span>
+          <span className="ml-auto text-muted-foreground">{formatValue(baseline)}</span>
+        </div>
+      )}
     </article>
   );
 }

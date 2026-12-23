@@ -20,6 +20,13 @@ export function buildSmoothPath(points: readonly SvgPoint[]): string {
   return path;
 }
 
+/** Tracé en segments droits : chaque variation de cours reste nette, comme sur un graphique de bourse. */
+export function buildLinearPath(points: readonly SvgPoint[]): string {
+  return points
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
+    .join(" ");
+}
+
 /**
  * Construit une sparkline pleine largeur normalisée dans un viewBox 100x36.
  */

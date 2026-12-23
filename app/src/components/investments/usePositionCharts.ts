@@ -6,6 +6,7 @@ import type { PositionItem } from "@/lib/financeTypes";
 import {
   buildDemoIntraday,
   buildPositionSeries,
+  findHoldingStart,
   type PositionChartRange,
   type PositionChartSeries,
 } from "@/lib/chartScrub";
@@ -14,13 +15,13 @@ const DAY_MS = 86_400_000;
 
 /**
  * Séries des tuiles Mes positions pour la période choisie : séance du jour (5 min, mise à
- * jour en silence par useMarketData), ou historique quotidien déjà chargé pour 1 mois et 1 an.
+ * jour en silence par useMarketData), ou historique quotidien déjà chargé pour 1 mois, 1 an et depuis l'achat.
  */
 export function usePositionCharts(
   positions: readonly PositionItem[],
   range: PositionChartRange
 ): Map<string, PositionChartSeries | null> {
-  const { marketHistories, marketQuotes, intraday, isDemoMode, referenceDateIso } = useFinance();
+  const { marketHistories, marketQuotes, intraday, investments, isDemoMode, referenceDateIso } = useFinance();
 
   return useMemo(() => {
     const map = new Map<string, PositionChartSeries | null>();
@@ -45,12 +46,23 @@ export function usePositionCharts(
             previousClose: quote?.previousCloseEur ?? null,
           })
         );
+      } else if (range === "buy") {
+        const since = findHoldingStart(
+          investments.orders.filter((o) => `${o.symbol.trim().toUpperCase()}::${o.envelope}` === pos.id)
+        );
+        const options = { now, since, costBasis: pos.invested };
+        // Acheté il y a moins de deux clôtures : la séance du jour, comparée au prix payé.
+        map.set(
+          pos.id,
+          buildPositionSeries(marketHistories[symbol] ?? [], pos.value, "buy", options) ??
+            buildPositionSeries(intraday?.histories[symbol] ?? [], pos.value, "buy", { ...options, since: null })
+        );
       } else {
         map.set(pos.id, buildPositionSeries(marketHistories[symbol] ?? [], pos.value, range, { now }));
       }
     }
     return map;
-  }, [positions, range, isDemoMode, referenceDateIso, intraday, marketQuotes, marketHistories]);
+  }, [positions, range, isDemoMode, referenceDateIso, intraday, marketQuotes, marketHistories, investments.orders]);
 }
 
 /** Mode démo : séance fictive en 1J, sparkline du jeu de démo étalée sur la période sinon. */
@@ -77,5 +89,5 @@ function buildDemoSeries(
     timestamp: now - span + (span * i) / (spark.length - 1),
     closeEur: v,
   }));
-  return buildPositionSeries(closes, pos.value, range, { now: now + 1 });
+  return buildPositionSeries(closes, pos.value, range, { now: now + 1, costBasis: pos.invested });
 }

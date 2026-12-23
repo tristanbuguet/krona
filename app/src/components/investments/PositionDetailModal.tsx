@@ -103,6 +103,8 @@ export function PositionDetailModal({
               weight={0}
               isWide={false}
               variant="detail"
+              unitPrice={detail.currentPriceEur}
+              unitPriceLabel={detail.hasLiveQuote ? "Cours du titre" : "Dernier cours connu"}
             />
           </div>
 
@@ -114,12 +116,9 @@ export function PositionDetailModal({
               valueClassName={detail.unrealizedPnlEur < 0 ? "text-negative" : "text-positive"}
             />
             <Stat label="Quantité" value={formatQuantity(detail.quantity)} />
-            <Stat label="PRU" value={formatEuro(detail.pruEur, { decimals: 2 })} />
-            <Stat
-              label={detail.hasLiveQuote ? "Cours actuel" : "Dernier prix connu"}
-              value={formatEuro(detail.currentPriceEur, { decimals: 2 })}
-            />
+            <Stat label="Votre prix moyen" value={formatEuro(detail.pruEur, { decimals: 2 })} />
             <Stat label="Capital investi" value={formatEuro(detail.costBasisEur, { decimals: 2 })} />
+            <Stat label="Part du portefeuille" value={formatPercent(detail.weightPct, 0)} />
           </div>
 
           <div className="flex flex-col gap-2">

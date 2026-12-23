@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildDemoIntraday,
   buildPositionSeries,
+  findHoldingStart,
   nearestIndex,
   resampleByX,
 } from "../src/lib/chartScrub";
@@ -73,4 +74,25 @@ test("démo : séance déterministe qui finit sur la valeur actuelle", () => {
   assert.deepEqual(a, b);
   assert.ok(Math.abs(a.closes[a.closes.length - 1].closeEur - 13480) < 0.01);
   assert.ok(a.session.end > a.closes[a.closes.length - 1].timestamp);
+});
+
+test("depuis l'achat : part du premier achat de la ligne détenue, référence au prix payé", () => {
+  const order = (type: "buy" | "sell", date: string, quantity: number) => ({ type, date, quantity });
+  const start = findHoldingStart([
+    order("buy", "2026-03-10", 2),
+    order("buy", "2025-01-05", 1),
+    order("sell", "2025-06-01", 1),
+  ]);
+  assert.equal(start, Date.parse("2026-03-10T00:00:00Z"));
+  assert.equal(findHoldingStart([order("buy", "2025-01-05", 1), order("sell", "2025-06-01", 1)]), null);
+
+  const day = 86_400_000;
+  const closes = [
+    { timestamp: start! - day, closeEur: 50 },
+    { timestamp: start! + day, closeEur: 80 },
+    { timestamp: start! + 2 * day, closeEur: 100 },
+  ];
+  const series = buildPositionSeries(closes, 200, "buy", { since: start, costBasis: 190 });
+  assert.deepEqual(series?.points.map((p) => p.value), [160, 200]);
+  assert.equal(series?.baseline, 190);
 });
