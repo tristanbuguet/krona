@@ -135,7 +135,7 @@ export function OperationsListCard({
       className="flex flex-col rounded-[18px] border border-line bg-surface min-h-[460px] xl:sticky xl:top-6 xl:h-[calc(100dvh-7.5rem)] xl:overflow-hidden"
     >
       {/* En-tête : sur téléphone et tablette, la liste défile avec la page ; titre, recherche
-          et filtres restent alors épinglés en haut de l'écran, le total en bas. */}
+          et filtres restent alors épinglés en haut de l'écran, et sur tablette le total en bas. */}
       <div className="sticky top-0 z-10 shrink-0 rounded-t-[18px] border-b border-white/[0.06] bg-surface p-5 sm:p-6 pb-4 xl:static">
         <h2 className="text-[17px] font-semibold tracking-tight text-foreground">
           Opérations
@@ -313,7 +313,7 @@ export function OperationsListCard({
       </div>
 
       {/* Fixed discreet footer summary bar */}
-      <div className="sticky bottom-0 z-10 shrink-0 flex items-center justify-between gap-3 rounded-b-[18px] border-t border-white/[0.06] bg-surface px-5 sm:px-6 py-3.5 xl:static">
+      <div className="md:sticky md:bottom-0 z-10 shrink-0 flex items-center justify-between gap-3 rounded-b-[18px] border-t border-white/[0.06] bg-surface px-5 sm:px-6 py-3.5 xl:static">
         <div className="flex items-center gap-3 min-w-0">
           <span className="text-[12px] font-medium text-muted-foreground tabular-nums">
             {filteredOperations.length}{" "}

@@ -55,6 +55,7 @@ app/src/
 │   ├── home/                   # Widgets Vue d'ensemble (KPIs, Cashflow, Top catégories, abonnements...)
 │   ├── operations/             # Vue Opérations (liste, filtres, édition, top marchands, répartition)
 │   ├── investments/            # Vue Investissements (KPIs, évolution, positions, DCA, ordres, news)
+│   ├── liquid-glass/           # Kit « liquid glass » copié tel quel (barre d'onglets du téléphone) : ne pas modifier, adapter dans wireframe/BottomTabBar
 │   └── ui/                     # Primitives partagées : Modal (feuille du bas sur téléphone), DataRow, SegmentedControl, CloseButton, MiniProgressRing, TrendTriangle
 ├── lib/
 │   ├── financialEngine.ts      # Moteur de calcul (cashflow, reste à vivre, projections, agrégats)

@@ -22,7 +22,7 @@ export default function AppShellLayout({
           <div className="fixed inset-x-0 top-0 flex h-[var(--app-height,100dvh)] flex-col overflow-hidden">
             <TopNavbar />
             <ScrollContainer>
-              <main className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6">
+              <main className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6 max-md:pb-[calc(var(--tab-bar-space)+4px)]">
                 {children}
               </main>
             </ScrollContainer>

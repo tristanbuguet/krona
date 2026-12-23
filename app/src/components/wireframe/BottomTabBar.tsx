@@ -1,62 +1,89 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { startTransition, useEffect, useOptimistic, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 import { useSettingsModal } from "@/components/SettingsModalProvider";
+import { GlassTabBar } from "@/components/liquid-glass/glass-tab-bar";
 import { NAV_ITEMS, isNavItemActive } from "./navItems";
 
-const TAB_CLASS =
-  "flex flex-col items-center justify-center gap-[5px] text-[12px] font-medium leading-none transition-colors duration-200 ease-out active:scale-[0.96]";
+const SETTINGS_TAB = "settings";
+const DESKTOP_MEDIA_QUERY = "(min-width: 768px)";
+
+const TABS = [
+  ...NAV_ITEMS.map(({ href, shortLabel, icon: Icon }) => ({
+    value: href as string,
+    label: shortLabel as string,
+    icon: <Icon className="p-[2px] stroke-[1.9]" />,
+  })),
+  {
+    value: SETTINGS_TAB,
+    label: "Paramètres",
+    icon: <Settings className="p-[2px] stroke-[1.9]" />,
+  },
+];
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
 /**
- * Navigation du téléphone : barre d'onglets en bas d'écran, à portée de pouce, comme une app
- * iOS. Même fond et même filet que la barre du haut, icône + libellé centrés dans une rangée
- * de 56 px. Sous la rangée, la zone de la barre d'accueil de l'iPhone, un peu réduite pour que
- * les onglets ne paraissent pas collés au filet (et retirée quand iOS laisse déjà un écart sous
- * la fenêtre de l'app, --app-bottom-gap). Masquée à partir de la tablette, où les
- * onglets restent dans la barre du haut. Le dernier onglet ouvre les paramètres en feuille.
+ * Navigation du téléphone : capsule de verre flottante en bas d'écran (GlassTabBar, kit
+ * liquid-glass, copié tel quel). La page défile dessous ; la place à laisser libre est
+ * --tab-bar-space (globals.css). On touche un onglet, ou on fait glisser la loupe de l'un à
+ * l'autre. Absente à partir de la tablette, où les onglets restent dans la barre du haut.
+ * Le dernier onglet ouvre les paramètres en feuille.
  */
 export function BottomTabBar() {
+  // `md:hidden` couvre le premier affichage ; ensuite rien n'est monté (ni WebGL) sur ordinateur.
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_MEDIA_QUERY).matches,
+    () => false
+  );
+  return isDesktop ? null : <PhoneTabBar />;
+}
+
+function PhoneTabBar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { openSettings, isSettingsOpen } = useSettingsModal();
 
+  const currentHref = NAV_ITEMS.find((item) => isNavItemActive(item.href, pathname))?.href ?? "/";
+  // L'onglet choisi est sélectionné tout de suite, sans attendre le chargement de la page.
+  const [activeHref, setActiveHref] = useOptimistic<string>(currentHref);
+
+  useEffect(() => {
+    NAV_ITEMS.forEach((item) => router.prefetch(item.href));
+  }, [router]);
+
+  const selectTab = (value: string) => {
+    if (value === SETTINGS_TAB) {
+      openSettings();
+      return;
+    }
+    startTransition(() => {
+      setActiveHref(value);
+      router.push(value);
+    });
+  };
+
   return (
+    // data-no-press : la barre a son propre retour à l'appui (InteractionFeedback s'abstient).
     <nav
       aria-label="Navigation principale"
-      className="shrink-0 border-t border-line bg-background pb-[max(calc(env(safe-area-inset-bottom)-12px-var(--app-bottom-gap,0px)),6px)] md:hidden"
+      data-no-press
+      className="pointer-events-none absolute inset-x-0 bottom-[var(--tab-bar-offset)] z-20 flex justify-center px-4 md:hidden"
     >
-      <div className="mx-auto grid h-[56px] max-w-md grid-cols-4 px-2">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = !isSettingsOpen && isNavItemActive(item.href, pathname);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={`${TAB_CLASS} ${
-                isActive ? "text-foreground" : "text-faint"
-              }`}
-            >
-              <Icon className={`h-[22px] w-[22px] ${isActive ? "stroke-[2]" : "stroke-[1.75]"}`} />
-              <span>{item.shortLabel}</span>
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => openSettings()}
-          aria-haspopup="dialog"
-          aria-expanded={isSettingsOpen}
-          className={`${TAB_CLASS} cursor-pointer ${
-            isSettingsOpen ? "text-foreground" : "text-faint"
-          }`}
-        >
-          <Settings className={`h-[22px] w-[22px] ${isSettingsOpen ? "stroke-[2]" : "stroke-[1.75]"}`} />
-          <span>Paramètres</span>
-        </button>
-      </div>
+      <GlassTabBar
+        aria-label="Sections de l'application"
+        items={TABS}
+        value={isSettingsOpen ? SETTINGS_TAB : activeHref}
+        onValueChange={selectTab}
+        className="pointer-events-auto [--tab-bar-accent:var(--foreground)] [&_[role=tab]]:text-[12px] [&_[role=tab]]:font-medium [&_[role=tab]]:tracking-normal [&_[role=tablist]]:text-muted-foreground!"
+      />
     </nav>
   );
 }
